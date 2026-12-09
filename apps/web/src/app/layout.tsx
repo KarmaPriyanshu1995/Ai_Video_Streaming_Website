@@ -3,6 +3,7 @@ import Script from 'next/script';
 import './globals.css';
 import { AuthProvider } from '@/context/AuthContext';
 import { Navbar } from '@/components/Navbar';
+import { ConsentBanner } from '@/components/ConsentBanner';
 
 export const metadata: Metadata = {
   title: 'StoryLoom — AI Video Story Webseries Platform',
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AuthProvider>
           <Navbar />
           <main className="flex-1">{children}</main>
+          <ConsentBanner />
           <footer className="border-t border-stoneBorder bg-white py-8 mt-16">
             <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-inkMuted sm:flex-row sm:px-6">
               <p>© {new Date().getFullYear()} StoryLoom. Crafted for AI Storytellers & Viewers.</p>

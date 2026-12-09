@@ -10,7 +10,10 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "in.storyloom.app"
+      "bundleIdentifier": "in.storyloom.app",
+      "infoPlist": {
+        "NSUserTrackingUsageDescription": "StoryLoom uses tracking permission to show relevant creator-supporting ads via Google AdMob."
+      }
     },
     "android": {
       "package": "in.storyloom.app",

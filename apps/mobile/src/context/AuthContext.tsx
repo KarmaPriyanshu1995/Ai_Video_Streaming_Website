@@ -27,9 +27,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const res = await apiFetch<{ user: MobileUser }>('/api/auth/me', { token: saved });
           setUser(res.user);
         }
-      } catch {
-        await AsyncStorage.removeItem(TOKEN_KEY);
-        setToken(null);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : '';
+        if (msg.includes('401') || msg.includes('403') || msg.includes('Invalid')) {
+          await AsyncStorage.removeItem(TOKEN_KEY);
+          setToken(null);
+        }
       } finally {
         setLoading(false);
       }

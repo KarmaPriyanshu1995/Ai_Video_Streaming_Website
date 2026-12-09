@@ -1,4 +1,5 @@
 import express from 'express';
+import { z } from 'zod';
 import { User } from '../models/User.js';
 import { Series } from '../models/Series.js';
 import { Episode } from '../models/Episode.js';
@@ -12,6 +13,45 @@ import { AnalyticsEvent } from '../models/AnalyticsEvent.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 
 const router = express.Router();
+
+function escapeRegex(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const offerPatchSchema = z
+  .object({
+    title: z.string().min(1).max(120).optional(),
+    offerType: z.enum(['free_pass', 'discount_pct', 'creator_bonus_pct']).optional(),
+    value: z.number().min(0).max(1000).optional(),
+    maxRedemptions: z.number().int().min(1).max(1000000).optional(),
+    isActive: z.boolean().optional(),
+  })
+  .strict();
+
+const payoutPatchSchema = z.object({
+  status: z.enum(['pending', 'approved', 'paid', 'rejected']),
+  transactionRef: z.string().max(120).optional(),
+  adminNote: z.string().max(400).optional(),
+});
+
+const siteSettingsSchema = z
+  .object({
+    maintenanceMode: z.boolean().optional(),
+    autoApproveCreators: z.boolean().optional(),
+    supportEmail: z.string().email().optional(),
+    announcementEnabled: z.boolean().optional(),
+    announcementText: z.string().max(240).optional(),
+    announcementLink: z.string().max(120).optional(),
+    creatorRevenueSplitPct: z.number().min(0).max(100).optional(),
+    minPayoutUsd: z.number().min(1).max(10000).optional(),
+    heroEyebrow: z.string().max(80).optional(),
+    heroTitle: z.string().max(160).optional(),
+    heroSubtitle: z.string().max(320).optional(),
+    primaryCtaText: z.string().max(60).optional(),
+    creatorPitchTitle: z.string().max(160).optional(),
+    creatorPitchSubtitle: z.string().max(320).optional(),
+  })
+  .strict();
 
 router.use(requireAuth, requireRole('admin'));
 
@@ -179,10 +219,11 @@ router.get('/users', async (req, res) => {
     const filter = {};
     if (role && role !== 'all') filter.role = role;
     if (q) {
+      const safeQ = escapeRegex(String(q).trim().slice(0, 80));
       filter.$or = [
-        { name: { $regex: String(q), $options: 'i' } },
-        { email: { $regex: String(q), $options: 'i' } },
-        { creatorChannelName: { $regex: String(q), $options: 'i' } },
+        { name: { $regex: safeQ, $options: 'i' } },
+        { email: { $regex: safeQ, $options: 'i' } },
+        { creatorChannelName: { $regex: safeQ, $options: 'i' } },
       ];
     }
     const users = await User.find(filter).select('-passwordHash').sort({ createdAt: -1 }).lean();
@@ -289,7 +330,11 @@ router.post('/offers', async (req, res) => {
 
 router.patch('/offers/:id', async (req, res) => {
   try {
-    const offer = await OfferCampaign.findByIdAndUpdate(req.params.id, req.body, {
+    const parsed = offerPatchSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid offer input' });
+    }
+    const offer = await OfferCampaign.findByIdAndUpdate(req.params.id, parsed.data, {
       new: true,
     }).lean();
     if (!offer) return res.status(404).json({ error: 'Offer not found' });
@@ -323,7 +368,11 @@ router.get('/payouts', async (_req, res) => {
 
 router.patch('/payouts/:id', async (req, res) => {
   try {
-    const { status, transactionRef, adminNote } = req.body;
+    const parsed = payoutPatchSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid payout input' });
+    }
+    const { status, transactionRef, adminNote } = parsed.data;
     const update = {
       status,
       processedBy: req.user._id,
@@ -356,9 +405,13 @@ router.get('/site-settings', async (_req, res) => {
 
 router.put('/site-settings', async (req, res) => {
   try {
+    const parsed = siteSettingsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid site settings' });
+    }
     const settings = await SiteSettings.findOneAndUpdate(
       { key: 'global' },
-      { $set: req.body },
+      { $set: parsed.data },
       { new: true, upsert: true }
     ).lean();
     return res.json({ settings });

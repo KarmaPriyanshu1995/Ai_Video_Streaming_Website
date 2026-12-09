@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import multer from 'multer';
@@ -10,24 +11,43 @@ for (const dir of [UPLOADS_ROOT, VIDEOS_DIR, COVERS_DIR]) {
   fs.mkdirSync(dir, { recursive: true });
 }
 
-const storage = multer.diskStorage({
-  destination: (_req, file, cb) => {
-    if (file.fieldname === 'video') {
-      cb(null, VIDEOS_DIR);
-    } else {
-      cb(null, COVERS_DIR);
+const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const ALLOWED_IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+const ALLOWED_VIDEO_MIMES = new Set(['video/mp4', 'video/quicktime', 'video/webm']);
+const ALLOWED_VIDEO_EXTS = new Set(['.mp4', '.mov', '.webm']);
+
+function makeStorage(destDir, fallbackExt) {
+  return multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, destDir),
+    filename: (_req, file, cb) => {
+      const ext = path.extname(file.originalname || '').toLowerCase() || fallbackExt;
+      cb(null, `${file.fieldname}-${crypto.randomUUID()}${ext}`);
+    },
+  });
+}
+
+export const uploadCover = multer({
+  storage: makeStorage(COVERS_DIR, '.jpg'),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    if (!ALLOWED_IMAGE_MIMES.has(file.mimetype) || !ALLOWED_IMAGE_EXTS.has(ext)) {
+      return cb(new Error('Only JPG, PNG, or WebP cover images are allowed'));
     }
-  },
-  filename: (_req, file, cb) => {
-    const safeExt = path.extname(file.originalname || '').toLowerCase() || '.bin';
-    const unique = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
-    cb(null, `${file.fieldname}-${unique}${safeExt}`);
+    cb(null, true);
   },
 });
 
-export const uploadMedia = multer({
-  storage,
-  limits: {
-    fileSize: 250 * 1024 * 1024, // 250MB max for MVP video uploads
+export const uploadVideo = multer({
+  storage: makeStorage(VIDEOS_DIR, '.mp4'),
+  limits: { fileSize: 250 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    if (!ALLOWED_VIDEO_MIMES.has(file.mimetype) || !ALLOWED_VIDEO_EXTS.has(ext)) {
+      return cb(new Error('Only MP4, MOV, or WebM videos are allowed'));
+    }
+    cb(null, true);
   },
 });
+
+export const uploadMedia = uploadVideo;

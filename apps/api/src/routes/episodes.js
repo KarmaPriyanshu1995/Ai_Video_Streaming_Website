@@ -5,7 +5,7 @@ import { Episode } from '../models/Episode.js';
 import { Series } from '../models/Series.js';
 import { UnlockRecord } from '../models/UnlockRecord.js';
 import { optionalAuth, requireAuth, requireRole } from '../middleware/auth.js';
-import { uploadMedia, VIDEOS_DIR } from '../middleware/upload.js';
+import { uploadVideo, VIDEOS_DIR } from '../middleware/upload.js';
 
 const router = express.Router();
 
@@ -14,9 +14,14 @@ router.post(
   '/',
   requireAuth,
   requireRole('creator', 'admin'),
-  uploadMedia.single('video'),
+  uploadVideo.single('video'),
   async (req, res) => {
     try {
+      if (req.user.role === 'creator' && req.user.creatorStatus !== 'approved') {
+        return res.status(403).json({
+          error: 'Your creator account is pending admin approval before uploading episodes.',
+        });
+      }
       const { seriesId, episodeNumber, title, description, accessType, timerHours, durationSec, videoUrl } =
         req.body;
 
@@ -82,6 +87,10 @@ router.get('/stream/:filename', async (req, res) => {
       const parts = range.replace(/bytes=/, '').split('-');
       const start = parseInt(parts[0], 10);
       const end = parts[1] ? parseInt(parts[1], 10) : Math.min(start + 1024 * 1024 - 1, fileSize - 1);
+      if (Number.isNaN(start) || start < 0 || start >= fileSize || end >= fileSize || start > end) {
+        res.writeHead(416, { 'Content-Range': `bytes */${fileSize}` });
+        return res.end();
+      }
       const chunkSize = end - start + 1;
       const file = fs.createReadStream(filePath, { start, end });
       res.writeHead(206, {
@@ -89,12 +98,14 @@ router.get('/stream/:filename', async (req, res) => {
         'Accept-Ranges': 'bytes',
         'Content-Length': chunkSize,
         'Content-Type': 'video/mp4',
+        'Cache-Control': 'public, max-age=604800',
       });
       file.pipe(res);
     } else {
       res.writeHead(200, {
         'Content-Length': fileSize,
         'Content-Type': 'video/mp4',
+        'Cache-Control': 'public, max-age=604800',
       });
       fs.createReadStream(filePath).pipe(res);
     }

@@ -2,6 +2,8 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { User } from '../models/User.js';
+import { UnlockRecord } from '../models/UnlockRecord.js';
+import { AnalyticsEvent } from '../models/AnalyticsEvent.js';
 import { requireAuth, signToken } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -133,6 +135,35 @@ router.post('/apply-creator', requireAuth, async (req, res) => {
     });
   } catch {
     return res.status(500).json({ error: 'Could not submit creator application' });
+  }
+});
+
+// Self-service GDPR / DPDP Act / App Store & Play Store data export
+router.get('/me/export', requireAuth, async (req, res) => {
+  try {
+    const unlocks = await UnlockRecord.find({ userId: req.user._id }).lean();
+    return res.json({
+      exportedAt: new Date().toISOString(),
+      user: req.user,
+      unlocks,
+    });
+  } catch {
+    return res.status(500).json({ error: 'Could not export account data' });
+  }
+});
+
+// Self-service GDPR / DPDP Act / App Store & Play Store account deletion
+router.delete('/me', requireAuth, async (req, res) => {
+  try {
+    const userId = req.user._id;
+    await Promise.all([
+      UnlockRecord.deleteMany({ userId }),
+      AnalyticsEvent.deleteMany({ userId }),
+      User.deleteOne({ _id: userId }),
+    ]);
+    return res.json({ ok: true, deleted: true });
+  } catch {
+    return res.status(500).json({ error: 'Could not delete account' });
   }
 });
 

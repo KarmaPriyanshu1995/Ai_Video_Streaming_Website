@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
+import mongoose from 'mongoose';
 import { env } from './config/env.js';
 import { UPLOADS_ROOT } from './middleware/upload.js';
 import authRoutes from './routes/auth.js';
@@ -23,10 +24,13 @@ export function createApp() {
     cors({
       origin: (origin, cb) => {
         if (!origin) return cb(null, true);
-        if (env.clientOrigins.includes(origin) || origin.startsWith('http://localhost:')) {
+        if (
+          env.clientOrigins.includes(origin) ||
+          (!env.isProd && origin.startsWith('http://localhost:'))
+        ) {
           return cb(null, true);
         }
-        return cb(null, true); // Permissive for MVP mobile & staging origins
+        return cb(new Error('CORS origin not allowed'));
       },
       credentials: true,
     })
@@ -42,10 +46,16 @@ export function createApp() {
     })
   );
 
-  app.use('/uploads', express.static(UPLOADS_ROOT));
+  app.use('/uploads', express.static(UPLOADS_ROOT, { maxAge: '7d' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, service: 'storyloom-api', timestamp: new Date().toISOString() });
+    const dbReady = mongoose.connection.readyState === 1;
+    res.status(dbReady ? 200 : 503).json({
+      ok: dbReady,
+      service: 'storyloom-api',
+      dbState: mongoose.connection.readyState,
+      timestamp: new Date().toISOString(),
+    });
   });
 
   app.use('/api/auth', authRoutes);
@@ -57,7 +67,16 @@ export function createApp() {
 
   app.use((err, _req, res, _next) => {
     console.error('[api error]', err);
-    res.status(err.status || 500).json({ error: err.message || 'Internal server error' });
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({ error: 'Uploaded file exceeds maximum allowed size' });
+    }
+    if (err.name === 'CastError') {
+      return res.status(400).json({ error: 'Invalid resource ID' });
+    }
+    const status = err.status || 500;
+    const message =
+      env.isProd && status === 500 ? 'Internal server error' : err.message || 'Internal server error';
+    return res.status(status).json({ error: message });
   });
 
   return app;

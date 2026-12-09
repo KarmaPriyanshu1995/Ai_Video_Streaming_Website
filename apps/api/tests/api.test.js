@@ -95,3 +95,73 @@ test('admin can view stats and approve pending creator', async () => {
   const { stats } = await statsRes.json();
   assert.ok(stats.totalSeries >= 4);
 });
+
+test('RBAC blocks unauthenticated admin access and pending creator episode uploads', async () => {
+  const unauthRes = await fetch(`${baseUrl}/api/admin/stats`);
+  assert.equal(unauthRes.status, 401);
+
+  const viewerLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'viewer@storyloom.in', password: 'Demo@1234' }),
+  });
+  const { token: viewerToken } = await viewerLogin.json();
+  const forbiddenRes = await fetch(`${baseUrl}/api/admin/stats`, {
+    headers: { Authorization: `Bearer ${viewerToken}` },
+  });
+  assert.equal(forbiddenRes.status, 403);
+
+  const pendingLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'neha@storyloom.in', password: 'Demo@1234' }),
+  });
+  const { token: pendingToken } = await pendingLogin.json();
+  const epRes = await fetch(`${baseUrl}/api/episodes`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${pendingToken}`,
+    },
+    body: JSON.stringify({
+      seriesId: '000000000000000000000000',
+      episodeNumber: 1,
+      title: 'Blocked Pilot',
+      videoUrl: 'https://example.com/v.mp4',
+    }),
+  });
+  assert.equal(epRes.status, 403);
+});
+
+test('public CMS endpoints work and user can self-delete account', async () => {
+  const cfgRes = await fetch(`${baseUrl}/api/public/site-config`);
+  assert.equal(cfgRes.status, 200);
+  const cfg = await cfgRes.json();
+  assert.ok(cfg.settings?.heroTitle);
+
+  const polRes = await fetch(`${baseUrl}/api/public/policies/privacy`);
+  assert.equal(polRes.status, 200);
+
+  const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Temp User',
+      email: 'tempdelete@storyloom.in',
+      password: 'Password123',
+    }),
+  });
+  assert.equal(regRes.status, 201);
+  const { token } = await regRes.json();
+
+  const delRes = await fetch(`${baseUrl}/api/auth/me`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  assert.equal(delRes.status, 200);
+
+  const meAfter = await fetch(`${baseUrl}/api/auth/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  assert.equal(meAfter.status, 401);
+});

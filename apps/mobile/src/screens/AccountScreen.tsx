@@ -36,6 +36,30 @@ export function AccountScreen() {
     }
   };
 
+  const handleDeleteAccount = () => {
+    if (!token) return;
+    Alert.alert(
+      'Delete Account',
+      'This permanently deletes your StoryLoom account and unlock history. Continue?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await apiFetch('/api/auth/me', { method: 'DELETE', token });
+              await logout();
+              Alert.alert('Account Deleted', 'Your account and data have been removed.');
+            } catch (err) {
+              Alert.alert('Error', err instanceof Error ? err.message : 'Could not delete account');
+            }
+          },
+        },
+      ]
+    );
+  };
+
   if (user) {
     return (
       <View style={styles.container}>
@@ -51,6 +75,9 @@ export function AccountScreen() {
           )}
           <Pressable style={styles.logoutBtn} onPress={logout}>
             <Text style={styles.logoutText}>Sign Out</Text>
+          </Pressable>
+          <Pressable style={styles.deleteBtn} onPress={handleDeleteAccount}>
+            <Text style={styles.deleteText}>Delete Account &amp; Data</Text>
           </Pressable>
         </View>
       </View>
@@ -150,6 +177,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   logoutText: { color: colors.ink, fontWeight: '600', fontSize: 14 },
+  deleteBtn: {
+    marginTop: 10,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  deleteText: { color: colors.dangerText, fontWeight: '600', fontSize: 13 },
   demoRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
   demoBtn: {
     flex: 1,

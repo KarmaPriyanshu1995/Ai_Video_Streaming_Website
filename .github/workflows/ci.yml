@@ -1,0 +1,32 @@
+name: StoryLoom CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: |
+          npm --prefix apps/api ci
+          npm --prefix apps/web ci
+          npm --prefix apps/admin ci
+          npm --prefix apps/mobile ci
+
+      - name: Typecheck Web, Admin, and Mobile
+        run: |
+          ./apps/web/node_modules/.bin/tsc -p apps/web/tsconfig.json --noEmit
+          ./apps/admin/node_modules/.bin/tsc -p apps/admin/tsconfig.json --noEmit
+          ./apps/mobile/node_modules/.bin/tsc -p apps/mobile/tsconfig.json --noEmit
+
+      - name: Run API Integration Tests
+        run: npm --prefix apps/api test

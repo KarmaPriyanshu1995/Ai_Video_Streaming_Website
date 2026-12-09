@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -24,6 +25,19 @@ export function SeriesDetailScreen({ route, navigation }: { route: any; navigati
   const [activeEp, setActiveEp] = useState<EpisodeItem | null>(null);
   const [unlockEp, setUnlockEp] = useState<EpisodeItem | null>(null);
   const [loading, setLoading] = useState(true);
+  const videoRef = useRef<Video | null>(null);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') {
+        videoRef.current?.pauseAsync().catch(() => {});
+      }
+    });
+    return () => {
+      sub.remove();
+      videoRef.current?.unloadAsync().catch(() => {});
+    };
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -63,6 +77,7 @@ export function SeriesDetailScreen({ route, navigation }: { route: any; navigati
       <View style={styles.playerWrap}>
         {activeEp && activeEp.isUnlocked ? (
           <Video
+            ref={videoRef}
             key={activeEp._id}
             source={{ uri: resolveMediaUrl(activeEp.videoUrl) }}
             useNativeControls

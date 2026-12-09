@@ -9,12 +9,17 @@ export async function connectDatabase() {
 
   if (env.mongoUri) {
     try {
-      await mongoose.connect(env.mongoUri);
-      console.log('[db] Connected to MongoDB:', env.mongoUri);
+      await mongoose.connect(env.mongoUri, { maxPoolSize: 10 });
+      console.log('[db] Connected to MongoDB');
       return;
     } catch (err) {
+      if (env.isProd) {
+        throw new Error(`[db] Failed to connect to MONGODB_URI in production: ${err.message}`);
+      }
       console.warn('[db] Failed to connect to MONGODB_URI, falling back to in-memory MongoDB:', err.message);
     }
+  } else if (env.isProd) {
+    throw new Error('[db] MONGODB_URI is required in production');
   }
 
   memoryServer = await MongoMemoryServer.create();

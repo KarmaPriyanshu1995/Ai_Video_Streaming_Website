@@ -3,9 +3,13 @@ import { Series } from '../models/Series.js';
 import { Episode } from '../models/Episode.js';
 import { UnlockRecord } from '../models/UnlockRecord.js';
 import { optionalAuth, requireAuth, requireRole } from '../middleware/auth.js';
-import { uploadMedia } from '../middleware/upload.js';
+import { uploadCover } from '../middleware/upload.js';
 
 const router = express.Router();
+
+function escapeRegex(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 function makeSlug(title) {
   return (
@@ -26,14 +30,19 @@ router.get('/', async (req, res) => {
     if (genre && genre !== 'All') filter.genre = genre;
     if (featured === 'true') filter.featured = true;
     if (q) {
+      const safeQ = escapeRegex(String(q).trim().slice(0, 80));
       filter.$or = [
-        { title: { $regex: String(q), $options: 'i' } },
-        { synopsis: { $regex: String(q), $options: 'i' } },
+        { title: { $regex: safeQ, $options: 'i' } },
+        { synopsis: { $regex: safeQ, $options: 'i' } },
       ];
     }
+    const page = Math.max(1, Number(req.query.page || 1));
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit || 24)));
     const items = await Series.find(filter)
       .populate('creatorId', 'name creatorChannelName')
       .sort({ featured: -1, createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
       .lean();
 
     const seriesIds = items.map((s) => s._id);
@@ -185,7 +194,7 @@ router.post(
   '/',
   requireAuth,
   requireRole('creator', 'admin'),
-  uploadMedia.single('cover'),
+  uploadCover.single('cover'),
   async (req, res) => {
     try {
       if (req.user.role === 'creator' && req.user.creatorStatus !== 'approved') {
