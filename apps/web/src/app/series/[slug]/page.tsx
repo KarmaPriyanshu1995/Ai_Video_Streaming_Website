@@ -8,6 +8,7 @@ import { AdConfig, apiFetch, EpisodeItem, resolveMediaUrl, SeriesItem } from '@/
 import { useAuth } from '@/context/AuthContext';
 import { RewardedAdModal } from '@/components/RewardedAdModal';
 import { AdSenseBanner } from '@/components/AdSenseBanner';
+import { getPlayerAspectClass } from '@/components/AspectRatioSelector';
 
 export default function SeriesDetailPage() {
   const params = useParams<{ slug: string }>();
@@ -93,7 +94,11 @@ export default function SeriesDetailPage() {
         {/* Video Player Area */}
         <div className="lg:col-span-8">
           <div className="overflow-hidden rounded-2xl border border-stoneBorder bg-white shadow-xs">
-            <div className="relative aspect-video w-full bg-sand">
+            <div
+              className={`relative bg-sand ${getPlayerAspectClass(
+                activeEp?.aspectRatio || series.aspectRatio
+              )}`}
+            >
               {activeEp && activeEp.isUnlocked ? (
                 <video
                   key={activeEp._id}

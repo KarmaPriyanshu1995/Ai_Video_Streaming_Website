@@ -202,11 +202,34 @@ router.post(
           error: 'Your creator account is pending admin approval before publishing.',
         });
       }
-      const { title, synopsis, genre, language, aiToolUsed, behindThePrompt, tags, coverUrl } =
-        req.body;
+      const {
+        title,
+        synopsis,
+        genre,
+        language,
+        aiToolUsed,
+        aiStack,
+        aspectRatio,
+        posterRatio,
+        behindThePrompt,
+        tags,
+        coverUrl,
+      } = req.body;
       if (!title || !synopsis || !genre) {
         return res.status(400).json({ error: 'Title, synopsis, and genre are required' });
       }
+
+      const parsedStack = Array.isArray(aiStack)
+        ? aiStack.map((s) => String(s).trim()).filter(Boolean)
+        : typeof aiStack === 'string'
+          ? aiStack.split(',').map((s) => s.trim()).filter(Boolean)
+          : [];
+      const finalRatio = ['16:9', '9:16', '21:9', '4:5', '1:1'].includes(aspectRatio)
+        ? aspectRatio
+        : '16:9';
+      const finalPosterRatio = ['16:9', '9:16', '21:9', '4:5', '1:1'].includes(posterRatio)
+        ? posterRatio
+        : finalRatio;
 
       const uploadedCover = req.file ? `/uploads/covers/${req.file.filename}` : coverUrl || '';
       const series = await Series.create({
@@ -215,7 +238,10 @@ router.post(
         synopsis: String(synopsis).trim(),
         genre,
         language: language || 'Hindi / English',
-        aiToolUsed: aiToolUsed || 'AI Video Story',
+        aiToolUsed: aiToolUsed || parsedStack.join(' + ') || 'AI Video Story',
+        aiStack: parsedStack,
+        aspectRatio: finalRatio,
+        posterRatio: finalPosterRatio,
         behindThePrompt: behindThePrompt ? String(behindThePrompt).trim() : '',
         coverUrl: uploadedCover,
         tags: typeof tags === 'string' ? tags.split(',').map((t) => t.trim()).filter(Boolean) : [],

@@ -19,7 +19,9 @@ function Tabs() {
   const insets = useSafeAreaInsets();
   const bottomPad = Math.max(insets.bottom, 8);
   const { user } = useAuth();
-  const isCreator = Boolean(user && (user.role === 'creator' || user.role === 'admin'));
+  const isCreator = Boolean(
+    user && (user.isCreatorEnrolled || user.role === 'creator' || user.role === 'admin')
+  );
 
   return (
     <Tab.Navigator

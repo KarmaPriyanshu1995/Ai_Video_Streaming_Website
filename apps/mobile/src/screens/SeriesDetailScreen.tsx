@@ -72,9 +72,12 @@ export function SeriesDetailScreen({ route, navigation }: { route: any; navigati
     );
   }
 
+  const activeRatio = activeEp?.aspectRatio || series.aspectRatio || '16:9';
+  const playerHeight = activeRatio === '9:16' ? 420 : activeRatio === '1:1' ? 320 : 220;
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.playerWrap}>
+      <View style={[styles.playerWrap, { height: playerHeight }]}>
         {activeEp && activeEp.isUnlocked ? (
           <Video
             ref={videoRef}

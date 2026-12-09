@@ -10,6 +10,13 @@ const episodeSchema = new mongoose.Schema(
     videoFilename: { type: String, default: '' },
     thumbnailUrl: { type: String, default: '' },
     durationSec: { type: Number, default: 120 },
+    aspectRatio: {
+      type: String,
+      enum: ['16:9', '9:16', '21:9', '4:5', '1:1'],
+      default: '16:9',
+    },
+    videoWidth: { type: Number, default: 0 },
+    videoHeight: { type: Number, default: 0 },
     accessType: {
       type: String,
       enum: ['free', 'ad_locked', 'timer_locked'],

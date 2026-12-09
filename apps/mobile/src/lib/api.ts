@@ -13,11 +13,14 @@ export function resolveMediaUrl(pathOrUrl?: string | null): string {
   return `${API_BASE}${pathOrUrl.startsWith('/') ? '' : '/'}${pathOrUrl}`;
 }
 
+export type AspectRatio = '16:9' | '9:16' | '21:9' | '4:5' | '1:1';
+
 export interface MobileUser {
   id: string;
   name: string;
   email: string;
   role: 'viewer' | 'creator' | 'admin';
+  isCreatorEnrolled?: boolean;
   creatorStatus: 'none' | 'pending' | 'approved' | 'rejected';
   creatorChannelName?: string;
 }
@@ -30,9 +33,14 @@ export interface SeriesItem {
   genre: string;
   language: string;
   aiToolUsed: string;
+  aiStack?: string[];
+  aspectRatio?: AspectRatio;
+  posterRatio?: AspectRatio;
+  behindThePrompt?: string;
   coverUrl: string;
   totalViews: number;
   episodeCount?: number;
+  totalAdUnlocks?: number;
   creatorId?: { name: string; creatorChannelName?: string };
 }
 
@@ -43,6 +51,7 @@ export interface EpisodeItem {
   title: string;
   description: string;
   videoUrl: string;
+  aspectRatio?: AspectRatio;
   accessType: 'free' | 'ad_locked' | 'timer_locked';
   timerHours: number;
   isUnlocked?: boolean;

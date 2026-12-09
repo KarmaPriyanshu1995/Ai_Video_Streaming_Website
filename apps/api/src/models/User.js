@@ -6,6 +6,7 @@ const userSchema = new mongoose.Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true },
     role: { type: String, enum: ['viewer', 'creator', 'admin'], default: 'viewer' },
+    isCreatorEnrolled: { type: Boolean, default: false },
     creatorStatus: {
       type: String,
       enum: ['none', 'pending', 'approved', 'rejected'],
@@ -13,6 +14,9 @@ const userSchema = new mongoose.Schema(
     },
     creatorBio: { type: String, default: '' },
     creatorChannelName: { type: String, default: '' },
+    primaryGenre: { type: String, default: 'Drama' },
+    preferredAiTools: [{ type: String }],
+    creatorTermsAcceptedAt: { type: Date, default: null },
     avatarUrl: { type: String, default: '' },
     dailyPassLastUsedAt: { type: Date, default: null },
     bookmarks: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Series' }],

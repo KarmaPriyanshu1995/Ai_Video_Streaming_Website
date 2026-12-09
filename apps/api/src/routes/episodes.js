@@ -22,8 +22,19 @@ router.post(
           error: 'Your creator account is pending admin approval before uploading episodes.',
         });
       }
-      const { seriesId, episodeNumber, title, description, accessType, timerHours, durationSec, videoUrl } =
-        req.body;
+      const {
+        seriesId,
+        episodeNumber,
+        title,
+        description,
+        accessType,
+        timerHours,
+        durationSec,
+        aspectRatio,
+        videoWidth,
+        videoHeight,
+        videoUrl,
+      } = req.body;
 
       if (!seriesId || !episodeNumber || !title) {
         return res.status(400).json({ error: 'seriesId, episodeNumber, and title are required' });
@@ -47,6 +58,10 @@ router.post(
         return res.status(400).json({ error: 'Video file or videoUrl is required' });
       }
 
+      const finalRatio = ['16:9', '9:16', '21:9', '4:5', '1:1'].includes(aspectRatio)
+        ? aspectRatio
+        : series.aspectRatio || '16:9';
+
       const episode = await Episode.create({
         seriesId: series._id,
         episodeNumber: Number(episodeNumber),
@@ -55,6 +70,9 @@ router.post(
         videoUrl: finalVideoUrl,
         videoFilename: req.file ? req.file.filename : '',
         durationSec: Number(durationSec || 120),
+        aspectRatio: finalRatio,
+        videoWidth: Number(videoWidth || 0),
+        videoHeight: Number(videoHeight || 0),
         accessType: accessType || (Number(episodeNumber) === 1 ? 'free' : 'ad_locked'),
         timerHours: Number(timerHours || 2),
         status: 'approved',

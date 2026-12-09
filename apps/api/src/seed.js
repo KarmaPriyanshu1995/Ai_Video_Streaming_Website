@@ -26,6 +26,7 @@ export async function seedDatabaseIfEmpty() {
       email: 'admin@storyloom.in',
       passwordHash,
       role: 'admin',
+      isCreatorEnrolled: true,
       creatorStatus: 'approved',
     },
     {
@@ -33,6 +34,7 @@ export async function seedDatabaseIfEmpty() {
       email: 'creator@storyloom.in',
       passwordHash,
       role: 'creator',
+      isCreatorEnrolled: true,
       creatorStatus: 'approved',
       creatorChannelName: 'Mehta AI Studios',
       creatorBio: 'Crafting grounded Indian folklore and mystery dramas using generative video tools.',
@@ -42,6 +44,7 @@ export async function seedDatabaseIfEmpty() {
       email: 'neha@storyloom.in',
       passwordHash,
       role: 'creator',
+      isCreatorEnrolled: true,
       creatorStatus: 'pending',
       creatorChannelName: 'KathaFrame Collective',
       creatorBio: 'Short-form slice-of-life and documentary AI webseries.',

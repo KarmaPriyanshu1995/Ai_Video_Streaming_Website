@@ -16,10 +16,15 @@ import {
   Video,
   Wallet,
 } from 'lucide-react';
-import { apiFetch, SeriesItem } from '@/lib/api';
+import { apiFetch, AspectRatio, SeriesItem } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
+import {
+  AspectRatioSelector,
+  detectClosestRatio,
+} from '@/components/AspectRatioSelector';
 
 const GENRES = ['Mystery', 'Drama', 'Folklore', 'Thriller', 'Sci-Fi', 'Comedy', 'Romance', 'Documentary'];
+const AI_TOOL_CHIPS = ['Sora', 'Runway', 'Kling', 'Midjourney', 'ElevenLabs', 'Suno', 'Luma'];
 
 interface CreatorAnalytics {
   totalSeries: number;
@@ -44,14 +49,23 @@ export default function CreatorStudioPage() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
+  // Enrollment Form (for Viewers becoming Creators)
+  const [enrollChannel, setEnrollChannel] = useState('');
+  const [enrollGenre, setEnrollGenre] = useState('Drama');
+  const [enrollTools, setEnrollTools] = useState<string[]>(['Runway', 'ElevenLabs']);
+  const [enrollAccepted, setEnrollAccepted] = useState(true);
+
   // Create Series Form
   const [title, setTitle] = useState('');
   const [synopsis, setSynopsis] = useState('');
   const [genre, setGenre] = useState('Drama');
   const [language, setLanguage] = useState('Hindi / English');
-  const [aiToolUsed, setAiToolUsed] = useState('Runway + ElevenLabs');
+  const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
+  const [aiStack, setAiStack] = useState<string[]>(['Runway', 'ElevenLabs']);
+  const [aiToolUsed, setAiToolUsed] = useState('');
   const [behindThePrompt, setBehindThePrompt] = useState('');
   const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [coverPreviewUrl, setCoverPreviewUrl] = useState('');
 
   // Upload Episode Form
   const [selectedSeriesId, setSelectedSeriesId] = useState('');
@@ -59,6 +73,9 @@ export default function CreatorStudioPage() {
   const [epTitle, setEpTitle] = useState('');
   const [epDesc, setEpDesc] = useState('');
   const [accessType, setAccessType] = useState<'free' | 'ad_locked' | 'timer_locked'>('ad_locked');
+  const [epAspectRatio, setEpAspectRatio] = useState<AspectRatio>('16:9');
+  const [detectedEpRatio, setDetectedEpRatio] = useState<AspectRatio | null>(null);
+  const [videoDims, setVideoDims] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoUrlFallback, setVideoUrlFallback] = useState('');
 
@@ -86,20 +103,55 @@ export default function CreatorStudioPage() {
     loadCreatorData();
   }, [loadCreatorData]);
 
-  const handleApplyCreator = async () => {
+  const handleApplyCreator = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     if (!token) return;
     setError('');
     try {
       await apiFetch('/api/auth/apply-creator', {
         method: 'POST',
         token,
-        body: JSON.stringify({ channelName: `${user?.name} AI Studio` }),
+        body: JSON.stringify({
+          channelName: enrollChannel || `${user?.name} AI Studio`,
+          primaryGenre: enrollGenre,
+          preferredAiTools: enrollTools,
+          acceptedTerms: enrollAccepted,
+        }),
       });
       await refreshUser();
-      setMessage('Creator application submitted! An admin can approve it in the Admin Panel.');
+      setMessage('Creator profile activated! Your Creator Studio is now unlocked.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Application failed');
     }
+  };
+
+  const handleCoverSelect = (file: File | null) => {
+    setCoverFile(file);
+    if (file) {
+      setCoverPreviewUrl(URL.createObjectURL(file));
+    } else {
+      setCoverPreviewUrl('');
+    }
+  };
+
+  const handleVideoSelect = (file: File | null) => {
+    setVideoFile(file);
+    setDetectedEpRatio(null);
+    setVideoDims({ w: 0, h: 0 });
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const vid = document.createElement('video');
+    vid.preload = 'metadata';
+    vid.onloadedmetadata = () => {
+      const w = vid.videoWidth;
+      const h = vid.videoHeight;
+      setVideoDims({ w, h });
+      if (w && h) {
+        setDetectedEpRatio(detectClosestRatio(w, h));
+      }
+      URL.revokeObjectURL(url);
+    };
+    vid.src = url;
   };
 
   const handleCreateSeries = async (e: React.FormEvent) => {
@@ -113,7 +165,11 @@ export default function CreatorStudioPage() {
       form.append('synopsis', synopsis);
       form.append('genre', genre);
       form.append('language', language);
-      form.append('aiToolUsed', aiToolUsed);
+      form.append('aspectRatio', aspectRatio);
+      form.append('posterRatio', aspectRatio);
+      const combinedStack = [...aiStack, ...(aiToolUsed ? [aiToolUsed] : [])];
+      form.append('aiStack', combinedStack.join(','));
+      form.append('aiToolUsed', combinedStack.join(' + ') || 'AI Video Story');
       if (behindThePrompt) form.append('behindThePrompt', behindThePrompt);
       if (coverFile) form.append('cover', coverFile);
 
@@ -126,6 +182,7 @@ export default function CreatorStudioPage() {
       setSynopsis('');
       setBehindThePrompt('');
       setCoverFile(null);
+      setCoverPreviewUrl('');
       setMessage(`Series "${res.series.title}" created! Status: ${res.series.status}.`);
       await loadCreatorData();
     } catch (err) {
@@ -145,6 +202,9 @@ export default function CreatorStudioPage() {
       form.append('title', epTitle);
       form.append('description', epDesc);
       form.append('accessType', accessType);
+      form.append('aspectRatio', epAspectRatio);
+      if (videoDims.w) form.append('videoWidth', String(videoDims.w));
+      if (videoDims.h) form.append('videoHeight', String(videoDims.h));
       if (videoFile) {
         form.append('video', videoFile);
       } else if (videoUrlFallback) {
@@ -159,6 +219,7 @@ export default function CreatorStudioPage() {
       setEpTitle('');
       setEpDesc('');
       setVideoFile(null);
+      setDetectedEpRatio(null);
       setVideoUrlFallback('');
       setEpisodeNumber((n) => String(Number(n) + 1));
       setMessage('Episode uploaded successfully!');
@@ -186,20 +247,96 @@ export default function CreatorStudioPage() {
     );
   }
 
-  if (user.role === 'viewer') {
+  if (user.role === 'viewer' && !user.isCreatorEnrolled) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-16 text-center">
-        <h1 className="font-serif text-3xl font-semibold text-ink">Become a StoryLoom Creator</h1>
-        <p className="mt-2 text-sm text-inkMuted">
-          Switch to a Creator Profile to publish AI webseries, track watch hours, and earn from
-          ad-supported unlocks.
-        </p>
-        <button
-          onClick={handleApplyCreator}
-          className="mt-6 rounded-xl bg-petrol px-5 py-3 text-sm font-semibold text-white hover:bg-petrol/90"
+      <div className="mx-auto max-w-lg px-4 py-12">
+        <form
+          onSubmit={handleApplyCreator}
+          className="rounded-2xl border border-stoneBorder bg-white p-6 sm:p-8 space-y-4"
         >
-          Upgrade to Creator Profile
-        </button>
+          <span className="text-xs font-semibold uppercase tracking-wider text-petrol">
+            Creator Enrollment
+          </span>
+          <h1 className="font-serif text-3xl font-semibold text-ink">Create Your Studio Profile</h1>
+          <p className="text-sm text-inkMuted">
+            Unlock Creator Studio to publish AI webseries, track watch hours, and earn from ad
+            unlocks.
+          </p>
+          {error && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              {error}
+            </div>
+          )}
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-inkMuted">
+              Studio / Channel Name
+            </label>
+            <input
+              required
+              value={enrollChannel}
+              onChange={(e) => setEnrollChannel(e.target.value)}
+              placeholder={`${user.name} AI Studio`}
+              className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-inkMuted">Primary Genre</label>
+            <select
+              value={enrollGenre}
+              onChange={(e) => setEnrollGenre(e.target.value)}
+              className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2.5 text-sm"
+            >
+              {GENRES.map((g) => (
+                <option key={g} value={g}>
+                  {g}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-inkMuted">
+              Preferred AI Tools
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {AI_TOOL_CHIPS.map((tool) => {
+                const active = enrollTools.includes(tool);
+                return (
+                  <button
+                    key={tool}
+                    type="button"
+                    onClick={() =>
+                      setEnrollTools((prev) =>
+                        active ? prev.filter((t) => t !== tool) : [...prev, tool]
+                      )
+                    }
+                    className={`rounded-full px-3 py-1 text-xs font-semibold border ${
+                      active
+                        ? 'border-petrol bg-petrol text-white'
+                        : 'border-stoneBorder bg-alabaster text-inkMuted'
+                    }`}
+                  >
+                    {tool}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <label className="flex items-center gap-2 text-xs text-inkMuted pt-1">
+            <input
+              type="checkbox"
+              required
+              checked={enrollAccepted}
+              onChange={(e) => setEnrollAccepted(e.target.checked)}
+            />
+            I accept the StoryLoom Creator Monetization &amp; Content Guidelines.
+          </label>
+          <button
+            type="submit"
+            className="w-full rounded-xl bg-petrol py-3 text-sm font-semibold text-white hover:bg-petrol/90"
+          >
+            Enroll &amp; Open Creator Studio
+          </button>
+        </form>
       </div>
     );
   }
@@ -546,14 +683,44 @@ export default function CreatorStudioPage() {
                 </div>
               </div>
 
+              <AspectRatioSelector
+                value={aspectRatio}
+                onChange={setAspectRatio}
+                label="Series Format & Aspect Ratio"
+              />
+
               <div>
-                <label className="mb-1 block text-xs font-semibold text-inkMuted">
-                  AI Stack Badges (e.g., Sora, Runway, ElevenLabs)
+                <label className="mb-1.5 block text-xs font-semibold text-inkMuted">
+                  AI Stack Badges
                 </label>
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                  {AI_TOOL_CHIPS.map((tool) => {
+                    const active = aiStack.includes(tool);
+                    return (
+                      <button
+                        key={tool}
+                        type="button"
+                        onClick={() =>
+                          setAiStack((prev) =>
+                            active ? prev.filter((t) => t !== tool) : [...prev, tool]
+                          )
+                        }
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border ${
+                          active
+                            ? 'border-petrol bg-petrol text-white'
+                            : 'border-stoneBorder bg-alabaster text-inkMuted'
+                        }`}
+                      >
+                        {tool}
+                      </button>
+                    );
+                  })}
+                </div>
                 <input
                   value={aiToolUsed}
                   onChange={(e) => setAiToolUsed(e.target.value)}
-                  className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm"
+                  placeholder="Optional custom tool..."
+                  className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs"
                 />
               </div>
 
@@ -572,14 +739,27 @@ export default function CreatorStudioPage() {
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-inkMuted">
-                  Cover Poster Image (16:9)
+                  Cover Poster Image ({aspectRatio} Preview)
                 </label>
                 <input
                   type="file"
                   accept="image/*"
-                  onChange={(e) => setCoverFile(e.target.files?.[0] || null)}
+                  onChange={(e) => handleCoverSelect(e.target.files?.[0] || null)}
                   className="w-full text-xs text-inkMuted"
                 />
+                {coverPreviewUrl && (
+                  <img
+                    src={coverPreviewUrl}
+                    alt="Cover preview"
+                    className={`mt-2 rounded-xl border border-stoneBorder object-cover ${
+                      aspectRatio === '9:16'
+                        ? 'aspect-[9/16] w-28'
+                        : aspectRatio === '1:1'
+                          ? 'aspect-square w-36'
+                          : 'aspect-video w-56'
+                    }`}
+                  />
+                )}
               </div>
 
               <button
@@ -665,6 +845,12 @@ export default function CreatorStudioPage() {
                 />
               </div>
 
+              <AspectRatioSelector
+                value={epAspectRatio}
+                onChange={setEpAspectRatio}
+                label="Episode Aspect Ratio"
+              />
+
               <div>
                 <label className="mb-1 block text-xs font-semibold text-inkMuted">
                   Upload MP4 Video
@@ -672,9 +858,24 @@ export default function CreatorStudioPage() {
                 <input
                   type="file"
                   accept="video/mp4,video/*"
-                  onChange={(e) => setVideoFile(e.target.files?.[0] || null)}
+                  onChange={(e) => handleVideoSelect(e.target.files?.[0] || null)}
                   className="w-full text-xs text-inkMuted"
                 />
+                {detectedEpRatio && detectedEpRatio !== epAspectRatio && (
+                  <div className="mt-2 flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                    <span>
+                      Detected {videoDims.w}×{videoDims.h} ({detectedEpRatio}), differs from{' '}
+                      {epAspectRatio}.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setEpAspectRatio(detectedEpRatio)}
+                      className="ml-2 shrink-0 rounded-lg bg-amber-700 px-2.5 py-1 font-semibold text-white"
+                    >
+                      Use {detectedEpRatio}
+                    </button>
+                  </div>
+                )}
                 <p className="mt-1 text-[11px] text-inkLight">
                   Or paste a direct MP4 URL below for quick testing:
                 </p>

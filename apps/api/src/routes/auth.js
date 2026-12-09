@@ -33,6 +33,7 @@ router.post('/register', async (req, res) => {
       email: data.email,
       passwordHash,
       role: isCreatorRequest ? 'creator' : 'viewer',
+      isCreatorEnrolled: isCreatorRequest,
       creatorStatus: isCreatorRequest ? 'pending' : 'none',
       creatorChannelName: data.creatorChannelName || `${data.name} Studios`,
       creatorBio: data.creatorBio,
@@ -46,6 +47,7 @@ router.post('/register', async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        isCreatorEnrolled: user.isCreatorEnrolled,
         creatorStatus: user.creatorStatus,
         creatorChannelName: user.creatorChannelName,
         dailyPassLastUsedAt: user.dailyPassLastUsedAt,
@@ -83,6 +85,7 @@ router.post('/login', async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        isCreatorEnrolled: user.isCreatorEnrolled || user.role === 'creator' || user.role === 'admin',
         creatorStatus: user.creatorStatus,
         creatorChannelName: user.creatorChannelName,
         dailyPassLastUsedAt: user.dailyPassLastUsedAt,
@@ -104,6 +107,8 @@ router.get('/me', requireAuth, async (req, res) => {
       name: req.user.name,
       email: req.user.email,
       role: req.user.role,
+      isCreatorEnrolled:
+        req.user.isCreatorEnrolled || req.user.role === 'creator' || req.user.role === 'admin',
       creatorStatus: req.user.creatorStatus,
       creatorChannelName: req.user.creatorChannelName,
       creatorBio: req.user.creatorBio,
@@ -115,11 +120,20 @@ router.get('/me', requireAuth, async (req, res) => {
 
 router.post('/apply-creator', requireAuth, async (req, res) => {
   try {
-    const { channelName, bio } = req.body || {};
+    const { channelName, bio, primaryGenre, preferredAiTools, acceptedTerms } = req.body || {};
+    if (acceptedTerms === false) {
+      return res.status(400).json({ error: 'Please accept the Creator Guidelines to enroll.' });
+    }
     req.user.role = 'creator';
+    req.user.isCreatorEnrolled = true;
     req.user.creatorStatus = 'pending';
+    req.user.creatorTermsAcceptedAt = new Date();
     if (channelName) req.user.creatorChannelName = String(channelName).slice(0, 80);
     if (bio) req.user.creatorBio = String(bio).slice(0, 400);
+    if (primaryGenre) req.user.primaryGenre = String(primaryGenre).slice(0, 40);
+    if (Array.isArray(preferredAiTools)) {
+      req.user.preferredAiTools = preferredAiTools.map((t) => String(t).slice(0, 40));
+    }
     await req.user.save();
     const token = signToken(req.user);
     return res.json({
@@ -129,6 +143,7 @@ router.post('/apply-creator', requireAuth, async (req, res) => {
         name: req.user.name,
         email: req.user.email,
         role: req.user.role,
+        isCreatorEnrolled: true,
         creatorStatus: req.user.creatorStatus,
         creatorChannelName: req.user.creatorChannelName,
       },

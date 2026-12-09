@@ -12,6 +12,17 @@ const seriesSchema = new mongoose.Schema(
     },
     language: { type: String, default: 'Hindi / English' },
     aiToolUsed: { type: String, default: 'AI Video Story' },
+    aiStack: [{ type: String, trim: true }],
+    aspectRatio: {
+      type: String,
+      enum: ['16:9', '9:16', '21:9', '4:5', '1:1'],
+      default: '16:9',
+    },
+    posterRatio: {
+      type: String,
+      enum: ['16:9', '9:16', '21:9', '4:5', '1:1'],
+      default: '16:9',
+    },
     behindThePrompt: { type: String, default: '' },
     coverUrl: { type: String, default: '' },
     tags: [{ type: String, trim: true }],
