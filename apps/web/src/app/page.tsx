@@ -2,16 +2,18 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Clapperboard, Eye, Film, Play, Search, Sparkles } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { ArrowRight, Bookmark, Clapperboard, Eye, Film, Play, Search, Sparkles } from 'lucide-react';
 import { AdConfig, apiFetch, resolveMediaUrl, SeriesItem } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { AdSenseBanner } from '@/components/AdSenseBanner';
 import { UnlockPreviewStrip } from '@/components/UnlockPreviewStrip';
 
-const GENRES = ['All', 'Mystery', 'Drama', 'Folklore', 'Thriller', 'Sci-Fi', 'Comedy'];
+const GENRES = ['All', 'Mystery', 'Drama', 'Folklore', 'Thriller', 'Sci-Fi', 'Comedy', 'Vertical 9:16'];
 
 export default function HomePage() {
-  const { user } = useAuth();
+  const router = useRouter();
+  const { user, token, queuePendingAction, refreshUser } = useAuth();
   const isCreator = Boolean(user && (user.role === 'creator' || user.role === 'admin'));
   const [series, setSeries] = useState<SeriesItem[]>([]);
   const [adConfig, setAdConfig] = useState<AdConfig | null>(null);
@@ -28,14 +30,20 @@ export default function HomePage() {
       setLoadError('');
       try {
         const params = new URLSearchParams();
-        if (selectedGenre !== 'All') params.set('genre', selectedGenre);
+        if (selectedGenre !== 'All' && selectedGenre !== 'Vertical 9:16') {
+          params.set('genre', selectedGenre);
+        }
         if (searchQuery.trim()) params.set('q', searchQuery.trim());
         const [seriesRes, adRes] = await Promise.all([
           apiFetch<{ series: SeriesItem[] }>(`/api/series?${params.toString()}`),
           apiFetch<{ config: AdConfig }>('/api/unlocks/config').catch(() => ({ config: null })),
         ]);
         if (active) {
-          setSeries(seriesRes.series);
+          const list =
+            selectedGenre === 'Vertical 9:16'
+              ? seriesRes.series.filter((s) => s.aspectRatio === '9:16')
+              : seriesRes.series;
+          setSeries(list);
           if (adRes.config) setAdConfig(adRes.config);
         }
       } catch (err) {
@@ -111,13 +119,40 @@ export default function HomePage() {
 
             <div className="animate-editorial-2 flex flex-wrap items-center gap-3">
               {featured && (
-                <Link
-                  href={`/series/${featured.slug}`}
-                  className="inline-flex items-center gap-2 rounded-xl bg-terracotta px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-terracottaHover"
-                >
-                  <Play className="h-4 w-4 fill-current" />
-                  Watch Episode 1 Free
-                </Link>
+                <>
+                  <Link
+                    href={`/series/${featured.slug}`}
+                    className="inline-flex items-center gap-2 rounded-xl bg-terracotta px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-terracottaHover"
+                  >
+                    <Play className="h-4 w-4 fill-current" />
+                    Watch Episode 1 Free
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!token) {
+                        queuePendingAction({
+                          type: 'bookmark',
+                          seriesId: featured._id,
+                          returnTo: '/',
+                        });
+                        router.push('/auth');
+                        return;
+                      }
+                      await apiFetch(`/api/series/${featured._id}/bookmark`, {
+                        method: 'POST',
+                        token,
+                      });
+                      await refreshUser();
+                    }}
+                    className="inline-flex items-center gap-2 rounded-xl border border-stoneBorder bg-alabaster px-4 py-3 text-sm font-semibold text-ink transition-colors hover:bg-sand"
+                  >
+                    <Bookmark className="h-4 w-4" />
+                    {user?.bookmarks?.some((b) => b._id === featured._id)
+                      ? 'Saved'
+                      : 'Watchlist'}
+                  </button>
+                </>
               )}
               {isCreator ? (
                 <Link

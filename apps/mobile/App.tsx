@@ -7,6 +7,8 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
+import { OnboardingOverlay } from './src/components/OnboardingOverlay';
+import { AuthSheet } from './src/components/AuthSheet';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { SeriesDetailScreen } from './src/screens/SeriesDetailScreen';
 import { CreatorScreen } from './src/screens/CreatorScreen';
@@ -128,6 +130,8 @@ export default function App() {
             </Stack.Navigator>
           </NavigationContainer>
           {showSplash && <BrandedSplash onFinish={() => setShowSplash(false)} />}
+          <OnboardingOverlay />
+          <AuthSheet />
         </View>
       </AuthProvider>
     </SafeAreaProvider>

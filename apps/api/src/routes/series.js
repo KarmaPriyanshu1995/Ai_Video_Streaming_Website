@@ -3,6 +3,7 @@ import { Series } from '../models/Series.js';
 import { Episode } from '../models/Episode.js';
 import { UnlockRecord } from '../models/UnlockRecord.js';
 import { ContentReport } from '../models/ContentReport.js';
+import { User } from '../models/User.js';
 import { optionalAuth, requireAuth, requireRole } from '../middleware/auth.js';
 import { uploadCover } from '../middleware/upload.js';
 
@@ -282,6 +283,42 @@ router.post('/:id/report', optionalAuth, async (req, res) => {
     return res.status(201).json({ ok: true, reportId: report._id });
   } catch {
     return res.status(500).json({ error: 'Could not submit report' });
+  }
+});
+
+// Toggle series in user's Watchlist / Favorites
+router.post('/:id/bookmark', requireAuth, async (req, res) => {
+  try {
+    const series = await Series.findById(req.params.id).lean();
+    if (!series) return res.status(404).json({ error: 'Series not found' });
+
+    const exists = req.user.bookmarks.some((b) => b.toString() === series._id.toString());
+    if (exists) {
+      req.user.bookmarks = req.user.bookmarks.filter((b) => b.toString() !== series._id.toString());
+    } else {
+      req.user.bookmarks.unshift(series._id);
+    }
+    await req.user.save();
+    return res.json({ bookmarked: !exists, bookmarks: req.user.bookmarks });
+  } catch {
+    return res.status(500).json({ error: 'Could not update watchlist' });
+  }
+});
+
+// Public Creator Studio Channel Storefront
+router.get('/creator/:creatorId/public', async (req, res) => {
+  try {
+    const creator = await User.findById(req.params.creatorId)
+      .select('name creatorChannelName creatorBio primaryGenre preferredAiTools')
+      .lean();
+    if (!creator) return res.status(404).json({ error: 'Studio not found' });
+
+    const series = await Series.find({ creatorId: creator._id, status: 'approved' })
+      .sort({ totalViews: -1 })
+      .lean();
+    return res.json({ creator, series });
+  } catch {
+    return res.status(500).json({ error: 'Could not load studio profile' });
   }
 });
 

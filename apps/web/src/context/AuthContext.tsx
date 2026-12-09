@@ -3,18 +3,26 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { apiFetch, User } from '@/lib/api';
 
+export interface PendingWebAction {
+  type: 'bookmark';
+  seriesId: string;
+  returnTo: string;
+}
+
 interface AuthContextValue {
   user: User | null;
   token: string | null;
   loading: boolean;
-  setSession: (token: string, user: User) => void;
+  setSession: (token: string, user: User) => Promise<string | null>;
+  queuePendingAction: (action: PendingWebAction) => void;
   logout: () => void;
-  refreshUser: () => Promise<void>;
+  refreshUser: (overrideToken?: string | null) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 const TOKEN_KEY = 'storyloom_web_token';
+const PENDING_KEY = 'storyloom_web_pending_action';
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -50,13 +58,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const setSession = (newToken: string, newUser: User) => {
+  const queuePendingAction = (action: PendingWebAction) => {
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify(action));
+  };
+
+  const setSession = async (newToken: string, newUser: User): Promise<string | null> => {
     localStorage.setItem(TOKEN_KEY, newToken);
     setToken(newToken);
     setUser(newUser);
+
+    const raw = sessionStorage.getItem(PENDING_KEY);
+    if (raw) {
+      sessionStorage.removeItem(PENDING_KEY);
+      try {
+        const pending = JSON.parse(raw) as PendingWebAction;
+        if (pending.type === 'bookmark' && pending.seriesId) {
+          await apiFetch(`/api/series/${pending.seriesId}/bookmark`, {
+            method: 'POST',
+            token: newToken,
+          });
+        }
+        await refreshUser(newToken);
+        return pending.returnTo || '/';
+      } catch {
+        // Ignore invalid pending action
+      }
+    }
+    await refreshUser(newToken);
+    return null;
   };
 
   const logout = () => {
+    sessionStorage.removeItem(PENDING_KEY);
     localStorage.removeItem(TOKEN_KEY);
     setToken(null);
     setUser(null);
@@ -64,7 +97,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, token, loading, setSession, logout, refreshUser: () => refreshUser() }}
+      value={{
+        user,
+        token,
+        loading,
+        setSession,
+        queuePendingAction,
+        logout,
+        refreshUser,
+      }}
     >
       {children}
     </AuthContext.Provider>

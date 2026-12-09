@@ -12,12 +12,14 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { apiFetch, resolveMediaUrl, SeriesItem } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
 import { colors, typography } from '../theme/tokens';
 import { AdMobSlot } from '../components/AdMobSlot';
 
-const GENRES = ['All', 'Mystery', 'Drama', 'Folklore', 'Thriller'];
+const GENRES = ['All', 'Mystery', 'Drama', 'Folklore', 'Thriller', 'Vertical 9:16'];
 
 export function HomeScreen({ navigation }: { navigation: any }) {
+  const { user, requireAuthAction, refreshUser } = useAuth();
   const [series, setSeries] = useState<SeriesItem[]>([]);
   const [genre, setGenre] = useState('All');
   const [search, setSearch] = useState('');
@@ -29,11 +31,17 @@ export function HomeScreen({ navigation }: { navigation: any }) {
       setLoading(true);
       try {
         const params = new URLSearchParams();
-        if (genre !== 'All') params.set('genre', genre);
+        if (genre !== 'All' && genre !== 'Vertical 9:16') params.set('genre', genre);
         if (search.trim()) params.set('q', search.trim());
         const q = params.toString() ? `?${params.toString()}` : '';
         const res = await apiFetch<{ series: SeriesItem[] }>(`/api/series${q}`);
-        if (active) setSeries(res.series);
+        if (active) {
+          const filtered =
+            genre === 'Vertical 9:16'
+              ? res.series.filter((s) => s.aspectRatio === '9:16')
+              : res.series;
+          setSeries(filtered);
+        }
       } catch {
         if (active) setSeries([]);
       } finally {
@@ -44,6 +52,16 @@ export function HomeScreen({ navigation }: { navigation: any }) {
       active = false;
     };
   }, [genre, search]);
+
+  const handleToggleBookmark = (seriesId: string) => {
+    requireAuthAction(async (authToken) => {
+      await apiFetch(`/api/series/${seriesId}/bookmark`, {
+        method: 'POST',
+        token: authToken,
+      });
+      await refreshUser(authToken);
+    });
+  };
 
   const featured = series[0];
   const restSeries = series.slice(1);
@@ -121,6 +139,9 @@ export function HomeScreen({ navigation }: { navigation: any }) {
                     </View>
 
                     <Text style={styles.heroTitle}>{featured.title}</Text>
+                    <Text style={styles.heroCreatorText} numberOfLines={1}>
+                      {featured.creatorId?.creatorChannelName || featured.creatorId?.name}
+                    </Text>
                     <Text style={styles.cardSynopsis} numberOfLines={2}>
                       {featured.synopsis}
                     </Text>
@@ -130,12 +151,69 @@ export function HomeScreen({ navigation }: { navigation: any }) {
                         <Ionicons name="play" size={14} color="#FFFFFF" />
                         <Text style={styles.watchBtnText}>Watch Ep 1 Free</Text>
                       </View>
-                      <Text style={styles.creatorText}>
-                        {featured.creatorId?.creatorChannelName || featured.creatorId?.name}
-                      </Text>
+                      <Pressable
+                        style={[
+                          styles.watchlistBtn,
+                          user?.bookmarks?.some((b) => b._id === featured._id) &&
+                            styles.watchlistBtnActive,
+                        ]}
+                        onPress={() => handleToggleBookmark(featured._id)}
+                      >
+                        <Ionicons
+                          name={
+                            user?.bookmarks?.some((b) => b._id === featured._id)
+                              ? 'bookmark'
+                              : 'bookmark-outline'
+                          }
+                          size={15}
+                          color={
+                            user?.bookmarks?.some((b) => b._id === featured._id)
+                              ? colors.terracotta
+                              : colors.ink
+                          }
+                        />
+                        <Text
+                          style={[
+                            styles.watchlistText,
+                            user?.bookmarks?.some((b) => b._id === featured._id) && {
+                              color: colors.terracotta,
+                            },
+                          ]}
+                        >
+                          {user?.bookmarks?.some((b) => b._id === featured._id)
+                            ? 'Saved'
+                            : 'Watchlist'}
+                        </Text>
+                      </Pressable>
                     </View>
                   </View>
                 </Pressable>
+
+                {/* Continue Watching Rail */}
+                {user?.continueWatching && user.continueWatching.length > 0 && (
+                  <View style={{ marginTop: 16 }}>
+                    <Text style={styles.sectionHeading}>Continue Watching</Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                      {user.continueWatching.map((cw, idx) => (
+                        <Pressable
+                          key={`${cw.episodeId}-${idx}`}
+                          style={styles.cwChip}
+                          onPress={() =>
+                            cw.seriesId?.slug &&
+                            navigation.navigate('SeriesDetail', { slug: cw.seriesId.slug })
+                          }
+                        >
+                          <Text style={styles.cwKicker}>
+                            S{cw.seasonNumber} • Ep {cw.episodeNumber}
+                          </Text>
+                          <Text style={styles.cwTitle} numberOfLines={1}>
+                            {cw.seriesId?.title || 'Resume'}
+                          </Text>
+                        </Pressable>
+                      ))}
+                    </ScrollView>
+                  </View>
+                )}
 
                 {/* AdMob Banner placed AFTER Featured Story */}
                 <AdMobSlot />
@@ -256,22 +334,58 @@ const styles = StyleSheet.create({
   },
   featuredPillText: { fontSize: 11, fontWeight: '700', color: colors.terracotta },
   heroTitle: { ...typography.display, marginTop: 10 },
+  heroCreatorText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.petrol,
+    marginTop: 4,
+  },
   heroFooter: {
     marginTop: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 10,
   },
   watchBtn: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
     backgroundColor: colors.terracotta,
     paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 10,
+    paddingVertical: 11,
+    borderRadius: 12,
   },
   watchBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  watchlistBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: colors.sand,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    borderRadius: 12,
+  },
+  watchlistBtnActive: {
+    backgroundColor: '#FDF0EC',
+    borderColor: colors.terracotta,
+  },
+  watchlistText: { color: colors.ink, fontSize: 13, fontWeight: '700' },
+  cwChip: {
+    width: 170,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    padding: 12,
+    marginRight: 10,
+  },
+  cwKicker: { fontSize: 10, fontWeight: '700', color: colors.terracotta },
+  cwTitle: { marginTop: 3, fontSize: 13, fontWeight: '600', color: colors.ink },
   sectionHeading: { ...typography.h3, marginTop: 4, marginBottom: 12 },
   card: {
     backgroundColor: colors.surface,

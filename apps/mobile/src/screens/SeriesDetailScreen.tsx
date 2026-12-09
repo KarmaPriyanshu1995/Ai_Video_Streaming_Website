@@ -7,6 +7,7 @@ import {
   Modal,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -22,7 +23,7 @@ import { AdMobSlot } from '../components/AdMobSlot';
 
 export function SeriesDetailScreen({ route, navigation }: { route: any; navigation: any }) {
   const { slug } = route.params;
-  const { token } = useAuth();
+  const { user, token, requireAuthAction, refreshUser } = useAuth();
 
   const [series, setSeries] = useState<SeriesItem | null>(null);
   const [episodes, setEpisodes] = useState<EpisodeItem[]>([]);
@@ -39,6 +40,8 @@ export function SeriesDetailScreen({ route, navigation }: { route: any; navigati
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState('inappropriate');
   const [reportDetails, setReportDetails] = useState('');
+  const [playbackRate, setPlaybackRate] = useState<number>(1);
+  const [showPromptNote, setShowPromptNote] = useState(false);
   const videoRef = useRef<Video | null>(null);
 
   useEffect(() => {
@@ -147,6 +150,8 @@ export function SeriesDetailScreen({ route, navigation }: { route: any; navigati
                 useNativeControls
                 resizeMode={ResizeMode.CONTAIN}
                 shouldPlay
+                rate={playbackRate}
+                shouldCorrectPitch
                 onLoadStart={() => setIsBuffering(true)}
                 onReadyForDisplay={() => setIsBuffering(false)}
                 onPlaybackStatusUpdate={handlePlaybackStatus}
@@ -212,6 +217,43 @@ export function SeriesDetailScreen({ route, navigation }: { route: any; navigati
         )}
       </View>
 
+      {/* 10s Skip & Speed Controls (when unlocked) */}
+      {activeEp?.isUnlocked && !videoError && (
+        <View style={styles.playerControlsBar}>
+          <Pressable
+            style={styles.ctrlPill}
+            onPress={async () => {
+              const status = await videoRef.current?.getStatusAsync();
+              if (status?.isLoaded) {
+                await videoRef.current?.setPositionAsync(Math.max(0, status.positionMillis - 10000));
+              }
+            }}
+          >
+            <Text style={styles.ctrlText}>« 10s</Text>
+          </Pressable>
+          <Pressable
+            style={styles.ctrlPill}
+            onPress={async () => {
+              const status = await videoRef.current?.getStatusAsync();
+              if (status?.isLoaded) {
+                await videoRef.current?.setPositionAsync(status.positionMillis + 10000);
+              }
+            }}
+          >
+            <Text style={styles.ctrlText}>10s »</Text>
+          </Pressable>
+          <Pressable
+            style={styles.ctrlPill}
+            onPress={() => {
+              const rates = [1, 1.25, 1.5, 2];
+              setPlaybackRate(rates[(rates.indexOf(playbackRate) + 1) % rates.length]);
+            }}
+          >
+            <Text style={styles.ctrlText}>{playbackRate}x</Text>
+          </Pressable>
+        </View>
+      )}
+
       <View style={styles.infoCard}>
         <View style={styles.rowBetween}>
           <Text style={styles.genre}>
@@ -228,17 +270,64 @@ export function SeriesDetailScreen({ route, navigation }: { route: any; navigati
         <Text style={styles.synopsis}>{series.synopsis}</Text>
         <View style={styles.studioRow}>
           {series.creatorId ? (
-            <Text style={styles.studioText}>
+            <Text style={[styles.studioText, { flex: 1, marginRight: 8 }]} numberOfLines={1}>
               Studio: {series.creatorId.creatorChannelName || series.creatorId.name}
             </Text>
           ) : (
             <View />
           )}
-          <Pressable style={styles.reportBtn} onPress={() => setReportOpen(true)}>
-            <Ionicons name="flag-outline" size={13} color={colors.inkMuted} />
-            <Text style={styles.reportBtnText}>Report</Text>
-          </Pressable>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <Pressable
+              style={styles.reportBtn}
+              onPress={() =>
+                requireAuthAction(async (authToken) => {
+                  await apiFetch(`/api/series/${series._id}/bookmark`, {
+                    method: 'POST',
+                    token: authToken,
+                  });
+                  await refreshUser(authToken);
+                })
+              }
+            >
+              <Ionicons
+                name={
+                  user?.bookmarks?.some((b) => b._id === series._id)
+                    ? 'bookmark'
+                    : 'bookmark-outline'
+                }
+                size={13}
+                color={colors.terracotta}
+              />
+              <Text style={styles.reportBtnText}>Save</Text>
+            </Pressable>
+            <Pressable
+              style={styles.reportBtn}
+              onPress={() =>
+                Share.share({ message: `Watch "${series.title}" free on StoryLoom!` }).catch(
+                  () => {}
+                )
+              }
+            >
+              <Ionicons name="share-outline" size={13} color={colors.inkMuted} />
+            </Pressable>
+            <Pressable style={styles.reportBtn} onPress={() => setReportOpen(true)}>
+              <Ionicons name="flag-outline" size={13} color={colors.inkMuted} />
+            </Pressable>
+          </View>
         </View>
+
+        {series.behindThePrompt ? (
+          <View style={{ marginTop: 10 }}>
+            <Pressable onPress={() => setShowPromptNote((p) => !p)}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.petrol }}>
+                {showPromptNote ? 'Hide Behind the Prompt ▲' : 'Behind the Prompt & AI Stack ▼'}
+              </Text>
+            </Pressable>
+            {showPromptNote && (
+              <Text style={[typography.caption, { marginTop: 6 }]}>{series.behindThePrompt}</Text>
+            )}
+          </View>
+        ) : null}
       </View>
 
       <AdMobSlot />
@@ -460,6 +549,21 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   unlockBtnText: { color: '#FFF', fontSize: 13, fontWeight: '700' },
+  playerControlsBar: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 10,
+    marginTop: 10,
+  },
+  ctrlPill: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 99,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  ctrlText: { fontSize: 12, fontWeight: '700', color: colors.ink },
   infoCard: {
     marginTop: 14,
     backgroundColor: colors.surface,

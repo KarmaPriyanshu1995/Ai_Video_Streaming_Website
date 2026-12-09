@@ -29,6 +29,22 @@ export interface ContinueWatchingItem {
   updatedAt: string;
 }
 
+export interface BookmarkSeriesItem {
+  _id: string;
+  title: string;
+  slug: string;
+  coverUrl?: string;
+  genre?: string;
+  aspectRatio?: AspectRatio;
+}
+
+export interface UnlockedEpisodeItem {
+  _id: string;
+  unlockedAt: string;
+  seriesId?: { _id: string; title: string; slug: string };
+  episodeId?: { _id: string; title: string; episodeNumber: number; seasonNumber?: number };
+}
+
 export interface MobileUser {
   id: string;
   name: string;
@@ -37,7 +53,10 @@ export interface MobileUser {
   isCreatorEnrolled?: boolean;
   creatorStatus: 'none' | 'pending' | 'approved' | 'rejected';
   creatorChannelName?: string;
+  creatorBio?: string;
   continueWatching?: ContinueWatchingItem[];
+  bookmarks?: BookmarkSeriesItem[];
+  unlockedEpisodes?: UnlockedEpisodeItem[];
 }
 
 export interface SeriesItem {

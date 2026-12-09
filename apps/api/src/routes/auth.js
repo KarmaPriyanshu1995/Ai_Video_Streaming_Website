@@ -102,6 +102,14 @@ router.post('/login', async (req, res) => {
 
 router.get('/me', requireAuth, async (req, res) => {
   await req.user.populate('continueWatching.seriesId', 'title slug coverUrl genre');
+  await req.user.populate('bookmarks', 'title slug coverUrl genre aspectRatio');
+  const unlocks = await UnlockRecord.find({ userId: req.user._id })
+    .populate('episodeId', 'title episodeNumber seasonNumber')
+    .populate('seriesId', 'title slug')
+    .sort({ unlockedAt: -1 })
+    .limit(20)
+    .lean();
+
   return res.json({
     user: {
       id: req.user._id,
@@ -114,10 +122,112 @@ router.get('/me', requireAuth, async (req, res) => {
       creatorChannelName: req.user.creatorChannelName,
       creatorBio: req.user.creatorBio,
       dailyPassLastUsedAt: req.user.dailyPassLastUsedAt,
-      bookmarks: req.user.bookmarks,
+      bookmarks: req.user.bookmarks || [],
       continueWatching: req.user.continueWatching || [],
+      unlockedEpisodes: unlocks,
     },
   });
+});
+
+router.patch('/me', requireAuth, async (req, res) => {
+  try {
+    const { name, creatorBio, creatorChannelName } = req.body || {};
+    if (name && String(name).trim().length >= 2) {
+      req.user.name = String(name).trim().slice(0, 80);
+    }
+    if (typeof creatorBio === 'string') {
+      req.user.creatorBio = creatorBio.trim().slice(0, 400);
+    }
+    if (typeof creatorChannelName === 'string' && creatorChannelName.trim()) {
+      req.user.creatorChannelName = creatorChannelName.trim().slice(0, 80);
+    }
+    await req.user.save();
+    return res.json({
+      user: {
+        id: req.user._id,
+        name: req.user.name,
+        email: req.user.email,
+        role: req.user.role,
+        isCreatorEnrolled:
+          req.user.isCreatorEnrolled || req.user.role === 'creator' || req.user.role === 'admin',
+        creatorStatus: req.user.creatorStatus,
+        creatorChannelName: req.user.creatorChannelName,
+        creatorBio: req.user.creatorBio,
+      },
+    });
+  } catch {
+    return res.status(500).json({ error: 'Could not update profile' });
+  }
+});
+
+router.post('/forgot-password', async (req, res) => {
+  try {
+    const email = String(req.body?.email || '').toLowerCase().trim();
+    if (!email) return res.status(400).json({ error: 'Email is required' });
+
+    const user = await User.findOne({ email });
+    const otp = String(Math.floor(100000 + Math.random() * 900000));
+    if (user) {
+      user.resetOtpCode = otp;
+      user.resetOtpExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+      await user.save();
+    }
+
+    return res.json({
+      ok: true,
+      message: 'If an account exists, a 6-digit verification code has been sent.',
+      ...(process.env.NODE_ENV !== 'production' && user ? { devOtp: otp } : {}),
+    });
+  } catch {
+    return res.status(500).json({ error: 'Could not process forgot-password request' });
+  }
+});
+
+router.post('/reset-password', async (req, res) => {
+  try {
+    const email = String(req.body?.email || '').toLowerCase().trim();
+    const otp = String(req.body?.otp || '').trim();
+    const newPassword = String(req.body?.newPassword || '');
+    if (!email || !otp || newPassword.length < 6) {
+      return res
+        .status(400)
+        .json({ error: 'Email, 6-digit code, and password (min 6 chars) are required' });
+    }
+
+    const user = await User.findOne({ email });
+    if (
+      !user ||
+      !user.resetOtpCode ||
+      user.resetOtpCode !== otp ||
+      !user.resetOtpExpiresAt ||
+      user.resetOtpExpiresAt.getTime() < Date.now()
+    ) {
+      return res.status(400).json({ error: 'Invalid or expired verification code' });
+    }
+
+    user.passwordHash = await bcrypt.hash(newPassword, 10);
+    user.resetOtpCode = null;
+    user.resetOtpExpiresAt = null;
+    await user.save();
+
+    const token = signToken(user);
+    return res.json({
+      ok: true,
+      token,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        isCreatorEnrolled:
+          user.isCreatorEnrolled || user.role === 'creator' || user.role === 'admin',
+        creatorStatus: user.creatorStatus,
+        creatorChannelName: user.creatorChannelName,
+      },
+    });
+  } catch {
+    return res.status(500).json({ error: 'Could not reset password' });
+  }
 });
 
 router.post('/apply-creator', requireAuth, async (req, res) => {

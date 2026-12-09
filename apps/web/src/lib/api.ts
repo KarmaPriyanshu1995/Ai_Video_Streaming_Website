@@ -36,6 +36,14 @@ export interface User {
   creatorBio?: string;
   dailyPassLastUsedAt?: string | null;
   continueWatching?: ContinueWatchingItem[];
+  bookmarks?: Array<{
+    _id: string;
+    title: string;
+    slug: string;
+    coverUrl?: string;
+    genre?: string;
+    aspectRatio?: AspectRatio;
+  }>;
 }
 
 export interface SeriesItem {

@@ -17,6 +17,8 @@ const userSchema = new mongoose.Schema(
     primaryGenre: { type: String, default: 'Drama' },
     preferredAiTools: [{ type: String }],
     creatorTermsAcceptedAt: { type: Date, default: null },
+    resetOtpCode: { type: String, default: null },
+    resetOtpExpiresAt: { type: Date, default: null },
     avatarUrl: { type: String, default: '' },
     dailyPassLastUsedAt: { type: Date, default: null },
     bookmarks: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Series' }],

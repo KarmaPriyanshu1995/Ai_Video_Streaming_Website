@@ -213,3 +213,87 @@ test('UGC content reporting and AdMob SSV deduplication work end-to-end', async 
   const dupBody = await dupSsv.json();
   assert.equal(dupBody.duplicate, true);
 });
+
+test('UX parity: forgot/reset password OTP, profile update, bookmark toggle, and public studio', async () => {
+  // Register a dedicated user for password reset & profile flow
+  const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'UX Flow Viewer',
+      email: 'uxflow@storyloom.in',
+      password: 'Password@123',
+    }),
+  });
+  assert.equal(regRes.status, 201);
+
+  // 1. Forgot password -> devOtp -> Reset password -> auto-login token
+  const forgotRes = await fetch(`${baseUrl}/api/auth/forgot-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'uxflow@storyloom.in' }),
+  });
+  assert.equal(forgotRes.status, 200);
+  const forgotBody = await forgotRes.json();
+  assert.equal(forgotBody.ok, true);
+  assert.ok(forgotBody.devOtp, 'Expected devOtp in non-production test env');
+
+  const resetRes = await fetch(`${baseUrl}/api/auth/reset-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'uxflow@storyloom.in',
+      otp: forgotBody.devOtp,
+      newPassword: 'NewPassword@456',
+    }),
+  });
+  assert.equal(resetRes.status, 200);
+  const resetBody = await resetRes.json();
+  assert.ok(resetBody.token, 'Expected auto-login token after password reset');
+
+  // 2. Update profile name via PATCH /api/auth/me
+  const patchRes = await fetch(`${baseUrl}/api/auth/me`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${resetBody.token}`,
+    },
+    body: JSON.stringify({ name: 'UX Flow Updated' }),
+  });
+  assert.equal(patchRes.status, 200);
+  const patchBody = await patchRes.json();
+  assert.equal(patchBody.user.name, 'UX Flow Updated');
+
+  // 3. Toggle bookmark & fetch public studio storefront
+  const listRes = await fetch(`${baseUrl}/api/series`);
+  assert.equal(listRes.status, 200);
+  const { series } = await listRes.json();
+  assert.ok(series.length >= 1);
+  const targetSeries = series[0];
+
+  const bmOnRes = await fetch(`${baseUrl}/api/series/${targetSeries._id}/bookmark`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${resetBody.token}` },
+  });
+  assert.equal(bmOnRes.status, 200);
+  const bmOnBody = await bmOnRes.json();
+  assert.equal(bmOnBody.bookmarked, true);
+
+  const bmOffRes = await fetch(`${baseUrl}/api/series/${targetSeries._id}/bookmark`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${resetBody.token}` },
+  });
+  assert.equal(bmOffRes.status, 200);
+  const bmOffBody = await bmOffRes.json();
+  assert.equal(bmOffBody.bookmarked, false);
+
+  const creatorId =
+    typeof targetSeries.creatorId === 'string'
+      ? targetSeries.creatorId
+      : targetSeries.creatorId._id;
+  const studioRes = await fetch(`${baseUrl}/api/series/creator/${creatorId}/public`);
+  assert.equal(studioRes.status, 200);
+  const studioBody = await studioRes.json();
+  assert.ok(studioBody.creator);
+  assert.ok(Array.isArray(studioBody.series));
+});

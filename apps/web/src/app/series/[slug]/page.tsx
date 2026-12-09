@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, CheckCircle2, Flag, Lock, Play, Sparkles } from 'lucide-react';
+import { ArrowLeft, Bookmark, CheckCircle2, Flag, Lock, Play, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { AdConfig, apiFetch, EpisodeItem, resolveMediaUrl, SeriesItem } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
@@ -13,7 +13,10 @@ import { getPlayerAspectClass } from '@/components/AspectRatioSelector';
 export default function SeriesDetailPage() {
   const params = useParams<{ slug: string }>();
   const router = useRouter();
-  const { token } = useAuth();
+  const { user, token, queuePendingAction, refreshUser } = useAuth();
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const [showPromptNote, setShowPromptNote] = useState(false);
 
   const [series, setSeries] = useState<SeriesItem | null>(null);
   const [episodes, setEpisodes] = useState<EpisodeItem[]>([]);
@@ -122,6 +125,7 @@ export default function SeriesDetailPage() {
                   </div>
                 ) : (
                   <video
+                    ref={videoRef}
                     key={activeEp._id}
                     controls
                     autoPlay
@@ -158,6 +162,59 @@ export default function SeriesDetailPage() {
               )}
             </div>
 
+            {activeEp?.isUnlocked && !videoError && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stoneBorder bg-alabaster px-6 py-2.5 text-xs">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (videoRef.current) {
+                        videoRef.current.currentTime = Math.max(
+                          0,
+                          videoRef.current.currentTime - 10
+                        );
+                      }
+                    }}
+                    className="rounded-lg border border-stoneBorder bg-white px-2.5 py-1 font-semibold text-ink hover:bg-sand"
+                  >
+                    « 10s
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (videoRef.current) {
+                        videoRef.current.currentTime += 10;
+                      }
+                    }}
+                    className="rounded-lg border border-stoneBorder bg-white px-2.5 py-1 font-semibold text-ink hover:bg-sand"
+                  >
+                    10s »
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const rates = [1, 1.25, 1.5, 2];
+                      const next = rates[(rates.indexOf(playbackRate) + 1) % rates.length];
+                      setPlaybackRate(next);
+                      if (videoRef.current) videoRef.current.playbackRate = next;
+                    }}
+                    className="rounded-lg border border-stoneBorder bg-white px-2.5 py-1 font-semibold text-petrol hover:bg-sand"
+                  >
+                    Speed: {playbackRate}x
+                  </button>
+                </div>
+
+                {series.creatorId?._id && (
+                  <Link
+                    href={`/studios/${series.creatorId._id}`}
+                    className="font-semibold text-petrol hover:underline"
+                  >
+                    Studio: {series.creatorId.creatorChannelName || series.creatorId.name} →
+                  </Link>
+                )}
+              </div>
+            )}
+
             <div className="p-6">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-full bg-terracotta/10 px-3 py-0.5 text-xs font-semibold text-terracotta">
@@ -182,34 +239,75 @@ export default function SeriesDetailPage() {
               )}
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm leading-relaxed text-inkMuted">{series.synopsis}</p>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const reason = window.prompt(
-                      'Report reason (inappropriate, copyright, misleading_ai, harassment, spam):',
-                      'inappropriate'
-                    );
-                    if (!reason) return;
-                    await apiFetch(`/api/series/${series._id}/report`, {
-                      method: 'POST',
-                      token,
-                      body: JSON.stringify({
-                        reason: ['inappropriate', 'copyright', 'misleading_ai', 'harassment', 'spam'].includes(
-                          reason.trim()
-                        )
-                          ? reason.trim()
-                          : 'other',
-                        episodeId: activeEp?._id,
-                      }),
-                    }).catch(() => {});
-                    window.alert('Report submitted for moderation review.');
-                  }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-stoneBorder px-2.5 py-1 text-xs font-medium text-inkMuted hover:bg-sand"
-                >
-                  <Flag className="h-3.5 w-3.5" />
-                  Report
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!token) {
+                        queuePendingAction({
+                          type: 'bookmark',
+                          seriesId: series._id,
+                          returnTo: `/series/${series.slug}`,
+                        });
+                        router.push('/auth');
+                        return;
+                      }
+                      await apiFetch(`/api/series/${series._id}/bookmark`, {
+                        method: 'POST',
+                        token,
+                      });
+                      await refreshUser();
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-stoneBorder bg-alabaster px-2.5 py-1 text-xs font-semibold text-ink hover:bg-sand"
+                  >
+                    <Bookmark className="h-3.5 w-3.5 text-terracotta" />
+                    {user?.bookmarks?.some((b) => b._id === series._id) ? 'Saved' : 'Watchlist'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const reason = window.prompt(
+                        'Report reason (inappropriate, copyright, misleading_ai, harassment, spam):',
+                        'inappropriate'
+                      );
+                      if (!reason) return;
+                      await apiFetch(`/api/series/${series._id}/report`, {
+                        method: 'POST',
+                        token,
+                        body: JSON.stringify({
+                          reason: ['inappropriate', 'copyright', 'misleading_ai', 'harassment', 'spam'].includes(
+                            reason.trim()
+                          )
+                            ? reason.trim()
+                            : 'other',
+                          episodeId: activeEp?._id,
+                        }),
+                      }).catch(() => {});
+                      window.alert('Report submitted for moderation review.');
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-stoneBorder px-2.5 py-1 text-xs font-medium text-inkMuted hover:bg-sand"
+                  >
+                    <Flag className="h-3.5 w-3.5" />
+                    Report
+                  </button>
+                </div>
               </div>
+              {series.behindThePrompt && (
+                <div className="mt-4 border-t border-stoneBorder pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowPromptNote((p) => !p)}
+                    className="text-xs font-semibold text-petrol hover:underline"
+                  >
+                    {showPromptNote ? 'Hide Behind the Prompt ▲' : 'Behind the Prompt & AI Stack ▼'}
+                  </button>
+                  {showPromptNote && (
+                    <p className="mt-2 text-xs leading-relaxed text-inkMuted">
+                      {series.behindThePrompt}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

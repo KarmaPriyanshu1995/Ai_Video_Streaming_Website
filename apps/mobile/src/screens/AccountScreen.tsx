@@ -15,20 +15,35 @@ import { useAuth } from '../context/AuthContext';
 import { colors, typography } from '../theme/tokens';
 
 export function AccountScreen({ navigation }: { navigation: any }) {
-  const { user, token, setSession, logout } = useAuth();
-  const [email, setEmail] = useState('viewer@storyloom.in');
-  const [password, setPassword] = useState('Demo@1234');
+  const { user, token, setSession, setAuthPromptVisible, refreshUser, logout } = useAuth();
+  const [editingName, setEditingName] = useState(false);
+  const [nameInput, setNameInput] = useState('');
   const [policyModal, setPolicyModal] = useState<{ title: string; body: string } | null>(null);
 
-  const signIn = async (customEmail?: string) => {
+  const signInDemo = async (demoEmail: string) => {
     try {
       const res = await apiFetch<{ token: string; user: MobileUser }>('/api/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email: customEmail || email, password }),
+        body: JSON.stringify({ email: demoEmail, password: 'Demo@1234' }),
       });
       await setSession(res.token, res.user);
     } catch (err) {
       Alert.alert('Sign In Failed', err instanceof Error ? err.message : 'Check credentials');
+    }
+  };
+
+  const handleSaveName = async () => {
+    if (!token || nameInput.trim().length < 2) return;
+    try {
+      await apiFetch('/api/auth/me', {
+        method: 'PATCH',
+        token,
+        body: JSON.stringify({ name: nameInput.trim() }),
+      });
+      await refreshUser();
+      setEditingName(false);
+    } catch (err) {
+      Alert.alert('Error', err instanceof Error ? err.message : 'Could not update profile');
     }
   };
 
@@ -99,11 +114,38 @@ export function AccountScreen({ navigation }: { navigation: any }) {
               <Text style={styles.avatarText}>{initials || 'SL'}</Text>
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={typography.h2}>{user.name}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Text style={typography.h2}>{user.name}</Text>
+                <Pressable
+                  onPress={() => {
+                    setNameInput(user.name);
+                    setEditingName((e) => !e);
+                  }}
+                >
+                  <Ionicons name="create-outline" size={18} color={colors.petrol} />
+                </Pressable>
+              </View>
               <Text style={typography.caption}>{user.email}</Text>
               <Text style={styles.rolePill}>{user.role.toUpperCase()}</Text>
             </View>
           </View>
+
+          {editingName && (
+            <View style={{ marginTop: 12, flexDirection: 'row', gap: 8 }}>
+              <TextInput
+                value={nameInput}
+                onChangeText={setNameInput}
+                placeholder="Display Name"
+                style={[styles.input, { flex: 1, marginTop: 0 }]}
+              />
+              <Pressable
+                onPress={handleSaveName}
+                style={[styles.primaryBtn, { marginTop: 0, paddingHorizontal: 14 }]}
+              >
+                <Text style={styles.primaryBtnText}>Save</Text>
+              </Pressable>
+            </View>
+          )}
 
           {user.role === 'viewer' && !user.isCreatorEnrolled && (
             <Pressable style={styles.creatorBtn} onPress={handleBecomeCreator}>
@@ -138,6 +180,65 @@ export function AccountScreen({ navigation }: { navigation: any }) {
           ) : (
             <Text style={[typography.body, { marginTop: 6 }]}>
               Start watching any series to see your recent episodes here.
+            </Text>
+          )}
+        </View>
+
+        {/* Favorites / Watchlist */}
+        <View style={styles.sectionCard}>
+          <Text style={typography.h3}>
+            Favorites / Watchlist ({user.bookmarks?.length || 0})
+          </Text>
+          {user.bookmarks && user.bookmarks.length > 0 ? (
+            user.bookmarks.map((b) => (
+              <Pressable
+                key={b._id}
+                style={styles.cwRow}
+                onPress={() => navigation.navigate('SeriesDetail', { slug: b.slug })}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.cwTitle}>{b.title}</Text>
+                  <Text style={typography.caption}>
+                    {b.genre} • {b.aspectRatio || '16:9'}
+                  </Text>
+                </View>
+                <Ionicons name="bookmark" size={18} color={colors.terracotta} />
+              </Pressable>
+            ))
+          ) : (
+            <Text style={[typography.body, { marginTop: 6 }]}>
+              Tap Watchlist on any series to save it here.
+            </Text>
+          )}
+        </View>
+
+        {/* Unlocked Episodes */}
+        <View style={styles.sectionCard}>
+          <Text style={typography.h3}>
+            Unlocked Episodes ({user.unlockedEpisodes?.length || 0})
+          </Text>
+          {user.unlockedEpisodes && user.unlockedEpisodes.length > 0 ? (
+            user.unlockedEpisodes.slice(0, 5).map((u) => (
+              <Pressable
+                key={u._id}
+                style={styles.cwRow}
+                onPress={() =>
+                  u.seriesId?.slug &&
+                  navigation.navigate('SeriesDetail', { slug: u.seriesId.slug })
+                }
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.cwTitle}>
+                    {u.seriesId?.title || 'Series'} — Ep {u.episodeId?.episodeNumber || ''}
+                  </Text>
+                  <Text style={typography.caption}>{u.episodeId?.title || 'Unlocked'}</Text>
+                </View>
+                <Ionicons name="checkmark-circle" size={18} color={colors.successText} />
+              </Pressable>
+            ))
+          ) : (
+            <Text style={[typography.body, { marginTop: 6 }]}>
+              Episodes you unlock with ads or daily passes appear here.
             </Text>
           )}
         </View>
@@ -190,37 +291,54 @@ export function AccountScreen({ navigation }: { navigation: any }) {
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 32 }}>
       <View style={styles.card}>
-        <Text style={typography.h2}>Sign In to StoryLoom</Text>
+        <Text style={typography.h2}>Guest Mode</Text>
         <Text style={[typography.body, { marginTop: 4 }]}>
-          Unlock episodes with ads, daily passes, or manage your creator series.
+          You can browse &amp; watch pilot episodes freely. Sign in to sync your Watchlist,
+          Continue Watching, and Creator Studio.
         </Text>
-        <TextInput
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          placeholder="Email"
-          style={styles.input}
-        />
-        <TextInput
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          placeholder="Password"
-          style={styles.input}
-        />
-        <Pressable style={styles.primaryBtn} onPress={() => signIn()}>
-          <Text style={styles.primaryBtnText}>Sign In</Text>
+        <Pressable style={styles.primaryBtn} onPress={() => setAuthPromptVisible(true)}>
+          <Text style={styles.primaryBtnText}>Sign In or Create Account</Text>
         </Pressable>
 
         <View style={styles.demoRow}>
-          <Pressable style={styles.demoBtn} onPress={() => signIn('viewer@storyloom.in')}>
+          <Pressable style={styles.demoBtn} onPress={() => signInDemo('viewer@storyloom.in')}>
             <Text style={styles.demoText}>Demo Viewer</Text>
           </Pressable>
-          <Pressable style={styles.demoBtn} onPress={() => signIn('creator@storyloom.in')}>
+          <Pressable style={styles.demoBtn} onPress={() => signInDemo('creator@storyloom.in')}>
             <Text style={styles.demoText}>Demo Creator</Text>
           </Pressable>
         </View>
       </View>
+
+      <View style={styles.sectionCard}>
+        <Text style={typography.h3}>Legal &amp; Policies</Text>
+        <Pressable style={styles.menuRow} onPress={() => openPolicy('privacy', 'Privacy Policy')}>
+          <Ionicons name="shield-checkmark-outline" size={18} color={colors.inkMuted} />
+          <Text style={styles.menuText}>Privacy Policy (DPDP &amp; GDPR)</Text>
+        </Pressable>
+        <Pressable style={styles.menuRow} onPress={() => openPolicy('terms', 'Terms & Conditions')}>
+          <Ionicons name="document-text-outline" size={18} color={colors.inkMuted} />
+          <Text style={styles.menuText}>Terms &amp; Conditions</Text>
+        </Pressable>
+      </View>
+
+      <Modal
+        visible={Boolean(policyModal)}
+        animationType="slide"
+        onRequestClose={() => setPolicyModal(null)}
+      >
+        <View style={styles.modalWrap}>
+          <View style={styles.modalHeader}>
+            <Text style={typography.h2}>{policyModal?.title}</Text>
+            <Pressable onPress={() => setPolicyModal(null)}>
+              <Ionicons name="close" size={24} color={colors.ink} />
+            </Pressable>
+          </View>
+          <ScrollView style={{ padding: 16 }}>
+            <Text style={typography.body}>{policyModal?.body}</Text>
+          </ScrollView>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
