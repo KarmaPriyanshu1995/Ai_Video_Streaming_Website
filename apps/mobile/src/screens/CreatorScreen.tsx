@@ -52,6 +52,7 @@ export function CreatorScreen({ navigation }: { navigation: any }) {
 
   // Upload Episode state
   const [selectedSeriesId, setSelectedSeriesId] = useState('');
+  const [seasonNumber, setSeasonNumber] = useState('1');
   const [episodeNumber, setEpisodeNumber] = useState('1');
   const [epTitle, setEpTitle] = useState('');
   const [accessType, setAccessType] = useState<'free' | 'ad_locked' | 'timer_locked'>('ad_locked');
@@ -159,6 +160,7 @@ export function CreatorScreen({ navigation }: { navigation: any }) {
 
     const form = new FormData();
     form.append('seriesId', selectedSeriesId);
+    form.append('seasonNumber', seasonNumber);
     form.append('episodeNumber', episodeNumber);
     form.append('title', epTitle.trim());
     form.append('accessType', accessType);
@@ -504,11 +506,18 @@ export function CreatorScreen({ navigation }: { navigation: any }) {
 
               <View style={styles.rowGap}>
                 <TextInput
+                  placeholder="S#"
+                  keyboardType="numeric"
+                  value={seasonNumber}
+                  onChangeText={setSeasonNumber}
+                  style={[styles.input, { width: 54 }]}
+                />
+                <TextInput
                   placeholder="Ep #"
                   keyboardType="numeric"
                   value={episodeNumber}
                   onChangeText={setEpisodeNumber}
-                  style={[styles.input, { width: 70 }]}
+                  style={[styles.input, { width: 58 }]}
                 />
                 <TextInput
                   placeholder="Episode Title"

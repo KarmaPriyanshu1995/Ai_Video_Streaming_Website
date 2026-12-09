@@ -45,20 +45,20 @@ export function AdSenseBanner({
   }
 
   return (
-    <div className="my-6 flex flex-col items-center justify-between gap-3 rounded-xl border border-dashed border-stoneBorder bg-sand/70 px-5 py-4 sm:flex-row">
+    <div className="my-6 flex flex-col items-center justify-between gap-3 rounded-xl border border-stoneBorder bg-sand/70 px-5 py-4 sm:flex-row">
       <div>
         <span className="inline-block rounded bg-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-inkMuted border border-stoneBorder">
           {label}
         </span>
         <p className="mt-1 text-sm font-medium text-ink">
-          Google AdSense Display Slot (Ready for Publisher ID)
+          Ad-Supported Free Streaming
         </p>
         <p className="text-xs text-inkMuted">
-          Configure your AdSense Publisher & Slot IDs in the Admin Panel to serve live ads here.
+          Short creator-supporting sponsorships keep pilot episodes free for everyone.
         </p>
       </div>
       <div className="shrink-0 rounded-lg border border-stoneBorder bg-white px-3 py-1.5 text-xs font-semibold text-petrol">
-        728 × 90 Responsive
+        StoryLoom Partner Slot
       </div>
     </div>
   );

@@ -248,7 +248,7 @@ export async function seedDatabaseIfEmpty() {
       slug: 'privacy',
       title: 'Privacy Policy (DPDP Act & GDPR)',
       contentMarkdown:
-        '# Privacy Policy\n\nStoryLoom respects your privacy under India’s **Digital Personal Data Protection (DPDP) Act** and GDPR.\n\n## Data We Collect\n- Account details (name, email, role)\n- Watch & unlock history to grant episode access\n- AdSense / AdMob ad-completion signals\n\n## Your Rights\nYou may request account export or deletion anytime by contacting `support@storyloom.in`.',
+        '# Privacy Policy\n\nStoryLoom respects your privacy under India’s **Digital Personal Data Protection (DPDP) Act** and GDPR.\n\n## Data We Collect\n- Account details (name, email, role)\n- Watch & unlock history to grant episode access\n- AdSense / AdMob ad-completion signals\n\n## Children & Minor Safety\nStoryLoom does not perform behavioral tracking or serve targeted ads to users under 18.\n\n## Retention & Deletion\nData is retained only while your account is active. You may export or delete your account anytime in-app or by emailing `support@storyloom.in`.\n\n## Grievance Officer (India DPDP Act)\nGrievance Officer: **StoryLoom Compliance Team** — `grievance@storyloom.in`',
       version: 1,
     },
     {

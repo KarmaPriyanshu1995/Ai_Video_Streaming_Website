@@ -20,6 +20,15 @@ const userSchema = new mongoose.Schema(
     avatarUrl: { type: String, default: '' },
     dailyPassLastUsedAt: { type: Date, default: null },
     bookmarks: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Series' }],
+    continueWatching: [
+      {
+        seriesId: { type: mongoose.Schema.Types.ObjectId, ref: 'Series' },
+        episodeId: { type: mongoose.Schema.Types.ObjectId, ref: 'Episode' },
+        seasonNumber: { type: Number, default: 1 },
+        episodeNumber: { type: Number, default: 1 },
+        updatedAt: { type: Date, default: Date.now },
+      },
+    ],
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true }

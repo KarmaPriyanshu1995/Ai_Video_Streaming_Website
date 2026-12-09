@@ -15,6 +15,20 @@ export function resolveMediaUrl(pathOrUrl?: string | null): string {
 
 export type AspectRatio = '16:9' | '9:16' | '21:9' | '4:5' | '1:1';
 
+export interface ContinueWatchingItem {
+  seriesId: {
+    _id: string;
+    title: string;
+    slug: string;
+    coverUrl?: string;
+    genre?: string;
+  };
+  episodeId: string;
+  seasonNumber: number;
+  episodeNumber: number;
+  updatedAt: string;
+}
+
 export interface MobileUser {
   id: string;
   name: string;
@@ -23,6 +37,7 @@ export interface MobileUser {
   isCreatorEnrolled?: boolean;
   creatorStatus: 'none' | 'pending' | 'approved' | 'rejected';
   creatorChannelName?: string;
+  continueWatching?: ContinueWatchingItem[];
 }
 
 export interface SeriesItem {
@@ -47,6 +62,7 @@ export interface SeriesItem {
 export interface EpisodeItem {
   _id: string;
   seriesId: string;
+  seasonNumber?: number;
   episodeNumber: number;
   title: string;
   description: string;

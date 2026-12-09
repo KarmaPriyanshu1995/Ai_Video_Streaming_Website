@@ -146,6 +146,34 @@ export default function HomePage() {
       {/* Interactive 3-Way Unlock Strip + 3s Live Preview */}
       <UnlockPreviewStrip />
 
+      {/* Continue Watching Rail (for signed-in users) */}
+      {user?.continueWatching && user.continueWatching.length > 0 && (
+        <section className="mt-10">
+          <h2 className="mb-3 font-serif text-2xl font-semibold text-ink">Continue Watching</h2>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {user.continueWatching.slice(0, 3).map((cw, idx) => (
+              <Link
+                key={`${cw.episodeId}-${idx}`}
+                href={`/series/${cw.seriesId?.slug || ''}`}
+                className="flex items-center justify-between rounded-2xl border border-stoneBorder bg-white p-4 hover:shadow-sm"
+              >
+                <div className="min-w-0 pr-3">
+                  <p className="text-[11px] font-semibold uppercase text-terracotta">
+                    S{cw.seasonNumber} • Ep {cw.episodeNumber}
+                  </p>
+                  <p className="mt-0.5 truncate font-serif text-lg font-semibold text-ink">
+                    {cw.seriesId?.title || 'Resume Series'}
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-full bg-terracotta/10 p-2 text-terracotta">
+                  <Play className="h-4 w-4 fill-current" />
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* AdSense Display Banner */}
       <AdSenseBanner
         publisherId={adConfig?.adsensePublisherId}

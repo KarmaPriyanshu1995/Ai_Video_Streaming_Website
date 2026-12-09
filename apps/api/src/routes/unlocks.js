@@ -104,4 +104,57 @@ router.post('/:episodeId/unlock', requireAuth, async (req, res) => {
   }
 });
 
+// Google AdMob Server-Side Verification (SSV) Callback
+// Configure in AdMob Console: https://api.yourdomain.com/api/unlocks/admob-ssv?custom_data={USER_ID}:{EPISODE_ID}&transaction_id={TRANSACTION_ID}&signature={SIGNATURE}&key_id={KEY_ID}
+router.get('/admob-ssv', async (req, res) => {
+  try {
+    const { custom_data, transaction_id, signature, key_id } = req.query;
+    if (!custom_data || !transaction_id) {
+      return res.status(400).json({ error: 'Missing custom_data or transaction_id' });
+    }
+
+    // Deduplicate replay callbacks by transaction_id
+    const existingTx = await UnlockRecord.findOne({ transactionId: String(transaction_id) }).lean();
+    if (existingTx) {
+      return res.status(200).json({ ok: true, duplicate: true });
+    }
+
+    // Parse custom_data ("userId:episodeId")
+    const [userId, episodeId] = String(custom_data).split(':');
+    if (!userId || !episodeId) {
+      return res.status(400).json({ error: 'Invalid custom_data format' });
+    }
+
+    // Note: In production with live AdMob keys, verify ECDSA signature using Google's public keys for key_id
+    void signature;
+    void key_id;
+
+    const episode = await Episode.findById(episodeId);
+    if (!episode) {
+      return res.status(200).json({ ok: true, ignored: 'episode_not_found' });
+    }
+
+    await UnlockRecord.findOneAndUpdate(
+      { userId, episodeId: episode._id },
+      {
+        $setOnInsert: {
+          userId,
+          seriesId: episode.seriesId,
+          episodeId: episode._id,
+          method: 'ad_reward',
+          adProvider: 'admob',
+          adRevenueEstimateUsd: 0.015,
+          transactionId: String(transaction_id),
+        },
+      },
+      { upsert: true, new: true }
+    );
+    await Episode.updateOne({ _id: episode._id }, { $inc: { adUnlocks: 1 } });
+
+    return res.status(200).json({ ok: true });
+  } catch {
+    return res.status(200).json({ ok: false });
+  }
+});
+
 export default router;

@@ -10,6 +10,7 @@ import { PolicyDocument } from '../models/PolicyDocument.js';
 import { OfferCampaign } from '../models/OfferCampaign.js';
 import { PayoutRequest } from '../models/PayoutRequest.js';
 import { AnalyticsEvent } from '../models/AnalyticsEvent.js';
+import { ContentReport } from '../models/ContentReport.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -295,6 +296,38 @@ router.patch('/series/:id/moderate', async (req, res) => {
     return res.json({ series });
   } catch {
     return res.status(500).json({ error: 'Failed to moderate series' });
+  }
+});
+
+// UGC Content Reports Moderation
+router.get('/reports', async (_req, res) => {
+  try {
+    const reports = await ContentReport.find()
+      .populate('seriesId', 'title slug status')
+      .populate('reporterId', 'name email')
+      .sort({ createdAt: -1 })
+      .lean();
+    return res.json({ reports });
+  } catch {
+    return res.status(500).json({ error: 'Failed to load reports' });
+  }
+});
+
+router.patch('/reports/:id', async (req, res) => {
+  try {
+    const { status } = req.body;
+    if (!['open', 'reviewed', 'dismissed'].includes(status)) {
+      return res.status(400).json({ error: 'Invalid report status' });
+    }
+    const report = await ContentReport.findByIdAndUpdate(
+      req.params.id,
+      { status },
+      { new: true }
+    ).lean();
+    if (!report) return res.status(404).json({ error: 'Report not found' });
+    return res.json({ report });
+  } catch {
+    return res.status(500).json({ error: 'Failed to update report' });
   }
 });
 

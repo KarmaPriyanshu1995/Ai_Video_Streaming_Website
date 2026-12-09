@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, CheckCircle2, Lock, Play, Sparkles } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Flag, Lock, Play, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { AdConfig, apiFetch, EpisodeItem, resolveMediaUrl, SeriesItem } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
@@ -17,16 +17,19 @@ export default function SeriesDetailPage() {
 
   const [series, setSeries] = useState<SeriesItem | null>(null);
   const [episodes, setEpisodes] = useState<EpisodeItem[]>([]);
+  const [seasons, setSeasons] = useState<number[]>([1]);
+  const [selectedSeason, setSelectedSeason] = useState<number>(1);
   const [activeEp, setActiveEp] = useState<EpisodeItem | null>(null);
   const [adConfig, setAdConfig] = useState<AdConfig | null>(null);
   const [unlockModalEp, setUnlockModalEp] = useState<EpisodeItem | null>(null);
+  const [videoError, setVideoError] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const loadSeries = useCallback(async () => {
     setLoading(true);
     try {
       const [detailRes, adRes] = await Promise.all([
-        apiFetch<{ series: SeriesItem; episodes: EpisodeItem[] }>(
+        apiFetch<{ series: SeriesItem; episodes: EpisodeItem[]; seasons?: number[] }>(
           `/api/series/${params.slug}`,
           { token }
         ),
@@ -34,6 +37,9 @@ export default function SeriesDetailPage() {
       ]);
       setSeries(detailRes.series);
       setEpisodes(detailRes.episodes);
+      const sList = detailRes.seasons && detailRes.seasons.length > 0 ? detailRes.seasons : [1];
+      setSeasons(sList);
+      setSelectedSeason((prev) => (sList.includes(prev) ? prev : sList[0]));
       if (adRes.config) setAdConfig(adRes.config);
 
       setActiveEp((prev) => {
@@ -100,13 +106,29 @@ export default function SeriesDetailPage() {
               )}`}
             >
               {activeEp && activeEp.isUnlocked ? (
-                <video
-                  key={activeEp._id}
-                  controls
-                  autoPlay
-                  className="h-full w-full bg-black object-contain"
-                  src={resolveMediaUrl(activeEp.videoUrl)}
-                />
+                videoError ? (
+                  <div className="flex h-full flex-col items-center justify-center p-6 text-center bg-alabaster">
+                    <p className="font-serif text-xl font-semibold text-ink">
+                      Video failed to load
+                    </p>
+                    <button
+                      onClick={() => setVideoError(false)}
+                      className="mt-4 rounded-xl bg-terracotta px-4 py-2 text-xs font-semibold text-white"
+                    >
+                      Retry Playback
+                    </button>
+                  </div>
+                ) : (
+                  <video
+                    key={activeEp._id}
+                    controls
+                    autoPlay
+                    poster={resolveMediaUrl(series.coverUrl)}
+                    onError={() => setVideoError(true)}
+                    className="h-full w-full bg-black object-contain"
+                    src={resolveMediaUrl(activeEp.videoUrl)}
+                  />
+                )
               ) : (
                 <div className="flex h-full flex-col items-center justify-center p-6 text-center bg-alabaster">
                   <div className="flex h-14 w-14 items-center justify-center rounded-full bg-terracotta/10 text-terracotta">
@@ -156,7 +178,36 @@ export default function SeriesDetailPage() {
                   Now Playing: Ep {activeEp.episodeNumber} — {activeEp.title}
                 </p>
               )}
-              <p className="mt-3 text-sm leading-relaxed text-inkMuted">{series.synopsis}</p>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm leading-relaxed text-inkMuted">{series.synopsis}</p>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const reason = window.prompt(
+                      'Report reason (inappropriate, copyright, misleading_ai, harassment, spam):',
+                      'inappropriate'
+                    );
+                    if (!reason) return;
+                    await apiFetch(`/api/series/${series._id}/report`, {
+                      method: 'POST',
+                      token,
+                      body: JSON.stringify({
+                        reason: ['inappropriate', 'copyright', 'misleading_ai', 'harassment', 'spam'].includes(
+                          reason.trim()
+                        )
+                          ? reason.trim()
+                          : 'other',
+                        episodeId: activeEp?._id,
+                      }),
+                    }).catch(() => {});
+                    window.alert('Report submitted for moderation review.');
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-stoneBorder px-2.5 py-1 text-xs font-medium text-inkMuted hover:bg-sand"
+                >
+                  <Flag className="h-3.5 w-3.5" />
+                  Report
+                </button>
+              </div>
             </div>
           </div>
 
@@ -167,18 +218,28 @@ export default function SeriesDetailPage() {
           />
         </div>
 
-        {/* Episodes Sidebar */}
+        {/* Episodes Sidebar with Season Dropdown */}
         <aside className="lg:col-span-4">
           <div className="rounded-2xl border border-stoneBorder bg-white p-5">
             <div className="flex items-center justify-between border-b border-stoneBorder pb-3">
               <h2 className="font-serif text-xl font-semibold text-ink">Episodes</h2>
-              <span className="text-xs font-medium text-inkLight">
-                {episodes.length} chapters
-              </span>
+              <select
+                value={selectedSeason}
+                onChange={(e) => setSelectedSeason(Number(e.target.value))}
+                className="rounded-lg border border-stoneBorder bg-alabaster px-2.5 py-1 text-xs font-semibold text-ink"
+              >
+                {seasons.map((sNum) => (
+                  <option key={sNum} value={sNum}>
+                    Season {sNum}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="mt-4 space-y-2.5">
-              {episodes.map((ep) => {
+              {episodes
+                .filter((e) => (e.seasonNumber || 1) === selectedSeason)
+                .map((ep) => {
                 const isActive = activeEp?._id === ep._id;
                 return (
                   <button

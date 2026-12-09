@@ -4,6 +4,7 @@ import express from 'express';
 import { Episode } from '../models/Episode.js';
 import { Series } from '../models/Series.js';
 import { UnlockRecord } from '../models/UnlockRecord.js';
+import { User } from '../models/User.js';
 import { optionalAuth, requireAuth, requireRole } from '../middleware/auth.js';
 import { uploadVideo, VIDEOS_DIR } from '../middleware/upload.js';
 
@@ -24,6 +25,7 @@ router.post(
       }
       const {
         seriesId,
+        seasonNumber,
         episodeNumber,
         title,
         description,
@@ -64,6 +66,7 @@ router.post(
 
       const episode = await Episode.create({
         seriesId: series._id,
+        seasonNumber: Number(seasonNumber || 1),
         episodeNumber: Number(episodeNumber),
         title: String(title).trim(),
         description: description ? String(description).trim() : '',
@@ -168,6 +171,33 @@ router.get('/:id/watch', optionalAuth, async (req, res) => {
 
     await Episode.updateOne({ _id: episode._id }, { $inc: { views: 1 } });
     await Series.updateOne({ _id: series._id }, { $inc: { totalViews: 1 } });
+
+    if (req.user) {
+      await User.updateOne(
+        { _id: req.user._id },
+        { $pull: { continueWatching: { seriesId: series._id } } }
+      );
+      await User.updateOne(
+        { _id: req.user._id },
+        {
+          $push: {
+            continueWatching: {
+              $each: [
+                {
+                  seriesId: series._id,
+                  episodeId: episode._id,
+                  seasonNumber: episode.seasonNumber || 1,
+                  episodeNumber: episode.episodeNumber,
+                  updatedAt: new Date(),
+                },
+              ],
+              $position: 0,
+              $slice: 10,
+            },
+          },
+        }
+      );
+    }
 
     return res.json({ episode, unlocked: true });
   } catch {

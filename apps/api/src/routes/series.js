@@ -2,6 +2,7 @@ import express from 'express';
 import { Series } from '../models/Series.js';
 import { Episode } from '../models/Episode.js';
 import { UnlockRecord } from '../models/UnlockRecord.js';
+import { ContentReport } from '../models/ContentReport.js';
 import { optionalAuth, requireAuth, requireRole } from '../middleware/auth.js';
 import { uploadCover } from '../middleware/upload.js';
 
@@ -162,8 +163,12 @@ router.get('/:idOrSlug', optionalAuth, async (req, res) => {
     }
 
     const episodes = await Episode.find({ seriesId: series._id })
-      .sort({ episodeNumber: 1 })
+      .sort({ seasonNumber: 1, episodeNumber: 1 })
       .lean();
+
+    const seasons = Array.from(new Set(episodes.map((e) => e.seasonNumber || 1))).sort(
+      (a, b) => a - b
+    );
 
     let unlockedIds = new Set();
     if (req.user) {
@@ -183,7 +188,7 @@ router.get('/:idOrSlug', optionalAuth, async (req, res) => {
         unlockedIds.has(ep._id.toString()),
     }));
 
-    return res.json({ series, episodes: enrichedEpisodes });
+    return res.json({ series, episodes: enrichedEpisodes, seasons });
   } catch {
     return res.status(500).json({ error: 'Failed to load series detail' });
   }
@@ -255,5 +260,29 @@ router.post(
     }
   }
 );
+
+// Public / Viewer: Report UGC series or episode (Play Store UGC compliance)
+router.post('/:id/report', optionalAuth, async (req, res) => {
+  try {
+    const { reason, details, episodeId } = req.body || {};
+    const validReasons = ['copyright', 'inappropriate', 'harassment', 'misleading_ai', 'spam', 'other'];
+    if (!validReasons.includes(reason)) {
+      return res.status(400).json({ error: 'Please select a valid report reason' });
+    }
+    const series = await Series.findById(req.params.id).lean();
+    if (!series) return res.status(404).json({ error: 'Series not found' });
+
+    const report = await ContentReport.create({
+      seriesId: series._id,
+      episodeId: episodeId || null,
+      reporterId: req.user?._id || null,
+      reason,
+      details: details ? String(details).slice(0, 500) : '',
+    });
+    return res.status(201).json({ ok: true, reportId: report._id });
+  } catch {
+    return res.status(500).json({ error: 'Could not submit report' });
+  }
+});
 
 export default router;

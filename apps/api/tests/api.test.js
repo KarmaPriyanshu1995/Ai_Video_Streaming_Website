@@ -165,3 +165,51 @@ test('public CMS endpoints work and user can self-delete account', async () => {
   });
   assert.equal(meAfter.status, 401);
 });
+
+test('UGC content reporting and AdMob SSV deduplication work end-to-end', async () => {
+  const listRes = await fetch(`${baseUrl}/api/series`);
+  const { series } = await listRes.json();
+  const targetSeries = series[0];
+
+  const reportRes = await fetch(`${baseUrl}/api/series/${targetSeries._id}/report`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reason: 'inappropriate', details: 'Test UGC report' }),
+  });
+  assert.equal(reportRes.status, 201);
+
+  const adminLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'admin@storyloom.in', password: 'Demo@1234' }),
+  });
+  const { token: adminToken } = await adminLogin.json();
+  const reportsRes = await fetch(`${baseUrl}/api/admin/reports`, {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  });
+  assert.equal(reportsRes.status, 200);
+  const reportsBody = await reportsRes.json();
+  assert.ok(reportsBody.reports.length >= 1);
+
+  // AdMob SSV callback + replay protection
+  const viewerLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'viewer@storyloom.in', password: 'Demo@1234' }),
+  });
+  const { user: viewerUser } = await viewerLogin.json();
+  const detailRes = await fetch(`${baseUrl}/api/series/${series[1].slug}`);
+  const detail = await detailRes.json();
+  const lockedEp = detail.episodes.find((e) => e.accessType !== 'free');
+
+  const ssvUrl = `${baseUrl}/api/unlocks/admob-ssv?custom_data=${viewerUser.id}:${lockedEp._id}&transaction_id=tx-test-999`;
+  const firstSsv = await fetch(ssvUrl);
+  assert.equal(firstSsv.status, 200);
+  const firstBody = await firstSsv.json();
+  assert.equal(firstBody.ok, true);
+
+  const dupSsv = await fetch(ssvUrl);
+  assert.equal(dupSsv.status, 200);
+  const dupBody = await dupSsv.json();
+  assert.equal(dupBody.duplicate, true);
+});

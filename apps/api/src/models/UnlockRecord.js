@@ -16,11 +16,13 @@ const unlockRecordSchema = new mongoose.Schema(
       default: 'none',
     },
     adRevenueEstimateUsd: { type: Number, default: 0 },
+    transactionId: { type: String, default: undefined },
     unlockedAt: { type: Date, default: Date.now },
   },
   { timestamps: true }
 );
 
 unlockRecordSchema.index({ userId: 1, episodeId: 1 }, { unique: true });
+unlockRecordSchema.index({ transactionId: 1 }, { unique: true, sparse: true });
 
 export const UnlockRecord = mongoose.model('UnlockRecord', unlockRecordSchema);

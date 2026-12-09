@@ -17,6 +17,7 @@
     },
     "android": {
       "package": "in.storyloom.app",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#FAF8F5"
       }

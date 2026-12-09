@@ -101,6 +101,7 @@ router.post('/login', async (req, res) => {
 });
 
 router.get('/me', requireAuth, async (req, res) => {
+  await req.user.populate('continueWatching.seriesId', 'title slug coverUrl genre');
   return res.json({
     user: {
       id: req.user._id,
@@ -114,6 +115,7 @@ router.get('/me', requireAuth, async (req, res) => {
       creatorBio: req.user.creatorBio,
       dailyPassLastUsedAt: req.user.dailyPassLastUsedAt,
       bookmarks: req.user.bookmarks,
+      continueWatching: req.user.continueWatching || [],
     },
   });
 });

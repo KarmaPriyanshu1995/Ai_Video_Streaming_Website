@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -14,6 +15,32 @@ import { colors } from './src/theme/tokens';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
+
+function BrandedSplash({ onFinish }: { onFinish: () => void }) {
+  const opacity = useRef(new Animated.Value(1)).current;
+  const scale = useRef(new Animated.Value(0.92)).current;
+
+  useEffect(() => {
+    Animated.sequence([
+      Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 12 }),
+      Animated.delay(450),
+      Animated.timing(opacity, { toValue: 0, duration: 280, useNativeDriver: true }),
+    ]).start(() => onFinish());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <Animated.View style={[splashStyles.overlay, { opacity }]}>
+      <Animated.View style={[splashStyles.logoBox, { transform: [{ scale }] }]}>
+        <View style={splashStyles.iconCircle}>
+          <Ionicons name="film" size={32} color="#FFFFFF" />
+        </View>
+        <Text style={splashStyles.title}>StoryLoom</Text>
+        <Text style={splashStyles.subtitle}>Serialized AI Cinema</Text>
+      </Animated.View>
+    </Animated.View>
+  );
+}
 
 function Tabs() {
   const insets = useSafeAreaInsets();
@@ -73,27 +100,58 @@ function Tabs() {
 }
 
 export default function App() {
+  const [showSplash, setShowSplash] = useState(true);
+
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <NavigationContainer>
-          <StatusBar style="dark" />
-          <Stack.Navigator
-            screenOptions={{
-              headerStyle: { backgroundColor: colors.alabaster },
-              headerTintColor: colors.ink,
-              headerShadowVisible: false,
-            }}
-          >
-            <Stack.Screen name="Root" component={Tabs} options={{ headerShown: false }} />
-            <Stack.Screen
-              name="SeriesDetail"
-              component={SeriesDetailScreen}
-              options={{ title: 'Watch Series' }}
-            />
-          </Stack.Navigator>
-        </NavigationContainer>
+        <View style={{ flex: 1 }}>
+          <NavigationContainer>
+            <StatusBar style="dark" />
+            <Stack.Navigator
+              screenOptions={{
+                headerStyle: { backgroundColor: colors.alabaster },
+                headerTintColor: colors.ink,
+                headerShadowVisible: false,
+              }}
+            >
+              <Stack.Screen name="Root" component={Tabs} options={{ headerShown: false }} />
+              <Stack.Screen
+                name="SeriesDetail"
+                component={SeriesDetailScreen}
+                options={{
+                  title: 'Watch Series',
+                  headerBackTitle: 'Back',
+                  headerBackButtonDisplayMode: 'minimal',
+                }}
+              />
+            </Stack.Navigator>
+          </NavigationContainer>
+          {showSplash && <BrandedSplash onFinish={() => setShowSplash(false)} />}
+        </View>
       </AuthProvider>
     </SafeAreaProvider>
   );
 }
+
+const splashStyles = StyleSheet.create({
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: colors.alabaster,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 99,
+  },
+  logoBox: { alignItems: 'center' },
+  iconCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: 20,
+    backgroundColor: colors.terracotta,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  title: { fontSize: 30, fontWeight: '700', color: colors.ink, letterSpacing: -0.6 },
+  subtitle: { marginTop: 4, fontSize: 13, fontWeight: '500', color: colors.inkMuted },
+});

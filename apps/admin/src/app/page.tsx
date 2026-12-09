@@ -134,6 +134,15 @@ interface PolicyRow {
   version: number;
 }
 
+interface ReportRow {
+  _id: string;
+  reason: string;
+  details: string;
+  status: 'open' | 'reviewed' | 'dismissed';
+  seriesId?: { _id: string; title: string };
+  reporterId?: { name: string; email: string };
+}
+
 interface AdConfigForm {
   adsensePublisherId: string;
   adsenseBannerSlotId: string;
@@ -192,21 +201,26 @@ export default function AdminDashboardPage() {
   const [adConfig, setAdConfig] = useState<AdConfigForm | null>(null);
   const [siteSettings, setSiteSettings] = useState<SiteSettingsForm | null>(null);
   const [policies, setPolicies] = useState<PolicyRow[]>([]);
+  const [reports, setReports] = useState<ReportRow[]>([]);
   const [activePolicySlug, setActivePolicySlug] = useState('privacy');
   const [notice, setNotice] = useState('');
 
   const loadAll = useCallback(async (activeToken: string) => {
-    const [anRes, crRes, usRes, srRes, ofRes, pyRes, adRes, stRes, polRes] = await Promise.all([
-      adminFetch<{ analytics: AnalyticsOverview }>('/api/admin/analytics/overview', activeToken),
-      adminFetch<{ creators: CreatorRow[] }>('/api/admin/creators', activeToken),
-      adminFetch<{ users: UserRow[] }>('/api/admin/users', activeToken),
-      adminFetch<{ series: SeriesRow[] }>('/api/admin/series', activeToken),
-      adminFetch<{ offers: OfferRow[] }>('/api/admin/offers', activeToken),
-      adminFetch<{ payouts: PayoutRow[] }>('/api/admin/payouts', activeToken),
-      adminFetch<{ config: AdConfigForm }>('/api/admin/ad-config', activeToken),
-      adminFetch<{ settings: SiteSettingsForm }>('/api/admin/site-settings', activeToken),
-      adminFetch<{ policies: PolicyRow[] }>('/api/admin/policies', activeToken),
-    ]);
+    const [anRes, crRes, usRes, srRes, ofRes, pyRes, adRes, stRes, polRes, repRes] =
+      await Promise.all([
+        adminFetch<{ analytics: AnalyticsOverview }>('/api/admin/analytics/overview', activeToken),
+        adminFetch<{ creators: CreatorRow[] }>('/api/admin/creators', activeToken),
+        adminFetch<{ users: UserRow[] }>('/api/admin/users', activeToken),
+        adminFetch<{ series: SeriesRow[] }>('/api/admin/series', activeToken),
+        adminFetch<{ offers: OfferRow[] }>('/api/admin/offers', activeToken),
+        adminFetch<{ payouts: PayoutRow[] }>('/api/admin/payouts', activeToken),
+        adminFetch<{ config: AdConfigForm }>('/api/admin/ad-config', activeToken),
+        adminFetch<{ settings: SiteSettingsForm }>('/api/admin/site-settings', activeToken),
+        adminFetch<{ policies: PolicyRow[] }>('/api/admin/policies', activeToken),
+        adminFetch<{ reports: ReportRow[] }>('/api/admin/reports', activeToken).catch(() => ({
+          reports: [],
+        })),
+      ]);
     setAnalytics(anRes.analytics);
     setCreators(crRes.creators);
     setUsers(usRes.users);
@@ -216,6 +230,7 @@ export default function AdminDashboardPage() {
     setAdConfig(adRes.config);
     setSiteSettings(stRes.settings);
     setPolicies(polRes.policies);
+    setReports(repRes.reports);
   }, []);
 
   useEffect(() => {
@@ -669,6 +684,64 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
                 ))}
+              </div>
+            </section>
+
+            {/* UGC Content Reports */}
+            <section className="rounded-2xl border border-stoneBorder bg-white p-6">
+              <h2 className="font-serif text-xl font-semibold text-ink">
+                UGC Content Reports ({reports.filter((r) => r.status === 'open').length} open)
+              </h2>
+              <div className="mt-3 space-y-2.5">
+                {reports.length === 0 ? (
+                  <p className="text-xs text-inkMuted">No content reports submitted.</p>
+                ) : (
+                  reports.map((r) => (
+                    <div
+                      key={r._id}
+                      className="flex flex-col justify-between gap-3 rounded-xl border border-stoneBorder bg-alabaster p-4 text-xs sm:flex-row sm:items-center"
+                    >
+                      <div>
+                        <span className="font-bold uppercase text-terracotta">{r.reason}</span>
+                        <span className="ml-2 font-semibold text-ink">
+                          {r.seriesId?.title || 'Series'}
+                        </span>
+                        <span className="ml-2 rounded-full bg-sand px-2 py-0.5 text-[10px] font-semibold">
+                          {r.status}
+                        </span>
+                        {r.details && <p className="mt-1 text-inkMuted">{r.details}</p>}
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={async () => {
+                            if (!token) return;
+                            await adminFetch(`/api/admin/reports/${r._id}`, token, {
+                              method: 'PATCH',
+                              body: JSON.stringify({ status: 'reviewed' }),
+                            });
+                            await loadAll(token);
+                          }}
+                          className="rounded-lg bg-petrol px-3 py-1 font-semibold text-white"
+                        >
+                          Mark Reviewed
+                        </button>
+                        <button
+                          onClick={async () => {
+                            if (!token) return;
+                            await adminFetch(`/api/admin/reports/${r._id}`, token, {
+                              method: 'PATCH',
+                              body: JSON.stringify({ status: 'dismissed' }),
+                            });
+                            await loadAll(token);
+                          }}
+                          className="rounded-lg border border-stoneBorder px-3 py-1 font-semibold text-inkMuted"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             </section>
 

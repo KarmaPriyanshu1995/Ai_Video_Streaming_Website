@@ -69,6 +69,7 @@ export default function CreatorStudioPage() {
 
   // Upload Episode Form
   const [selectedSeriesId, setSelectedSeriesId] = useState('');
+  const [seasonNumber, setSeasonNumber] = useState('1');
   const [episodeNumber, setEpisodeNumber] = useState('1');
   const [epTitle, setEpTitle] = useState('');
   const [epDesc, setEpDesc] = useState('');
@@ -198,6 +199,7 @@ export default function CreatorStudioPage() {
     try {
       const form = new FormData();
       form.append('seriesId', selectedSeriesId);
+      form.append('seasonNumber', seasonNumber);
       form.append('episodeNumber', episodeNumber);
       form.append('title', epTitle);
       form.append('description', epDesc);
@@ -800,7 +802,20 @@ export default function CreatorStudioPage() {
                 </select>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-4 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-inkMuted">
+                    Season #
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    required
+                    value={seasonNumber}
+                    onChange={(e) => setSeasonNumber(e.target.value)}
+                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm"
+                  />
+                </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-inkMuted">
                     Episode #

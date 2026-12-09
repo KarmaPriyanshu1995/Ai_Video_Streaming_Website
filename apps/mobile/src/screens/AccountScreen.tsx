@@ -1,13 +1,24 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Alert,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { apiFetch, MobileUser } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { colors, typography } from '../theme/tokens';
 
-export function AccountScreen() {
+export function AccountScreen({ navigation }: { navigation: any }) {
   const { user, token, setSession, logout } = useAuth();
   const [email, setEmail] = useState('viewer@storyloom.in');
   const [password, setPassword] = useState('Demo@1234');
+  const [policyModal, setPolicyModal] = useState<{ title: string; body: string } | null>(null);
 
   const signIn = async (customEmail?: string) => {
     try {
@@ -27,12 +38,23 @@ export function AccountScreen() {
       const res = await apiFetch<{ token: string; user: MobileUser }>('/api/auth/apply-creator', {
         method: 'POST',
         token,
-        body: JSON.stringify({ channelName: `${user.name} Studios` }),
+        body: JSON.stringify({ channelName: `${user.name} Studios`, acceptedTerms: true }),
       });
       await setSession(res.token, res.user);
       Alert.alert('Creator Studio Unlocked', 'Your Creator Studio tab is now active!');
     } catch (err) {
       Alert.alert('Error', err instanceof Error ? err.message : 'Could not upgrade account');
+    }
+  };
+
+  const openPolicy = async (slug: string, fallbackTitle: string) => {
+    try {
+      const res = await apiFetch<{ policy: { title: string; contentMarkdown: string } }>(
+        `/api/public/policies/${slug}`
+      );
+      setPolicyModal({ title: res.policy.title, body: res.policy.contentMarkdown });
+    } catch {
+      setPolicyModal({ title: fallbackTitle, body: 'Policy details available at storyloom.in.' });
     }
   };
 
@@ -61,18 +83,81 @@ export function AccountScreen() {
   };
 
   if (user) {
+    const initials = user.name
+      .split(' ')
+      .map((n) => n[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase();
+
     return (
-      <View style={styles.container}>
+      <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
+        {/* Profile Identity Card */}
         <View style={styles.card}>
-          <Text style={styles.kicker}>SIGNED IN</Text>
-          <Text style={typography.display}>{user.name}</Text>
-          <Text style={typography.body}>{user.email}</Text>
-          <Text style={styles.rolePill}>Role: {user.role.toUpperCase()}</Text>
-          {user.role === 'viewer' && (
+          <View style={styles.profileHeader}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>{initials || 'SL'}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={typography.h2}>{user.name}</Text>
+              <Text style={typography.caption}>{user.email}</Text>
+              <Text style={styles.rolePill}>{user.role.toUpperCase()}</Text>
+            </View>
+          </View>
+
+          {user.role === 'viewer' && !user.isCreatorEnrolled && (
             <Pressable style={styles.creatorBtn} onPress={handleBecomeCreator}>
-              <Text style={styles.primaryBtnText}>Become a Creator</Text>
+              <Ionicons name="videocam" size={16} color="#FFFFFF" />
+              <Text style={styles.primaryBtnText}>Become a Creator / Create Profile</Text>
             </Pressable>
           )}
+        </View>
+
+        {/* Continue Watching */}
+        <View style={styles.sectionCard}>
+          <Text style={typography.h3}>Continue Watching</Text>
+          {user.continueWatching && user.continueWatching.length > 0 ? (
+            user.continueWatching.map((cw, idx) => (
+              <Pressable
+                key={`${cw.episodeId}-${idx}`}
+                style={styles.cwRow}
+                onPress={() =>
+                  cw.seriesId?.slug &&
+                  navigation.navigate('SeriesDetail', { slug: cw.seriesId.slug })
+                }
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.cwTitle}>{cw.seriesId?.title || 'Webseries'}</Text>
+                  <Text style={typography.caption}>
+                    Season {cw.seasonNumber} • Episode {cw.episodeNumber}
+                  </Text>
+                </View>
+                <Ionicons name="play-circle" size={22} color={colors.terracotta} />
+              </Pressable>
+            ))
+          ) : (
+            <Text style={[typography.body, { marginTop: 6 }]}>
+              Start watching any series to see your recent episodes here.
+            </Text>
+          )}
+        </View>
+
+        {/* Passes, Settings & Legal */}
+        <View style={styles.sectionCard}>
+          <Text style={typography.h3}>Passes &amp; Legal</Text>
+          <View style={styles.menuRow}>
+            <Ionicons name="gift-outline" size={18} color={colors.petrol} />
+            <Text style={styles.menuText}>Daily Free Pass: 1 ad-free unlock / 24h</Text>
+          </View>
+          <Pressable style={styles.menuRow} onPress={() => openPolicy('privacy', 'Privacy Policy')}>
+            <Ionicons name="shield-checkmark-outline" size={18} color={colors.inkMuted} />
+            <Text style={styles.menuText}>Privacy Policy (DPDP &amp; GDPR)</Text>
+          </Pressable>
+          <Pressable style={styles.menuRow} onPress={() => openPolicy('terms', 'Terms & Conditions')}>
+            <Ionicons name="document-text-outline" size={18} color={colors.inkMuted} />
+            <Text style={styles.menuText}>Terms &amp; Conditions</Text>
+          </Pressable>
+
           <Pressable style={styles.logoutBtn} onPress={logout}>
             <Text style={styles.logoutText}>Sign Out</Text>
           </Pressable>
@@ -80,7 +165,25 @@ export function AccountScreen() {
             <Text style={styles.deleteText}>Delete Account &amp; Data</Text>
           </Pressable>
         </View>
-      </View>
+
+        <Modal
+          visible={Boolean(policyModal)}
+          animationType="slide"
+          onRequestClose={() => setPolicyModal(null)}
+        >
+          <View style={styles.modalWrap}>
+            <View style={styles.modalHeader}>
+              <Text style={typography.h2}>{policyModal?.title}</Text>
+              <Pressable onPress={() => setPolicyModal(null)}>
+                <Ionicons name="close" size={24} color={colors.ink} />
+              </Pressable>
+            </View>
+            <ScrollView style={{ padding: 16 }}>
+              <Text style={typography.body}>{policyModal?.body}</Text>
+            </ScrollView>
+          </View>
+        </Modal>
+      </ScrollView>
     );
   }
 
@@ -131,18 +234,52 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: 20,
   },
-  kicker: { fontSize: 11, fontWeight: '700', color: colors.terracotta, letterSpacing: 0.7 },
+  sectionCard: {
+    marginTop: 14,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 18,
+  },
+  profileHeader: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  avatar: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: colors.terracotta,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { color: '#FFF', fontSize: 18, fontWeight: '700' },
   rolePill: {
-    marginTop: 10,
+    marginTop: 6,
     alignSelf: 'flex-start',
     backgroundColor: colors.sand,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    fontSize: 12,
-    fontWeight: '600',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    fontSize: 10,
+    fontWeight: '700',
     color: colors.petrol,
   },
+  cwRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderColor: colors.border,
+  },
+  cwTitle: { fontSize: 14, fontWeight: '600', color: colors.ink },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+    borderColor: colors.border,
+  },
+  menuText: { fontSize: 13, fontWeight: '500', color: colors.ink },
   input: {
     marginTop: 12,
     backgroundColor: colors.alabaster,
@@ -162,14 +299,17 @@ const styles = StyleSheet.create({
   },
   creatorBtn: {
     marginTop: 16,
+    flexDirection: 'row',
+    gap: 8,
     backgroundColor: colors.petrol,
     paddingVertical: 13,
     borderRadius: 12,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   primaryBtnText: { color: '#FFF', fontSize: 14, fontWeight: '700' },
   logoutBtn: {
-    marginTop: 20,
+    marginTop: 16,
     borderWidth: 1,
     borderColor: colors.border,
     paddingVertical: 12,
@@ -177,11 +317,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   logoutText: { color: colors.ink, fontWeight: '600', fontSize: 14 },
-  deleteBtn: {
-    marginTop: 10,
-    paddingVertical: 10,
-    alignItems: 'center',
-  },
+  deleteBtn: { marginTop: 10, paddingVertical: 8, alignItems: 'center' },
   deleteText: { color: colors.dangerText, fontWeight: '600', fontSize: 13 },
   demoRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
   demoBtn: {
@@ -192,4 +328,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   demoText: { fontSize: 12, fontWeight: '700', color: colors.ink },
+  modalWrap: { flex: 1, backgroundColor: colors.alabaster, paddingTop: 52 },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderColor: colors.border,
+  },
 });

@@ -3,12 +3,13 @@ import { StyleSheet, Text, View } from 'react-native';
 import { colors } from '../theme/tokens';
 
 export function AdMobSlot({ unitId }: { unitId?: string }) {
+  void unitId;
   return (
     <View style={styles.container}>
-      <Text style={styles.badge}>SPONSORED • ADMOB READY</Text>
-      <Text style={styles.title}>Mobile Banner Ad Placement</Text>
+      <Text style={styles.badge}>SPONSORED • SUPPORT CREATORS</Text>
+      <Text style={styles.title}>Ad-Supported Free Streaming</Text>
       <Text style={styles.sub}>
-        Unit: {unitId || 'ca-app-pub-3940256099942544/6300978111 (Test)'}
+        Short creator-supporting ads keep pilot chapters free for everyone.
       </Text>
     </View>
   );
@@ -20,7 +21,6 @@ const styles = StyleSheet.create({
     padding: 14,
     borderRadius: 12,
     borderWidth: 1,
-    borderStyle: 'dashed',
     borderColor: colors.border,
     backgroundColor: colors.sand,
   },
