@@ -18,11 +18,14 @@ export default function HomePage() {
   const [selectedGenre, setSelectedGenre] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     let active = true;
     async function load() {
       setLoading(true);
+      setLoadError('');
       try {
         const params = new URLSearchParams();
         if (selectedGenre !== 'All') params.set('genre', selectedGenre);
@@ -35,6 +38,14 @@ export default function HomePage() {
           setSeries(seriesRes.series);
           if (adRes.config) setAdConfig(adRes.config);
         }
+      } catch (err) {
+        if (active) {
+          setLoadError(
+            err instanceof Error
+              ? err.message
+              : 'Could not reach StoryLoom API. Make sure the backend server is running.'
+          );
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -43,12 +54,28 @@ export default function HomePage() {
     return () => {
       active = false;
     };
-  }, [selectedGenre, searchQuery]);
+  }, [selectedGenre, searchQuery, reloadTick]);
 
   const featured = series.find((s) => s.featured) || series[0];
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      {loadError && (
+        <div className="mb-6 flex flex-col items-start justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-800 sm:flex-row sm:items-center">
+          <div>
+            <p className="font-semibold">Unable to connect to StoryLoom API</p>
+            <p className="text-xs text-red-700">{loadError}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setReloadTick((t) => t + 1)}
+            className="shrink-0 rounded-xl bg-red-700 px-4 py-2 text-xs font-semibold text-white hover:bg-red-800"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {/* Editorial Marketing Hero (Debate-Approved 320ms Staggered Entrance) */}
       <section className="animate-editorial-1 overflow-hidden rounded-2xl border border-stoneBorder bg-white shadow-xs">
         <div className="grid grid-cols-1 md:grid-cols-12 md:items-stretch">

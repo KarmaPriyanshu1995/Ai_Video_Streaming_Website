@@ -23,17 +23,21 @@ export default function BrowseCatalogPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<'featured' | 'views' | 'title'>('featured');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     let active = true;
     async function load() {
       setLoading(true);
+      setLoadError('');
       try {
         const params = new URLSearchParams();
         if (selectedGenre !== 'All') params.set('genre', selectedGenre);
         if (searchQuery.trim()) params.set('q', searchQuery.trim());
         const res = await apiFetch<{ series: SeriesItem[] }>(`/api/series?${params.toString()}`);
         if (active) setSeries(res.series);
+      } catch (err) {
+        if (active) setLoadError(err instanceof Error ? err.message : 'Failed to load catalog');
       } finally {
         if (active) setLoading(false);
       }

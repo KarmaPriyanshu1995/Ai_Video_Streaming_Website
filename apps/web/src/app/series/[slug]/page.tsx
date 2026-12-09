@@ -49,6 +49,8 @@ export default function SeriesDetailPage() {
         }
         return detailRes.episodes[0] || null;
       });
+    } catch {
+      setSeries(null);
     } finally {
       setLoading(false);
     }
