@@ -1,0 +1,149 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import express from 'express';
+import { Episode } from '../models/Episode.js';
+import { Series } from '../models/Series.js';
+import { UnlockRecord } from '../models/UnlockRecord.js';
+import { optionalAuth, requireAuth, requireRole } from '../middleware/auth.js';
+import { uploadMedia, VIDEOS_DIR } from '../middleware/upload.js';
+
+const router = express.Router();
+
+// Creator: upload an episode to a series
+router.post(
+  '/',
+  requireAuth,
+  requireRole('creator', 'admin'),
+  uploadMedia.single('video'),
+  async (req, res) => {
+    try {
+      const { seriesId, episodeNumber, title, description, accessType, timerHours, durationSec, videoUrl } =
+        req.body;
+
+      if (!seriesId || !episodeNumber || !title) {
+        return res.status(400).json({ error: 'seriesId, episodeNumber, and title are required' });
+      }
+
+      const series = await Series.findById(seriesId);
+      if (!series) {
+        return res.status(404).json({ error: 'Series not found' });
+      }
+
+      const isOwner = series.creatorId.toString() === req.user._id.toString();
+      if (!isOwner && req.user.role !== 'admin') {
+        return res.status(403).json({ error: 'Not authorized to upload to this series' });
+      }
+
+      const finalVideoUrl = req.file
+        ? `/api/episodes/stream/${req.file.filename}`
+        : videoUrl || '';
+
+      if (!finalVideoUrl) {
+        return res.status(400).json({ error: 'Video file or videoUrl is required' });
+      }
+
+      const episode = await Episode.create({
+        seriesId: series._id,
+        episodeNumber: Number(episodeNumber),
+        title: String(title).trim(),
+        description: description ? String(description).trim() : '',
+        videoUrl: finalVideoUrl,
+        videoFilename: req.file ? req.file.filename : '',
+        durationSec: Number(durationSec || 120),
+        accessType: accessType || (Number(episodeNumber) === 1 ? 'free' : 'ad_locked'),
+        timerHours: Number(timerHours || 2),
+        status: 'approved',
+      });
+
+      return res.status(201).json({ episode });
+    } catch (err) {
+      if (err?.code === 11000) {
+        return res.status(409).json({ error: 'Episode number already exists in this series' });
+      }
+      return res.status(500).json({ error: err.message || 'Failed to upload episode' });
+    }
+  }
+);
+
+// HTTP Range streaming for local uploaded videos
+router.get('/stream/:filename', async (req, res) => {
+  try {
+    const safeName = path.basename(req.params.filename);
+    const filePath = path.join(VIDEOS_DIR, safeName);
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ error: 'Video file not found' });
+    }
+
+    const stat = fs.statSync(filePath);
+    const fileSize = stat.size;
+    const range = req.headers.range;
+
+    if (range) {
+      const parts = range.replace(/bytes=/, '').split('-');
+      const start = parseInt(parts[0], 10);
+      const end = parts[1] ? parseInt(parts[1], 10) : Math.min(start + 1024 * 1024 - 1, fileSize - 1);
+      const chunkSize = end - start + 1;
+      const file = fs.createReadStream(filePath, { start, end });
+      res.writeHead(206, {
+        'Content-Range': `bytes ${start}-${end}/${fileSize}`,
+        'Accept-Ranges': 'bytes',
+        'Content-Length': chunkSize,
+        'Content-Type': 'video/mp4',
+      });
+      file.pipe(res);
+    } else {
+      res.writeHead(200, {
+        'Content-Length': fileSize,
+        'Content-Type': 'video/mp4',
+      });
+      fs.createReadStream(filePath).pipe(res);
+    }
+  } catch {
+    return res.status(500).json({ error: 'Streaming failed' });
+  }
+});
+
+// Record view & verify episode access
+router.get('/:id/watch', optionalAuth, async (req, res) => {
+  try {
+    const episode = await Episode.findById(req.params.id).lean();
+    if (!episode) {
+      return res.status(404).json({ error: 'Episode not found' });
+    }
+    const series = await Series.findById(episode.seriesId).lean();
+    if (!series) {
+      return res.status(404).json({ error: 'Series not found' });
+    }
+
+    let unlocked = episode.accessType === 'free';
+    if (!unlocked && req.user) {
+      const isOwner = series.creatorId.toString() === req.user._id.toString();
+      if (isOwner || req.user.role === 'admin') {
+        unlocked = true;
+      } else {
+        const record = await UnlockRecord.findOne({
+          userId: req.user._id,
+          episodeId: episode._id,
+        }).lean();
+        if (record) unlocked = true;
+      }
+    }
+
+    if (!unlocked) {
+      return res.status(403).json({
+        error: 'Episode is locked. Watch an ad or use a daily pass to unlock.',
+        locked: true,
+        accessType: episode.accessType,
+      });
+    }
+
+    await Episode.updateOne({ _id: episode._id }, { $inc: { views: 1 } });
+    await Series.updateOne({ _id: series._id }, { $inc: { totalViews: 1 } });
+
+    return res.json({ episode, unlocked: true });
+  } catch {
+    return res.status(500).json({ error: 'Failed to load episode' });
+  }
+});
+
+export default router;

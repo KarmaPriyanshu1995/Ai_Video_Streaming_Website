@@ -1,0 +1,24 @@
+import mongoose from 'mongoose';
+
+const userSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    passwordHash: { type: String, required: true },
+    role: { type: String, enum: ['viewer', 'creator', 'admin'], default: 'viewer' },
+    creatorStatus: {
+      type: String,
+      enum: ['none', 'pending', 'approved', 'rejected'],
+      default: 'none',
+    },
+    creatorBio: { type: String, default: '' },
+    creatorChannelName: { type: String, default: '' },
+    avatarUrl: { type: String, default: '' },
+    dailyPassLastUsedAt: { type: Date, default: null },
+    bookmarks: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Series' }],
+    isActive: { type: Boolean, default: true },
+  },
+  { timestamps: true }
+);
+
+export const User = mongoose.model('User', userSchema);

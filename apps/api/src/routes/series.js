@@ -1,0 +1,224 @@
+import express from 'express';
+import { Series } from '../models/Series.js';
+import { Episode } from '../models/Episode.js';
+import { UnlockRecord } from '../models/UnlockRecord.js';
+import { optionalAuth, requireAuth, requireRole } from '../middleware/auth.js';
+import { uploadMedia } from '../middleware/upload.js';
+
+const router = express.Router();
+
+function makeSlug(title) {
+  return (
+    title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '') +
+    '-' +
+    Math.random().toString(36).slice(2, 6)
+  );
+}
+
+// Public: list approved webseries
+router.get('/', async (req, res) => {
+  try {
+    const { genre, q, featured } = req.query;
+    const filter = { status: 'approved' };
+    if (genre && genre !== 'All') filter.genre = genre;
+    if (featured === 'true') filter.featured = true;
+    if (q) {
+      filter.$or = [
+        { title: { $regex: String(q), $options: 'i' } },
+        { synopsis: { $regex: String(q), $options: 'i' } },
+      ];
+    }
+    const items = await Series.find(filter)
+      .populate('creatorId', 'name creatorChannelName')
+      .sort({ featured: -1, createdAt: -1 })
+      .lean();
+
+    const seriesIds = items.map((s) => s._id);
+    const epCounts = await Episode.aggregate([
+      { $match: { seriesId: { $in: seriesIds }, status: 'approved' } },
+      { $group: { _id: '$seriesId', count: { $sum: 1 } } },
+    ]);
+    const countMap = new Map(epCounts.map((e) => [e._id.toString(), e.count]));
+
+    const result = items.map((s) => ({
+      ...s,
+      episodeCount: countMap.get(s._id.toString()) || 0,
+    }));
+
+    return res.json({ series: result });
+  } catch {
+    return res.status(500).json({ error: 'Failed to load webseries' });
+  }
+});
+
+// Creator: list own series
+router.get('/creator/mine', requireAuth, requireRole('creator', 'admin'), async (req, res) => {
+  try {
+    const items = await Series.find({ creatorId: req.user._id }).sort({ createdAt: -1 }).lean();
+    const seriesIds = items.map((s) => s._id);
+    const episodes = await Episode.find({ seriesId: { $in: seriesIds } }).lean();
+    const epBySeries = new Map();
+    for (const ep of episodes) {
+      const key = ep.seriesId.toString();
+      if (!epBySeries.has(key)) epBySeries.set(key, []);
+      epBySeries.get(key).push(ep);
+    }
+    const result = items.map((s) => {
+      const eps = epBySeries.get(s._id.toString()) || [];
+      return {
+        ...s,
+        episodeCount: eps.length,
+        totalAdUnlocks: eps.reduce((acc, e) => acc + (e.adUnlocks || 0), 0),
+      };
+    });
+    return res.json({ series: result });
+  } catch {
+    return res.status(500).json({ error: 'Failed to fetch creator series' });
+  }
+});
+
+// Creator: executive analytics & wallet summary
+router.get('/creator/analytics', requireAuth, requireRole('creator', 'admin'), async (req, res) => {
+  try {
+    const mySeries = await Series.find({ creatorId: req.user._id }).lean();
+    const seriesIds = mySeries.map((s) => s._id);
+    const episodes = await Episode.find({ seriesId: { $in: seriesIds } }).lean();
+    const unlocks = await UnlockRecord.find({ seriesId: { $in: seriesIds } }).lean();
+
+    const totalViews =
+      mySeries.reduce((sum, s) => sum + (s.totalViews || 0), 0) ||
+      episodes.reduce((sum, e) => sum + (e.views || 0), 0);
+
+    const avgWatchMinutesPerView = 1.6;
+    const estimatedWatchHours = Number(((totalViews * avgWatchMinutesPerView) / 60).toFixed(1));
+    const totalAdUnlocks = episodes.reduce((sum, e) => sum + (e.adUnlocks || 0), 0);
+    const unlockRevenue = unlocks.reduce((sum, u) => sum + (u.adRevenueEstimateUsd || 0.015), 0);
+    const estimatedEarningsUsd = Number(
+      Math.max(unlockRevenue, totalAdUnlocks * 0.012).toFixed(2)
+    );
+    const availableBalanceUsd = Number((estimatedEarningsUsd * 0.7).toFixed(2));
+    const pendingBalanceUsd = Number((estimatedEarningsUsd - availableBalanceUsd).toFixed(2));
+
+    // Build 7-day trend anchored on current views & unlocks
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const weights = [0.1, 0.12, 0.11, 0.15, 0.16, 0.19, 0.17];
+    const dailyTrend = days.map((day, idx) => ({
+      day,
+      views: Math.round(totalViews * weights[idx]),
+      unlocks: Math.round(totalAdUnlocks * weights[idx]),
+    }));
+
+    return res.json({
+      analytics: {
+        totalSeries: mySeries.length,
+        totalEpisodes: episodes.length,
+        totalViews,
+        estimatedWatchHours,
+        totalAdUnlocks,
+        followersCount: Math.max(12, Math.round(totalViews * 0.045)),
+        estimatedEarningsUsd,
+        availableBalanceUsd,
+        pendingBalanceUsd,
+        payoutThresholdUsd: 50,
+        dailyTrend,
+      },
+    });
+  } catch {
+    return res.status(500).json({ error: 'Failed to load creator analytics' });
+  }
+});
+
+// Public: single series detail + episodes with unlock status
+router.get('/:idOrSlug', optionalAuth, async (req, res) => {
+  try {
+    const { idOrSlug } = req.params;
+    const isObjectId = /^[0-9a-fA-F]{24}$/.test(idOrSlug);
+    const query = isObjectId ? { _id: idOrSlug } : { slug: idOrSlug };
+
+    const series = await Series.findOne(query)
+      .populate('creatorId', 'name creatorChannelName creatorBio')
+      .lean();
+
+    if (!series) {
+      return res.status(404).json({ error: 'Series not found' });
+    }
+
+    const isOwner = req.user && series.creatorId?._id?.toString() === req.user._id.toString();
+    const isAdmin = req.user?.role === 'admin';
+    if (series.status !== 'approved' && !isOwner && !isAdmin) {
+      return res.status(404).json({ error: 'Series not available' });
+    }
+
+    const episodes = await Episode.find({ seriesId: series._id })
+      .sort({ episodeNumber: 1 })
+      .lean();
+
+    let unlockedIds = new Set();
+    if (req.user) {
+      const unlocks = await UnlockRecord.find({
+        userId: req.user._id,
+        seriesId: series._id,
+      }).lean();
+      unlockedIds = new Set(unlocks.map((u) => u.episodeId.toString()));
+    }
+
+    const enrichedEpisodes = episodes.map((ep) => ({
+      ...ep,
+      isUnlocked:
+        ep.accessType === 'free' ||
+        isOwner ||
+        isAdmin ||
+        unlockedIds.has(ep._id.toString()),
+    }));
+
+    return res.json({ series, episodes: enrichedEpisodes });
+  } catch {
+    return res.status(500).json({ error: 'Failed to load series detail' });
+  }
+});
+
+// Creator: create new webseries
+router.post(
+  '/',
+  requireAuth,
+  requireRole('creator', 'admin'),
+  uploadMedia.single('cover'),
+  async (req, res) => {
+    try {
+      if (req.user.role === 'creator' && req.user.creatorStatus !== 'approved') {
+        return res.status(403).json({
+          error: 'Your creator account is pending admin approval before publishing.',
+        });
+      }
+      const { title, synopsis, genre, language, aiToolUsed, behindThePrompt, tags, coverUrl } =
+        req.body;
+      if (!title || !synopsis || !genre) {
+        return res.status(400).json({ error: 'Title, synopsis, and genre are required' });
+      }
+
+      const uploadedCover = req.file ? `/uploads/covers/${req.file.filename}` : coverUrl || '';
+      const series = await Series.create({
+        title: String(title).trim(),
+        slug: makeSlug(String(title)),
+        synopsis: String(synopsis).trim(),
+        genre,
+        language: language || 'Hindi / English',
+        aiToolUsed: aiToolUsed || 'AI Video Story',
+        behindThePrompt: behindThePrompt ? String(behindThePrompt).trim() : '',
+        coverUrl: uploadedCover,
+        tags: typeof tags === 'string' ? tags.split(',').map((t) => t.trim()).filter(Boolean) : [],
+        creatorId: req.user._id,
+        status: req.user.role === 'admin' ? 'approved' : 'pending',
+      });
+
+      return res.status(201).json({ series });
+    } catch (err) {
+      return res.status(500).json({ error: err.message || 'Failed to create series' });
+    }
+  }
+);
+
+export default router;

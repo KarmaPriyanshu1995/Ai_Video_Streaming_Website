@@ -1,0 +1,32 @@
+import mongoose from 'mongoose';
+
+const episodeSchema = new mongoose.Schema(
+  {
+    seriesId: { type: mongoose.Schema.Types.ObjectId, ref: 'Series', required: true, index: true },
+    episodeNumber: { type: Number, required: true },
+    title: { type: String, required: true, trim: true },
+    description: { type: String, default: '' },
+    videoUrl: { type: String, required: true },
+    videoFilename: { type: String, default: '' },
+    thumbnailUrl: { type: String, default: '' },
+    durationSec: { type: Number, default: 120 },
+    accessType: {
+      type: String,
+      enum: ['free', 'ad_locked', 'timer_locked'],
+      default: 'ad_locked',
+    },
+    timerHours: { type: Number, default: 2 },
+    views: { type: Number, default: 0 },
+    adUnlocks: { type: Number, default: 0 },
+    status: {
+      type: String,
+      enum: ['pending', 'approved', 'rejected'],
+      default: 'approved',
+    },
+  },
+  { timestamps: true }
+);
+
+episodeSchema.index({ seriesId: 1, episodeNumber: 1 }, { unique: true });
+
+export const Episode = mongoose.model('Episode', episodeSchema);

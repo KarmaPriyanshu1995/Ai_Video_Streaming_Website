@@ -1,0 +1,235 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { ArrowLeft, CheckCircle2, Lock, Play, Sparkles } from 'lucide-react';
+import Link from 'next/link';
+import { AdConfig, apiFetch, EpisodeItem, resolveMediaUrl, SeriesItem } from '@/lib/api';
+import { useAuth } from '@/context/AuthContext';
+import { RewardedAdModal } from '@/components/RewardedAdModal';
+import { AdSenseBanner } from '@/components/AdSenseBanner';
+
+export default function SeriesDetailPage() {
+  const params = useParams<{ slug: string }>();
+  const router = useRouter();
+  const { token } = useAuth();
+
+  const [series, setSeries] = useState<SeriesItem | null>(null);
+  const [episodes, setEpisodes] = useState<EpisodeItem[]>([]);
+  const [activeEp, setActiveEp] = useState<EpisodeItem | null>(null);
+  const [adConfig, setAdConfig] = useState<AdConfig | null>(null);
+  const [unlockModalEp, setUnlockModalEp] = useState<EpisodeItem | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const loadSeries = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [detailRes, adRes] = await Promise.all([
+        apiFetch<{ series: SeriesItem; episodes: EpisodeItem[] }>(
+          `/api/series/${params.slug}`,
+          { token }
+        ),
+        apiFetch<{ config: AdConfig }>('/api/unlocks/config').catch(() => ({ config: null })),
+      ]);
+      setSeries(detailRes.series);
+      setEpisodes(detailRes.episodes);
+      if (adRes.config) setAdConfig(adRes.config);
+
+      setActiveEp((prev) => {
+        if (prev) {
+          const updated = detailRes.episodes.find((e) => e._id === prev._id);
+          if (updated) return updated;
+        }
+        return detailRes.episodes[0] || null;
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [params.slug, token]);
+
+  useEffect(() => {
+    loadSeries();
+  }, [loadSeries]);
+
+  const handleSelectEpisode = (ep: EpisodeItem) => {
+    setActiveEp(ep);
+    if (!ep.isUnlocked) {
+      setUnlockModalEp(ep);
+    } else {
+      apiFetch(`/api/episodes/${ep._id}/watch`, { token }).catch(() => {});
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        <div className="h-96 animate-pulse rounded-2xl border border-stoneBorder bg-white" />
+      </div>
+    );
+  }
+
+  if (!series) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-16 text-center sm:px-6">
+        <h1 className="font-serif text-2xl font-semibold text-ink">Series not found</h1>
+        <Link href="/" className="mt-4 inline-block text-sm font-semibold text-terracotta">
+          ← Back to Browse
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <Link
+        href="/"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-inkMuted hover:text-ink"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Back to Webseries
+      </Link>
+
+      <div className="mt-5 grid grid-cols-1 gap-8 lg:grid-cols-12">
+        {/* Video Player Area */}
+        <div className="lg:col-span-8">
+          <div className="overflow-hidden rounded-2xl border border-stoneBorder bg-white shadow-xs">
+            <div className="relative aspect-video w-full bg-sand">
+              {activeEp && activeEp.isUnlocked ? (
+                <video
+                  key={activeEp._id}
+                  controls
+                  autoPlay
+                  className="h-full w-full bg-black object-contain"
+                  src={resolveMediaUrl(activeEp.videoUrl)}
+                />
+              ) : (
+                <div className="flex h-full flex-col items-center justify-center p-6 text-center bg-alabaster">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-terracotta/10 text-terracotta">
+                    <Lock className="h-6 w-6" />
+                  </div>
+                  <h3 className="mt-4 font-serif text-2xl font-semibold text-ink">
+                    {activeEp
+                      ? `Episode ${activeEp.episodeNumber}: ${activeEp.title}`
+                      : 'Select an episode'}
+                  </h3>
+                  <p className="mt-1.5 max-w-md text-sm text-inkMuted">
+                    Watch a short sponsored ad or use your daily free pass to unlock this episode
+                    instantly.
+                  </p>
+                  {activeEp && (
+                    <button
+                      onClick={() => setUnlockModalEp(activeEp)}
+                      className="mt-5 inline-flex items-center gap-2 rounded-xl bg-terracotta px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-terracottaHover"
+                    >
+                      <Play className="h-4 w-4 fill-current" />
+                      Unlock Episode {activeEp.episodeNumber}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="p-6">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-terracotta/10 px-3 py-0.5 text-xs font-semibold text-terracotta">
+                  {series.genre}
+                </span>
+                <span className="rounded-full bg-sand px-3 py-0.5 text-xs font-medium text-inkMuted">
+                  {series.language}
+                </span>
+                <span className="inline-flex items-center gap-1 text-xs text-inkLight">
+                  <Sparkles className="h-3.5 w-3.5 text-petrol" />
+                  {series.aiToolUsed}
+                </span>
+              </div>
+
+              <h1 className="mt-3 font-serif text-3xl font-semibold text-ink">
+                {series.title}
+              </h1>
+              {activeEp && (
+                <p className="mt-1 text-sm font-semibold text-petrol">
+                  Now Playing: Ep {activeEp.episodeNumber} — {activeEp.title}
+                </p>
+              )}
+              <p className="mt-3 text-sm leading-relaxed text-inkMuted">{series.synopsis}</p>
+            </div>
+          </div>
+
+          <AdSenseBanner
+            publisherId={adConfig?.adsensePublisherId}
+            slotId={adConfig?.adsenseBannerSlotId}
+            label="Episode Page AdSense Slot"
+          />
+        </div>
+
+        {/* Episodes Sidebar */}
+        <aside className="lg:col-span-4">
+          <div className="rounded-2xl border border-stoneBorder bg-white p-5">
+            <div className="flex items-center justify-between border-b border-stoneBorder pb-3">
+              <h2 className="font-serif text-xl font-semibold text-ink">Episodes</h2>
+              <span className="text-xs font-medium text-inkLight">
+                {episodes.length} chapters
+              </span>
+            </div>
+
+            <div className="mt-4 space-y-2.5">
+              {episodes.map((ep) => {
+                const isActive = activeEp?._id === ep._id;
+                return (
+                  <button
+                    key={ep._id}
+                    onClick={() => handleSelectEpisode(ep)}
+                    className={`flex w-full items-start justify-between gap-3 rounded-xl border p-3.5 text-left transition-colors ${
+                      isActive
+                        ? 'border-terracotta bg-terracotta/5'
+                        : 'border-stoneBorder bg-alabaster/60 hover:bg-sand'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-inkLight">
+                          EP {ep.episodeNumber}
+                        </span>
+                        {ep.isUnlocked ? (
+                          <span className="inline-flex items-center gap-1 rounded bg-green-100 px-1.5 py-0.5 text-[10px] font-semibold text-green-800">
+                            <CheckCircle2 className="h-3 w-3" />
+                            {ep.accessType === 'free' ? 'Free' : 'Unlocked'}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                            <Lock className="h-3 w-3" />
+                            Watch Ad
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 truncate text-sm font-semibold text-ink">{ep.title}</p>
+                      {ep.description && (
+                        <p className="mt-0.5 line-clamp-1 text-xs text-inkMuted">
+                          {ep.description}
+                        </p>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      {unlockModalEp && (
+        <RewardedAdModal
+          episode={unlockModalEp}
+          token={token}
+          adConfig={adConfig}
+          onClose={() => setUnlockModalEp(null)}
+          onRequireAuth={() => router.push('/auth')}
+          onUnlocked={() => {
+            setUnlockModalEp(null);
+            loadSeries();
+          }}
+        />
+      )}
+    </div>
+  );
+}

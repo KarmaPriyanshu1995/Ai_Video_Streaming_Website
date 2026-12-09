@@ -1,0 +1,26 @@
+import mongoose from 'mongoose';
+
+const unlockRecordSchema = new mongoose.Schema(
+  {
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    seriesId: { type: mongoose.Schema.Types.ObjectId, ref: 'Series', required: true },
+    episodeId: { type: mongoose.Schema.Types.ObjectId, ref: 'Episode', required: true },
+    method: {
+      type: String,
+      enum: ['ad_reward', 'daily_pass', 'timer', 'paid_coin'],
+      required: true,
+    },
+    adProvider: {
+      type: String,
+      enum: ['adsense', 'admob', 'mvp_demo', 'none'],
+      default: 'none',
+    },
+    adRevenueEstimateUsd: { type: Number, default: 0 },
+    unlockedAt: { type: Date, default: Date.now },
+  },
+  { timestamps: true }
+);
+
+unlockRecordSchema.index({ userId: 1, episodeId: 1 }, { unique: true });
+
+export const UnlockRecord = mongoose.model('UnlockRecord', unlockRecordSchema);

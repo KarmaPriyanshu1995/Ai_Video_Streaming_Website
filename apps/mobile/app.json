@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "StoryLoom",
+    "slug": "storyloom-ai-webseries",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#FAF8F5"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "in.storyloom.app"
+    },
+    "android": {
+      "package": "in.storyloom.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#FAF8F5"
+      }
+    },
+    "plugins": [
+      "expo-asset",
+      "expo-font"
+    ]
+  }
+}

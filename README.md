@@ -1,0 +1,67 @@
+# StoryLoom — AI Video Story Webseries Platform (MVP)
+
+A full-stack MVP platform for **AI-generated video story webseries** featuring:
+- **Public & Creator Website** (`apps/web`, Next.js App Router on `:3000`)
+- **Admin Moderation & Ad Console** (`apps/admin`, Next.js App Router on `:3001`)
+- **Mobile App** (`apps/mobile`, React Native Expo for iOS & Android)
+- **Backend API & MongoDB** (`apps/api`, Node.js + Express + Mongoose on `:5001`)
+
+---
+
+## Design Philosophy (Warm Editorial Daylight)
+- **No dark/cyberpunk AI clichés**: Built on a warm alabaster (`#FAF8F5`) and crisp white (`#FFFFFF`) surface system with `1px solid #E7E5E4` borders.
+- **Typography**: `Plus Jakarta Sans` (400, 500, 600, 700) for clean UI + `Newsreader` (500, 600) for editorial story titles.
+- **Color Hierarchy**: Deep Warm Charcoal (`#1C1917`) ink, Terracotta (`#C84B31`) primary actions, and Deep Petrol Teal (`#1E4E5F`) for Creator & Admin trust states.
+
+---
+
+## Quick Start (Local MVP)
+
+### 1. Start the Backend API (Automatic In-Memory MongoDB + Seed Data)
+```bash
+npm run dev:api
+```
+> If `MONGODB_URI` is not set in `apps/api/.env`, the API automatically launches an in-memory MongoDB instance and seeds demo accounts, 4 webseries, 8 episodes, and ad settings.
+
+### 2. Start the Public & Creator Website
+```bash
+npm run dev:web
+```
+Open `http://localhost:3000`.
+
+### 3. Start the Admin Moderation Panel
+```bash
+npm run dev:admin
+```
+Open `http://localhost:3001`.
+
+### 4. Start the React Native Mobile App (Expo)
+```bash
+npm --prefix apps/mobile install
+npm run dev:mobile
+```
+
+---
+
+## Demo Accounts (Pre-seeded)
+| Role | Email | Password |
+| :--- | :--- | :--- |
+| **Viewer** | `viewer@storyloom.in` | `Demo@1234` |
+| **Creator (Approved)** | `creator@storyloom.in` | `Demo@1234` |
+| **Creator (Pending)** | `neha@storyloom.in` | `Demo@1234` |
+| **Admin** | `admin@storyloom.in` | `Demo@1234` |
+
+---
+
+## Monetization & Ad-Unlock Ways (MVP)
+1. **Rewarded Ad Unlock**: Episode 1 is free; next episodes can be unlocked by watching a short sponsored ad (`POST /api/unlocks/:episodeId/unlock` with `method: "ad_reward"`).
+2. **Daily Free Pass**: Viewers get 1 free ad-free unlock every 24 hours (`method: "daily_pass"`).
+3. **Timed Release Unlock**: Creators can set timed unlock windows (`method: "timer"`).
+4. **Google AdSense (Web) & AdMob (Mobile)**: Configure your `adsensePublisherId`, `adsenseBannerSlotId`, `admobRewardedUnitId`, and `admobBannerUnitId` directly from the Admin Panel (`AdSense & AdMob Config` tab).
+
+---
+
+## Phase 2 Ready Architecture
+- `UnlockRecord.method` already includes `paid_coin` for future Razorpay / Stripe / In-App Purchase integration.
+- `Series.aiStudioJobId` is reserved for your upcoming in-house AI Video Studio pipeline.
+- `apps/api/src/middleware/upload.js` can be swapped from local disk streaming (`/api/episodes/stream/:filename`) to Cloudflare R2 / AWS S3 without changing frontend contracts.

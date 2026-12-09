@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build outputs & caches
+.next/
+**/.next/
+.expo/
+**/.expo/
+dist/
+build/
+/tmp/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+**/.env
+**/.env.local
+
+# Local uploaded media
+apps/api/uploads/videos/*
+apps/api/uploads/covers/*
+!apps/api/uploads/.gitkeep
+
+# OS & logs
+.DS_Store
+*.log
+npm-debug.log*
