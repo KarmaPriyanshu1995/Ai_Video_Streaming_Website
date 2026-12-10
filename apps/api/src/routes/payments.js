@@ -1,0 +1,242 @@
+import crypto from 'node:crypto';
+import express from 'express';
+import { env } from '../config/env.js';
+import { PaymentOrder } from '../models/PaymentOrder.js';
+import { AdvertiserAccount } from '../models/AdvertiserAccount.js';
+import { User } from '../models/User.js';
+import { requireAuth } from '../middleware/auth.js';
+
+const router = express.Router();
+
+function isRazorpayLive() {
+  return Boolean(env.razorpayKeyId && env.razorpayKeySecret);
+}
+
+// Public config so Web knows whether live Razorpay Checkout or Demo Checkout is active
+router.get('/config', (_req, res) => {
+  return res.json({
+    gateway: 'razorpay',
+    liveConfigured: isRazorpayLive(),
+    keyId: env.razorpayKeyId || '',
+    currency: 'INR',
+    mode: isRazorpayLive() ? 'live' : 'demo',
+  });
+});
+
+// Create a Razorpay order (or Demo order if keys are not configured yet)
+router.post('/razorpay/create-order', requireAuth, async (req, res) => {
+  try {
+    const {
+      purpose = 'ad_wallet',
+      amountMinor = 9900,
+      businessName = '',
+      city = '',
+    } = req.body || {};
+
+    const allowedPurposes = ['ad_wallet', 'coin_pack', 'weekend_pass', 'monthly_vip'];
+    if (!allowedPurposes.includes(purpose)) {
+      return res.status(400).json({ error: 'Invalid payment purpose' });
+    }
+
+    const amt = Math.round(Number(amountMinor));
+    if (!Number.isFinite(amt) || amt < 1000) {
+      return res.status(400).json({ error: 'Minimum payment amount is ₹10' });
+    }
+    if (purpose === 'ad_wallet' && amt < 9900) {
+      return res.status(400).json({ error: 'Minimum Ad Wallet top-up is ₹99' });
+    }
+
+    const coinsToGrant =
+      purpose === 'coin_pack'
+        ? Math.round((amt / 100) * 2) // ₹10 = 20 coins, ₹50 = 100 coins
+        : 0;
+
+    let razorpayOrderId = `order_demo_${crypto.randomUUID().slice(0, 12)}`;
+    let mode = 'demo';
+
+    if (isRazorpayLive()) {
+      const auth = Buffer.from(`${env.razorpayKeyId}:${env.razorpayKeySecret}`).toString('base64');
+      const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Basic ${auth}`,
+        },
+        body: JSON.stringify({
+          amount: amt,
+          currency: 'INR',
+          receipt: `sl_${Date.now()}`,
+          notes: {
+            userId: String(req.user._id),
+            purpose,
+          },
+        }),
+      });
+      const rzpBody = await rzpRes.json();
+      if (!rzpRes.ok || !rzpBody.id) {
+        return res.status(502).json({
+          error: rzpBody?.error?.description || 'Failed to create Razorpay order',
+        });
+      }
+      razorpayOrderId = rzpBody.id;
+      mode = 'live';
+    }
+
+    const order = await PaymentOrder.create({
+      userId: req.user._id,
+      purpose,
+      amountMinor: amt,
+      currency: 'INR',
+      coinsToGrant,
+      razorpayOrderId,
+      mode,
+      status: 'created',
+      meta: { businessName: String(businessName || ''), city: String(city || '') },
+    });
+
+    return res.status(201).json({
+      order: {
+        id: order._id,
+        razorpayOrderId: order.razorpayOrderId,
+        amountMinor: order.amountMinor,
+        currency: order.currency,
+        purpose: order.purpose,
+        mode,
+        keyId: env.razorpayKeyId || '',
+      },
+    });
+  } catch (err) {
+    console.error('[payments create-order]', err);
+    return res.status(500).json({ error: 'Could not initialize payment order' });
+  }
+});
+
+async function fulfillOrder(order, paymentId) {
+  if (order.status === 'paid') {
+    return { alreadyPaid: true };
+  }
+  order.status = 'paid';
+  order.razorpayPaymentId = paymentId || `pay_demo_${Date.now()}`;
+  await order.save();
+
+  if (order.purpose === 'ad_wallet') {
+    const user = await User.findById(order.userId).select('name creatorChannelName').lean();
+    const setOnInsert = { ownerUserId: order.userId };
+    const setFields = {};
+    if (order.meta?.businessName) {
+      setFields.businessName = order.meta.businessName;
+    } else {
+      setOnInsert.businessName =
+        user?.creatorChannelName || `${user?.name || 'Local'}'s Business`;
+    }
+    if (order.meta?.city) setFields.city = order.meta.city;
+
+    const account = await AdvertiserAccount.findOneAndUpdate(
+      { ownerUserId: order.userId },
+      {
+        $inc: { walletBalanceMinor: order.amountMinor, totalDepositedMinor: order.amountMinor },
+        $setOnInsert: setOnInsert,
+        ...(Object.keys(setFields).length > 0 ? { $set: setFields } : {}),
+      },
+      { upsert: true, new: true }
+    ).lean();
+    return { account };
+  }
+
+  if (order.purpose === 'coin_pack') {
+    const user = await User.findByIdAndUpdate(
+      order.userId,
+      { $inc: { coinBalance: order.coinsToGrant || 20 } },
+      { new: true }
+    )
+      .select('-passwordHash')
+      .lean();
+    return { user };
+  }
+
+  if (order.purpose === 'weekend_pass' || order.purpose === 'monthly_vip') {
+    const days = order.purpose === 'weekend_pass' ? 1 : 30;
+    const expiresAt = new Date(Date.now() + days * 86400000);
+    const user = await User.findByIdAndUpdate(
+      order.userId,
+      { $set: { activePassType: order.purpose, activePassExpiresAt: expiresAt } },
+      { new: true }
+    )
+      .select('-passwordHash')
+      .lean();
+    return { user };
+  }
+
+  return {};
+}
+
+// Verify Razorpay payment signature (or Demo payment) and credit wallet / coins / pass
+router.post('/razorpay/verify', requireAuth, async (req, res) => {
+  try {
+    const {
+      razorpay_order_id,
+      razorpay_payment_id = '',
+      razorpay_signature = '',
+    } = req.body || {};
+
+    if (!razorpay_order_id) {
+      return res.status(400).json({ error: 'razorpay_order_id is required' });
+    }
+
+    const order = await PaymentOrder.findOne({
+      razorpayOrderId: razorpay_order_id,
+      userId: req.user._id,
+    });
+    if (!order) {
+      return res.status(404).json({ error: 'Payment order not found' });
+    }
+
+    if (order.mode === 'live') {
+      const expected = crypto
+        .createHmac('sha256', env.razorpayKeySecret)
+        .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+        .digest('hex');
+      if (!razorpay_signature || expected !== razorpay_signature) {
+        order.status = 'failed';
+        await order.save();
+        return res.status(400).json({ error: 'Invalid Razorpay payment signature' });
+      }
+    }
+
+    const fulfillment = await fulfillOrder(order, razorpay_payment_id);
+    return res.json({ ok: true, order, ...fulfillment });
+  } catch (err) {
+    console.error('[payments verify]', err);
+    return res.status(500).json({ error: 'Payment verification failed' });
+  }
+});
+
+// Razorpay server-to-server webhook
+router.post('/razorpay/webhook', async (req, res) => {
+  try {
+    if (env.razorpayWebhookSecret) {
+      const sig = req.headers['x-razorpay-signature'];
+      const expected = crypto
+        .createHmac('sha256', env.razorpayWebhookSecret)
+        .update(JSON.stringify(req.body || {}))
+        .digest('hex');
+      if (sig !== expected) {
+        return res.status(401).json({ error: 'Invalid webhook signature' });
+      }
+    }
+
+    const event = req.body?.event;
+    const entity = req.body?.payload?.payment?.entity;
+    if (event === 'payment.captured' && entity?.order_id) {
+      const order = await PaymentOrder.findOne({ razorpayOrderId: entity.order_id });
+      if (order) {
+        await fulfillOrder(order, entity.id);
+      }
+    }
+    return res.json({ ok: true });
+  } catch {
+    return res.status(500).json({ error: 'Webhook processing failed' });
+  }
+});
+
+export default router;

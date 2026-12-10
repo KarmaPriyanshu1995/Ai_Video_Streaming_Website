@@ -41,7 +41,7 @@ interface CreatorAnalytics {
 }
 
 export default function CreatorStudioPage() {
-  const { user, token, refreshUser } = useAuth();
+  const { user, token, setSession, refreshUser, logout } = useAuth();
   const [activeTab, setActiveTab] = useState<'overview' | 'publish'>('overview');
   const [mySeries, setMySeries] = useState<SeriesItem[]>([]);
   const [analytics, setAnalytics] = useState<CreatorAnalytics | null>(null);
@@ -109,20 +109,31 @@ export default function CreatorStudioPage() {
     if (!token) return;
     setError('');
     try {
-      await apiFetch('/api/auth/apply-creator', {
-        method: 'POST',
-        token,
-        body: JSON.stringify({
-          channelName: enrollChannel || `${user?.name} AI Studio`,
-          primaryGenre: enrollGenre,
-          preferredAiTools: enrollTools,
-          acceptedTerms: enrollAccepted,
-        }),
-      });
-      await refreshUser();
+      const res = await apiFetch<{ token: string; user: NonNullable<typeof user> }>(
+        '/api/auth/apply-creator',
+        {
+          method: 'POST',
+          token,
+          body: JSON.stringify({
+            channelName: enrollChannel || `${user?.name} AI Studio`,
+            primaryGenre: enrollGenre,
+            preferredAiTools: enrollTools,
+            acceptedTerms: enrollAccepted,
+          }),
+        }
+      );
+      if (res.token && res.user) {
+        await setSession(res.token, res.user);
+      } else {
+        await refreshUser();
+      }
       setMessage('Creator profile activated! Your Creator Studio is now unlocked.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Application failed');
+      const msg = err instanceof Error ? err.message : 'Application failed';
+      if (/invalid or (inactive|expired)/i.test(msg)) {
+        logout();
+      }
+      setError(msg);
     }
   };
 
@@ -264,6 +275,18 @@ export default function CreatorStudioPage() {
             Unlock Creator Studio to publish AI webseries, track watch hours, and earn from ad
             unlocks.
           </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs text-inkMuted">
+            <span>
+              Signed in as <strong className="text-ink">{user.name}</strong> ({user.email})
+            </span>
+            <button
+              type="button"
+              onClick={logout}
+              className="font-semibold text-terracotta hover:underline"
+            >
+              Switch Account
+            </button>
+          </div>
           {error && (
             <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
               {error}

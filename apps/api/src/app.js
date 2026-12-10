@@ -11,6 +11,7 @@ import episodeRoutes from './routes/episodes.js';
 import unlockRoutes from './routes/unlocks.js';
 import referralRoutes from './routes/referrals.js';
 import adsRoutes from './routes/ads.js';
+import paymentsRoutes from './routes/payments.js';
 import adminRoutes from './routes/admin.js';
 import publicRoutes from './routes/public.js';
 
@@ -71,6 +72,7 @@ export function createApp() {
   app.use('/api/unlocks', unlockRoutes);
   app.use('/api/referrals', referralRoutes);
   app.use('/api/ads', adsRoutes);
+  app.use('/api/payments', paymentsRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/public', publicRoutes);
 

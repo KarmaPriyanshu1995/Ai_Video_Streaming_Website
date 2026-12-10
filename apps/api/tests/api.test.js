@@ -447,14 +447,81 @@ test('Micro-Business Ad Manager: ₹99 topup, ₹49/day campaign, admin approval
   assert.equal(serveBody.source, 'direct_sold');
   assert.equal(serveBody.campaign._id, campaign._id);
 
-  // Track click and verify charge
+  // Track click with geo & demographics and verify analytics
   const trackRes = await fetch(`${baseUrl}/api/ads/track`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ campaignId: campaign._id, eventType: 'click' }),
+    body: JSON.stringify({
+      campaignId: campaign._id,
+      eventType: 'click',
+      city: 'Jaipur',
+      ageGroup: '25-34',
+      gender: 'female',
+      deviceType: 'mobile',
+    }),
   });
   assert.equal(trackRes.status, 200);
   const trackBody = await trackRes.json();
   assert.equal(trackBody.ok, true);
   assert.equal(trackBody.chargeMinor, 100);
+
+  const analyticsRes = await fetch(`${baseUrl}/api/ads/campaigns/${campaign._id}/analytics`, {
+    headers: { Authorization: `Bearer ${bizToken}` },
+  });
+  assert.equal(analyticsRes.status, 200);
+  const analyticsBody = await analyticsRes.json();
+  assert.equal(analyticsBody.summary.clicks, 1);
+  assert.equal(analyticsBody.geoBreakdown[0].city, 'Jaipur');
+  assert.ok(analyticsBody.dailyTrend.length === 7);
+});
+
+test('Razorpay payments: config, create-order & verify for ad_wallet and coin_pack', async () => {
+  const cfgRes = await fetch(`${baseUrl}/api/payments/config`);
+  assert.equal(cfgRes.status, 200);
+  const cfg = await cfgRes.json();
+  assert.equal(cfg.gateway, 'razorpay');
+
+  const advLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'advertiser@storyloom.in', password: 'Demo@1234' }),
+  });
+  const { token: advToken } = await advLogin.json();
+
+  // 1. Ad Wallet Razorpay order + verify
+  const orderRes = await fetch(`${baseUrl}/api/payments/razorpay/create-order`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${advToken}` },
+    body: JSON.stringify({ purpose: 'ad_wallet', amountMinor: 9900 }),
+  });
+  assert.equal(orderRes.status, 201);
+  const { order } = await orderRes.json();
+  assert.ok(order.razorpayOrderId);
+
+  const verifyRes = await fetch(`${baseUrl}/api/payments/razorpay/verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${advToken}` },
+    body: JSON.stringify({ razorpay_order_id: order.razorpayOrderId }),
+  });
+  assert.equal(verifyRes.status, 200);
+  const verifyBody = await verifyRes.json();
+  assert.equal(verifyBody.ok, true);
+  assert.ok(verifyBody.account.walletBalanceMinor >= 49900 + 9900);
+
+  // 2. Coin Pack Razorpay order + verify
+  const coinOrderRes = await fetch(`${baseUrl}/api/payments/razorpay/create-order`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${advToken}` },
+    body: JSON.stringify({ purpose: 'coin_pack', amountMinor: 2900 }),
+  });
+  assert.equal(coinOrderRes.status, 201);
+  const { order: coinOrder } = await coinOrderRes.json();
+  const coinVerifyRes = await fetch(`${baseUrl}/api/payments/razorpay/verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${advToken}` },
+    body: JSON.stringify({ razorpay_order_id: coinOrder.razorpayOrderId }),
+  });
+  assert.equal(coinVerifyRes.status, 200);
+  const coinBody = await coinVerifyRes.json();
+  assert.ok(coinBody.user.coinBalance >= 58);
 });

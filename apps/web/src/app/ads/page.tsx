@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
+  BarChart3,
   CheckCircle2,
   ExternalLink,
   MapPin,
@@ -12,6 +13,7 @@ import {
   Plus,
   Sparkles,
   Upload,
+  Users,
   Wallet,
 } from 'lucide-react';
 import { API_BASE, apiFetch, resolveMediaUrl } from '@/lib/api';
@@ -71,6 +73,8 @@ export default function BusinessAdManagerPage() {
   const [targetCity, setTargetCity] = useState('All India');
   const [targetPostalCode, setTargetPostalCode] = useState('');
   const [radiusKm, setRadiusKm] = useState(10);
+  const [targetAgeGroup, setTargetAgeGroup] = useState('all');
+  const [targetGender, setTargetGender] = useState('all');
   const [dailyBudgetMinor, setDailyBudgetMinor] = useState(4900);
   const [daysCount, setDaysCount] = useState(3);
   const [headline, setHeadline] = useState('');
@@ -79,6 +83,46 @@ export default function BusinessAdManagerPage() {
   const [mediaUrl, setMediaUrl] = useState('');
   const [mediaType, setMediaType] = useState<'image' | 'video' | 'none'>('none');
   const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [selectedAnalyticsId, setSelectedAnalyticsId] = useState<string | null>(null);
+  const [analyticsData, setAnalyticsData] = useState<{
+    campaign: AdCampaignItem;
+    summary: {
+      impressions: number;
+      clicks: number;
+      completions: number;
+      ctr: number;
+      completionRate: number;
+      spentMinor: number;
+      avgCpcMinor: number;
+      avgCpmMinor: number;
+    };
+    dailyTrend: Array<{ day: string; impressions: number; clicks: number; spendRupees: number }>;
+    geoBreakdown: Array<{ city: string; impressions: number; clicks: number; spendRupees: number }>;
+    ageBreakdown: Array<{ label: string; count: number; pct: number }>;
+    genderBreakdown: Array<{ label: string; count: number; pct: number }>;
+    deviceBreakdown: Array<{ label: string; count: number; pct: number }>;
+  } | null>(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+
+  const loadCampaignAnalytics = useCallback(
+    async (campaignId: string) => {
+      if (!token) return;
+      setSelectedAnalyticsId(campaignId);
+      setAnalyticsLoading(true);
+      try {
+        const res = await apiFetch<NonNullable<typeof analyticsData>>(
+          `/api/ads/campaigns/${campaignId}/analytics`,
+          { token }
+        );
+        setAnalyticsData(res);
+      } catch {
+        setAnalyticsData(null);
+      } finally {
+        setAnalyticsLoading(false);
+      }
+    },
+    [token]
+  );
 
   const handleCreativeUpload = async (file: File) => {
     if (!token) return;
@@ -114,7 +158,11 @@ export default function BusinessAdManagerPage() {
       ]);
       setAccount(accRes.account);
       setBusinessName((prev) => prev || accRes.account.businessName || '');
-      setCampaigns(campRes.campaigns || []);
+      const list = campRes.campaigns || [];
+      setCampaigns(list);
+      if (list.length > 0 && !selectedAnalyticsId) {
+        loadCampaignAnalytics(list[0]._id);
+      }
     } catch {
       // ignore initial error
     } finally {
@@ -126,18 +174,92 @@ export default function BusinessAdManagerPage() {
     loadData();
   }, [loadData]);
 
+  const loadRazorpayScript = () =>
+    new Promise<boolean>((resolve) => {
+      if (typeof window === 'undefined') return resolve(false);
+      if ((window as unknown as { Razorpay?: unknown }).Razorpay) return resolve(true);
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+
   const handleTopup = async (amountMinor: number) => {
     if (!token) return;
     setError('');
     setMessage('');
     try {
-      const res = await apiFetch<{ account: AdvertiserAccount }>('/api/ads/wallet/topup', {
+      const { order } = await apiFetch<{
+        order: {
+          razorpayOrderId: string;
+          amountMinor: number;
+          currency: string;
+          mode: 'live' | 'demo';
+          keyId: string;
+        };
+      }>('/api/payments/razorpay/create-order', {
         method: 'POST',
         token,
-        body: JSON.stringify({ amountMinor, businessName }),
+        body: JSON.stringify({
+          purpose: 'ad_wallet',
+          amountMinor,
+          businessName,
+          city: targetCity,
+        }),
       });
-      setAccount(res.account);
-      setMessage(`Added ₹${(amountMinor / 100).toFixed(0)} to your Ad Wallet!`);
+
+      if (order.mode === 'live' && order.keyId) {
+        const loaded = await loadRazorpayScript();
+        if (!loaded) throw new Error('Could not load Razorpay Checkout');
+        const RazorpayCtor = (
+          window as unknown as {
+            Razorpay: new (opts: Record<string, unknown>) => { open: () => void };
+          }
+        ).Razorpay;
+        const rzp = new RazorpayCtor({
+          key: order.keyId,
+          amount: order.amountMinor,
+          currency: order.currency,
+          name: 'StoryLoom Ads',
+          description: `Ad Wallet Top-up (₹${(amountMinor / 100).toFixed(0)})`,
+          order_id: order.razorpayOrderId,
+          prefill: { name: user?.name || '', email: user?.email || '' },
+          theme: { color: '#C84B31' },
+          handler: async (response: {
+            razorpay_order_id: string;
+            razorpay_payment_id: string;
+            razorpay_signature: string;
+          }) => {
+            const verified = await apiFetch<{ account?: AdvertiserAccount }>(
+              '/api/payments/razorpay/verify',
+              {
+                method: 'POST',
+                token,
+                body: JSON.stringify(response),
+              }
+            );
+            if (verified.account) setAccount(verified.account);
+            setMessage(`Added ₹${(amountMinor / 100).toFixed(0)} via Razorpay!`);
+          },
+        });
+        rzp.open();
+        return;
+      }
+
+      // Demo mode when RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET are not set yet
+      const verified = await apiFetch<{ account?: AdvertiserAccount }>(
+        '/api/payments/razorpay/verify',
+        {
+          method: 'POST',
+          token,
+          body: JSON.stringify({ razorpay_order_id: order.razorpayOrderId }),
+        }
+      );
+      if (verified.account) setAccount(verified.account);
+      setMessage(
+        `Added ₹${(amountMinor / 100).toFixed(0)} via Razorpay (Demo Mode — add RAZORPAY_KEY_ID in .env to go live).`
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Top-up failed');
     }
@@ -164,6 +286,8 @@ export default function BusinessAdManagerPage() {
           targetCity,
           targetPostalCode,
           radiusKm,
+          targetAgeGroup,
+          targetGender,
           dailyBudgetMinor,
           totalBudgetMinor: dailyBudgetMinor * daysCount,
           bidMinor,
@@ -275,7 +399,9 @@ export default function BusinessAdManagerPage() {
                 <Wallet className="h-5 w-5" />
               </div>
               <div>
-                <p className="text-xs font-medium text-inkMuted">Prepaid Ad Wallet Balance</p>
+                <p className="text-xs font-medium text-inkMuted">
+                  Prepaid Ad Wallet Balance • <span className="text-petrol font-semibold">Razorpay Enabled</span>
+                </p>
                 <p className="text-2xl font-bold text-ink">
                   ₹{((account?.walletBalanceMinor || 0) / 100).toFixed(2)}
                 </p>
@@ -363,7 +489,9 @@ export default function BusinessAdManagerPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-ink">Pricing Goal</label>
+                  <label className="mb-1 block text-xs font-semibold text-ink">
+                    How You Pay (Billing)
+                  </label>
                   <select
                     value={objective}
                     onChange={(e) =>
@@ -373,9 +501,9 @@ export default function BusinessAdManagerPage() {
                     }
                     className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm text-ink"
                   >
-                    <option value="awareness_cpm">Views (₹10 / 1K)</option>
-                    <option value="traffic_cpc">Clicks (₹1 / click)</option>
-                    <option value="rewarded_cpv">Full Video (₹0.35 / view)</option>
+                    <option value="awareness_cpm">Pay for Views (₹10 / 1,000 views)</option>
+                    <option value="traffic_cpc">Pay per Click (₹1 / click)</option>
+                    <option value="rewarded_cpv">Pay per Full Video (₹0.35 / watch)</option>
                   </select>
                 </div>
               </div>
@@ -421,13 +549,48 @@ export default function BusinessAdManagerPage() {
                     />
                   </div>
                 </div>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-inkMuted">
+                      Target Age Group
+                    </label>
+                    <select
+                      value={targetAgeGroup}
+                      onChange={(e) => setTargetAgeGroup(e.target.value)}
+                      className="w-full rounded-lg border border-stoneBorder bg-white px-3 py-1.5 text-sm text-ink"
+                    >
+                      <option value="all">All Ages (18+)</option>
+                      <option value="18-24">18–24 yrs</option>
+                      <option value="25-34">25–34 yrs</option>
+                      <option value="35-44">35–44 yrs</option>
+                      <option value="45+">45+ yrs</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-inkMuted">
+                      Target Gender
+                    </label>
+                    <select
+                      value={targetGender}
+                      onChange={(e) => setTargetGender(e.target.value)}
+                      className="w-full rounded-lg border border-stoneBorder bg-white px-3 py-1.5 text-sm text-ink"
+                    >
+                      <option value="all">All Genders</option>
+                      <option value="male">Male</option>
+                      <option value="female">Female</option>
+                    </select>
+                  </div>
+                </div>
               </div>
 
               {/* Daily Micro-Budget */}
               <div>
-                <label className="mb-2 block text-xs font-semibold text-ink">
-                  Daily Budget (Minimum ₹49/day)
+                <label className="mb-1 block text-xs font-semibold text-ink">
+                  Daily Budget (Max spend per day • Min ₹49/day)
                 </label>
+                <p className="mb-2 text-[11px] text-inkMuted">
+                  Your ad automatically stops for the day once it hits this limit.
+                </p>
                 <div className="flex flex-wrap items-center gap-2">
                   {DAILY_BUDGET_CHIPS.map((b) => (
                     <button
@@ -609,12 +772,31 @@ export default function BusinessAdManagerPage() {
               </div>
 
               <div className="mt-5 rounded-xl border border-stoneBorder bg-sand/50 p-3.5 text-xs text-inkMuted">
-                <p className="font-semibold text-ink">Estimated Reach</p>
-                <p className="mt-1">
-                  At <strong>₹{dailyBudgetMinor / 100}/day</strong>, your ad can reach roughly{' '}
-                  <strong>{Math.round((dailyBudgetMinor / 1000) * 1000).toLocaleString()}+</strong>{' '}
-                  local StoryLoom viewers per day.
+                <p className="font-semibold text-ink">
+                  Estimated Daily Results (at ₹{dailyBudgetMinor / 100}/day)
                 </p>
+                {objective === 'awareness_cpm' && (
+                  <p className="mt-1">
+                    At <strong>₹10 per 1,000 views</strong>, ₹{dailyBudgetMinor / 100}/day gives you{' '}
+                    <strong>
+                      ~{Math.round((dailyBudgetMinor / 1000) * 1000).toLocaleString()} ad views/day
+                    </strong>
+                    .
+                  </p>
+                )}
+                {objective === 'traffic_cpc' && (
+                  <p className="mt-1">
+                    At <strong>₹1 per click</strong>, ₹{dailyBudgetMinor / 100}/day gives you{' '}
+                    <strong>up to {Math.round(dailyBudgetMinor / 100)} guaranteed clicks/day</strong>{' '}
+                    (views are free!).
+                  </p>
+                )}
+                {objective === 'rewarded_cpv' && (
+                  <p className="mt-1">
+                    At <strong>₹0.35 per full watch</strong>, ₹{dailyBudgetMinor / 100}/day gives you{' '}
+                    <strong>~{Math.round(dailyBudgetMinor / 35)} full video watches/day</strong>.
+                  </p>
+                )}
               </div>
             </aside>
           </section>
@@ -666,22 +848,34 @@ export default function BusinessAdManagerPage() {
                           </span>
                         </td>
                         <td className="py-3">
-                          {(c.status === 'active' || c.status === 'paused') && (
+                          <div className="flex flex-wrap items-center gap-2">
                             <button
-                              onClick={() => handleToggleStatus(c)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-stoneBorder px-2.5 py-1 text-xs font-semibold text-ink hover:bg-sand"
+                              onClick={() => loadCampaignAnalytics(c._id)}
+                              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold ${
+                                selectedAnalyticsId === c._id
+                                  ? 'border-petrol bg-petrol text-white'
+                                  : 'border-stoneBorder text-ink hover:bg-sand'
+                              }`}
                             >
-                              {c.status === 'active' ? (
-                                <>
-                                  <Pause className="h-3 w-3" /> Pause
-                                </>
-                              ) : (
-                                <>
-                                  <Play className="h-3 w-3" /> Resume
-                                </>
-                              )}
+                              <BarChart3 className="h-3 w-3" /> Analytics
                             </button>
-                          )}
+                            {(c.status === 'active' || c.status === 'paused') && (
+                              <button
+                                onClick={() => handleToggleStatus(c)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-stoneBorder px-2.5 py-1 text-xs font-semibold text-ink hover:bg-sand"
+                              >
+                                {c.status === 'active' ? (
+                                  <>
+                                    <Pause className="h-3 w-3" /> Pause
+                                  </>
+                                ) : (
+                                  <>
+                                    <Play className="h-3 w-3" /> Resume
+                                  </>
+                                )}
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -690,6 +884,199 @@ export default function BusinessAdManagerPage() {
               </div>
             )}
           </section>
+
+          {/* Campaign Analytics: Graphs, Geo, Age & Gender Breakdown */}
+          {selectedAnalyticsId && (
+            <section className="mt-6 rounded-2xl border border-stoneBorder bg-white p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stoneBorder pb-4">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-petrol">
+                    <BarChart3 className="h-3.5 w-3.5" />
+                    Campaign Performance &amp; Audience Insights
+                  </span>
+                  <h2 className="mt-1 font-serif text-2xl font-semibold text-ink">
+                    {analyticsData?.campaign.title || 'Loading Analytics...'}
+                  </h2>
+                </div>
+                {analyticsData && (
+                  <span className="rounded-full bg-sand px-3 py-1 text-xs font-semibold text-ink">
+                    {analyticsData.campaign.targetCity} • {analyticsData.campaign.placement}
+                  </span>
+                )}
+              </div>
+
+              {analyticsLoading || !analyticsData ? (
+                <p className="py-8 text-center text-sm text-inkMuted">
+                  Loading campaign graphs &amp; demographics...
+                </p>
+              ) : (
+                <div className="mt-5 space-y-6">
+                  {/* 6 KPI Cards */}
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                    {[
+                      { label: 'Impressions', val: analyticsData.summary.impressions.toLocaleString() },
+                      { label: 'Clicks', val: analyticsData.summary.clicks.toLocaleString() },
+                      { label: 'CTR', val: `${analyticsData.summary.ctr}%` },
+                      { label: 'Video Views', val: analyticsData.summary.completions.toLocaleString() },
+                      {
+                        label: 'Total Spend',
+                        val: `₹${(analyticsData.summary.spentMinor / 100).toFixed(2)}`,
+                      },
+                      {
+                        label: 'Avg CPC',
+                        val: `₹${(analyticsData.summary.avgCpcMinor / 100).toFixed(2)}`,
+                      },
+                    ].map((kpi) => (
+                      <div
+                        key={kpi.label}
+                        className="rounded-xl border border-stoneBorder bg-alabaster p-3.5"
+                      >
+                        <p className="text-[11px] font-medium text-inkMuted">{kpi.label}</p>
+                        <p className="mt-1 text-lg font-bold text-ink">{kpi.val}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* 7-Day Performance Bar Graph */}
+                  <div className="rounded-xl border border-stoneBorder bg-alabaster p-4">
+                    <div className="mb-3 flex items-center justify-between">
+                      <p className="text-xs font-semibold text-ink">
+                        7-Day Impressions &amp; Clicks Trend
+                      </p>
+                      <div className="flex items-center gap-3 text-[11px] text-inkMuted">
+                        <span className="inline-flex items-center gap-1">
+                          <span className="h-2.5 w-2.5 rounded-xs bg-terracotta" /> Impressions
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <span className="h-2.5 w-2.5 rounded-xs bg-petrol" /> Clicks
+                        </span>
+                      </div>
+                    </div>
+                    <div className="grid h-36 grid-cols-7 items-end gap-2 pt-4">
+                      {(() => {
+                        const maxVal = Math.max(
+                          1,
+                          ...analyticsData.dailyTrend.map((d) => Math.max(d.impressions, d.clicks))
+                        );
+                        return analyticsData.dailyTrend.map((d) => (
+                          <div key={d.day} className="flex h-full flex-col items-center justify-end gap-1">
+                            <div className="flex w-full items-end justify-center gap-1 flex-1">
+                              <div
+                                title={`${d.impressions} impressions`}
+                                style={{ height: `${Math.max(6, Math.round((d.impressions / maxVal) * 100))}%` }}
+                                className="w-3 rounded-t bg-terracotta/85"
+                              />
+                              <div
+                                title={`${d.clicks} clicks`}
+                                style={{ height: `${Math.max(6, Math.round((d.clicks / maxVal) * 100))}%` }}
+                                className="w-3 rounded-t bg-petrol"
+                              />
+                            </div>
+                            <span className="text-[10px] text-inkMuted">{d.day}</span>
+                          </div>
+                        ));
+                      })()}
+                    </div>
+                  </div>
+
+                  {/* Geographical + Age + Gender & Device Breakdown */}
+                  <div className="grid gap-4 lg:grid-cols-3">
+                    {/* Geo Breakdown */}
+                    <div className="rounded-xl border border-stoneBorder bg-alabaster p-4">
+                      <div className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-ink">
+                        <MapPin className="h-3.5 w-3.5 text-terracotta" />
+                        <span>Geographical Breakdown</span>
+                      </div>
+                      {analyticsData.geoBreakdown.length === 0 ? (
+                        <p className="text-xs text-inkMuted">
+                          No geo events recorded yet. Once viewers see or click your ad, city-level
+                          stats appear here.
+                        </p>
+                      ) : (
+                        <div className="space-y-2.5">
+                          {analyticsData.geoBreakdown.map((g) => (
+                            <div key={g.city} className="text-xs">
+                              <div className="flex justify-between font-medium text-ink">
+                                <span>{g.city}</span>
+                                <span>
+                                  {g.impressions} imps • {g.clicks} clicks
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Age Group Breakdown */}
+                    <div className="rounded-xl border border-stoneBorder bg-alabaster p-4">
+                      <div className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-ink">
+                        <Users className="h-3.5 w-3.5 text-petrol" />
+                        <span>Age Group Distribution</span>
+                      </div>
+                      <div className="space-y-2">
+                        {analyticsData.ageBreakdown.map((a) => (
+                          <div key={a.label} className="text-xs">
+                            <div className="mb-1 flex justify-between text-inkMuted">
+                              <span className="font-medium text-ink">{a.label}</span>
+                              <span>
+                                {a.count} ({a.pct}%)
+                              </span>
+                            </div>
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-sand">
+                              <div
+                                style={{ width: `${a.pct}%` }}
+                                className="h-full rounded-full bg-petrol"
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Gender & Device Breakdown */}
+                    <div className="rounded-xl border border-stoneBorder bg-alabaster p-4 space-y-4">
+                      <div>
+                        <p className="mb-2 text-xs font-semibold text-ink">Gender Breakdown</p>
+                        <div className="space-y-2">
+                          {analyticsData.genderBreakdown.map((g) => (
+                            <div key={g.label} className="text-xs">
+                              <div className="mb-1 flex justify-between text-inkMuted">
+                                <span className="font-medium text-ink">{g.label}</span>
+                                <span>
+                                  {g.count} ({g.pct}%)
+                                </span>
+                              </div>
+                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-sand">
+                                <div
+                                  style={{ width: `${g.pct}%` }}
+                                  className="h-full rounded-full bg-terracotta"
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="border-t border-stoneBorder pt-3">
+                        <p className="mb-2 text-xs font-semibold text-ink">Platform Split</p>
+                        <div className="flex gap-3 text-xs">
+                          {analyticsData.deviceBreakdown.map((d) => (
+                            <div
+                              key={d.label}
+                              className="flex-1 rounded-lg border border-stoneBorder bg-white p-2 text-center"
+                            >
+                              <p className="font-bold text-ink">{d.pct}%</p>
+                              <p className="text-[11px] text-inkMuted">{d.label}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
         </>
       )}
     </div>

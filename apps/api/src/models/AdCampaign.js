@@ -36,6 +36,8 @@ const adCampaignSchema = new mongoose.Schema(
     targetCity: { type: String, default: 'All India', trim: true, index: true },
     targetPostalCode: { type: String, default: '', trim: true },
     radiusKm: { type: Number, default: 10, min: 1, max: 100 },
+    targetAgeGroup: { type: String, default: 'all' },
+    targetGender: { type: String, default: 'all' },
     // Micro-budgeting (integer paise: ₹49/day = 4900)
     dailyBudgetMinor: { type: Number, required: true, min: 4900 },
     totalBudgetMinor: { type: Number, required: true, min: 4900 },

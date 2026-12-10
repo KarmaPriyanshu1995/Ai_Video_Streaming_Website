@@ -31,7 +31,7 @@ function resolveMediaUrl(pathOrUrl?: string) {
   return `${API_BASE}${pathOrUrl.startsWith('/') ? '' : '/'}${pathOrUrl}`;
 }
 
-type AdminTab = 'analytics' | 'moderation' | 'offers' | 'finance' | 'cms';
+type AdminTab = 'analytics' | 'moderation' | 'ad_approvals' | 'offers' | 'finance' | 'cms';
 
 interface AnalyticsOverview {
   visitsToday: number;
@@ -208,14 +208,31 @@ export default function AdminDashboardPage() {
       businessName: string;
       title: string;
       headline: string;
+      ctaText?: string;
+      destinationUrl?: string;
+      objective?: string;
+      format?: string;
+      targetCountry?: string;
       targetCity: string;
+      targetPostalCode?: string;
+      radiusKm?: number;
       dailyBudgetMinor: number;
+      totalBudgetMinor?: number;
+      bidMinor?: number;
+      spentMinor?: number;
+      impressions?: number;
+      clicks?: number;
+      completions?: number;
       placement: string;
       status: string;
       mediaUrl?: string;
       mediaType?: string;
+      moderationNote?: string;
+      createdAt?: string;
     }>
   >([]);
+  const [selectedAd, setSelectedAd] = useState<(typeof adCampaigns)[number] | null>(null);
+  const [adRejectNote, setAdRejectNote] = useState('');
   const [activePolicySlug, setActivePolicySlug] = useState('privacy');
   const [notice, setNotice] = useState('');
 
@@ -506,6 +523,15 @@ export default function AdminDashboardPage() {
           {[
             { id: 'analytics', label: 'Analytics & Traffic', icon: BarChart3 },
             { id: 'moderation', label: 'Webseries & Creators', icon: Film },
+            {
+              id: 'ad_approvals',
+              label: `Ad Approvals${
+                adCampaigns.filter((c) => c.status === 'pending_review').length > 0
+                  ? ` (${adCampaigns.filter((c) => c.status === 'pending_review').length})`
+                  : ''
+              }`,
+              icon: Megaphone,
+            },
             { id: 'offers', label: 'Offers & Campaigns', icon: Megaphone },
             { id: 'finance', label: 'Finance & Payouts', icon: Wallet },
             { id: 'cms', label: 'Global Settings & CMS', icon: Settings },
@@ -861,6 +887,278 @@ export default function AdminDashboardPage() {
                 ))}
               </div>
             </section>
+          </div>
+        )}
+
+        {/* TAB: AD APPROVALS (SELF-SERVE BUSINESS ADS) */}
+        {tab === 'ad_approvals' && (
+          <section className="mt-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-serif text-2xl font-semibold text-ink">
+                  Business Ad Campaign Approvals
+                </h2>
+                <p className="text-xs text-inkMuted">
+                  Review small-business ads submitted on the Website Ad Manager before they go live
+                  on Web &amp; Mobile App.
+                </p>
+              </div>
+              <span className="rounded-full bg-sand px-3 py-1 text-xs font-semibold text-ink">
+                {adCampaigns.filter((c) => c.status === 'pending_review').length} Pending Review
+              </span>
+            </div>
+
+            {adCampaigns.length === 0 ? (
+              <div className="rounded-2xl border border-stoneBorder bg-white p-8 text-center text-sm text-inkMuted">
+                No advertiser campaigns submitted yet.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {adCampaigns.map((c) => {
+                  const mediaSrc = c.mediaUrl
+                    ? c.mediaUrl.startsWith('http')
+                      ? c.mediaUrl
+                      : `${API_BASE}${c.mediaUrl}`
+                    : '';
+                  return (
+                    <div
+                      key={c._id}
+                      className="flex flex-col justify-between gap-4 rounded-2xl border border-stoneBorder bg-white p-5 sm:flex-row sm:items-center"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-bold text-ink">{c.businessName}</span>
+                          <span className="text-xs text-inkMuted">— {c.title}</span>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase ${
+                              c.status === 'active'
+                                ? 'bg-green-100 text-green-800'
+                                : c.status === 'pending_review'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-red-100 text-red-700'
+                            }`}
+                          >
+                            {c.status.replace('_', ' ')}
+                          </span>
+                        </div>
+                        <p className="text-sm font-medium text-ink">“{c.headline}”</p>
+                        <p className="text-xs text-inkMuted">
+                          Area: {c.targetCity} • Budget: ₹{(c.dailyBudgetMinor / 100).toFixed(0)}
+                          /day • Placement: {c.placement}
+                        </p>
+                        {mediaSrc && c.mediaType === 'video' && (
+                          <video
+                            src={mediaSrc}
+                            controls
+                            muted
+                            className="mt-2 h-28 w-48 rounded-lg bg-black object-cover"
+                          />
+                        )}
+                        {mediaSrc && c.mediaType !== 'video' && (
+                          <img
+                            src={mediaSrc}
+                            alt={c.title}
+                            className="mt-2 h-24 w-44 rounded-lg border border-stoneBorder object-cover"
+                          />
+                        )}
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2">
+                        <button
+                          onClick={() => {
+                            setSelectedAd(c);
+                            setAdRejectNote(c.moderationNote || '');
+                          }}
+                          className="rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs font-semibold text-ink hover:bg-sand"
+                        >
+                          View Details
+                        </button>
+                        {c.status !== 'active' && (
+                          <button
+                            onClick={async () => {
+                              await adminFetch(`/api/admin/ad-campaigns/${c._id}`, token, {
+                                method: 'PATCH',
+                                body: JSON.stringify({ action: 'approve' }),
+                              });
+                              setNotice(`Approved ad "${c.title}" — now live!`);
+                              await loadAll(token);
+                            }}
+                            className="rounded-xl bg-petrol px-4 py-2 text-xs font-semibold text-white hover:bg-petrol/90"
+                          >
+                            Approve &amp; Go Live
+                          </button>
+                        )}
+                        {c.status !== 'rejected' && (
+                          <button
+                            onClick={async () => {
+                              await adminFetch(`/api/admin/ad-campaigns/${c._id}`, token, {
+                                method: 'PATCH',
+                                body: JSON.stringify({ action: 'reject' }),
+                              });
+                              setNotice(`Rejected ad "${c.title}".`);
+                              await loadAll(token);
+                            }}
+                            className="rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
+                          >
+                            Reject
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Modal: Full Ad Campaign Detail Inspector */}
+        {selectedAd && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-xs">
+            <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-stoneBorder bg-white p-6 shadow-xl">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <span className="rounded-full bg-sand px-2.5 py-0.5 text-[10px] font-semibold uppercase text-ink">
+                    {selectedAd.status.replace('_', ' ')}
+                  </span>
+                  <h3 className="mt-2 font-serif text-2xl font-semibold text-ink">
+                    {selectedAd.businessName} — {selectedAd.title}
+                  </h3>
+                </div>
+                <button
+                  onClick={() => setSelectedAd(null)}
+                  className="rounded-lg border border-stoneBorder px-3 py-1 text-xs font-semibold text-inkMuted hover:bg-sand"
+                >
+                  Close
+                </button>
+              </div>
+
+              {selectedAd.mediaUrl && (
+                <div className="mt-4 overflow-hidden rounded-xl border border-stoneBorder bg-alabaster p-2">
+                  {selectedAd.mediaType === 'video' ? (
+                    <video
+                      src={
+                        selectedAd.mediaUrl.startsWith('http')
+                          ? selectedAd.mediaUrl
+                          : `${API_BASE}${selectedAd.mediaUrl}`
+                      }
+                      controls
+                      className="max-h-72 w-full rounded-lg bg-black"
+                    />
+                  ) : (
+                    <img
+                      src={
+                        selectedAd.mediaUrl.startsWith('http')
+                          ? selectedAd.mediaUrl
+                          : `${API_BASE}${selectedAd.mediaUrl}`
+                      }
+                      alt={selectedAd.title}
+                      className="max-h-72 w-full rounded-lg object-contain"
+                    />
+                  )}
+                </div>
+              )}
+
+              <div className="mt-4 grid gap-3 rounded-xl border border-stoneBorder bg-alabaster p-4 text-xs sm:grid-cols-2">
+                <div>
+                  <p className="text-inkMuted">Headline</p>
+                  <p className="font-semibold text-ink">{selectedAd.headline}</p>
+                </div>
+                <div>
+                  <p className="text-inkMuted">CTA Button &amp; Destination</p>
+                  <p className="font-semibold text-ink">
+                    [{selectedAd.ctaText || 'Visit Store'}]{' '}
+                    {selectedAd.destinationUrl ? (
+                      <a
+                        href={selectedAd.destinationUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-petrol underline break-all"
+                      >
+                        {selectedAd.destinationUrl}
+                      </a>
+                    ) : null}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-inkMuted">Placement &amp; Format</p>
+                  <p className="font-semibold text-ink">
+                    {selectedAd.placement} • {selectedAd.format || 'banner'} (
+                    {selectedAd.objective || 'awareness_cpm'})
+                  </p>
+                </div>
+                <div>
+                  <p className="text-inkMuted">Geo-Targeting</p>
+                  <p className="font-semibold text-ink">
+                    {selectedAd.targetCity}
+                    {selectedAd.targetPostalCode ? ` (${selectedAd.targetPostalCode})` : ''} •{' '}
+                    {selectedAd.radiusKm || 10} km radius
+                  </p>
+                </div>
+                <div>
+                  <p className="text-inkMuted">Budget &amp; Spend</p>
+                  <p className="font-semibold text-ink">
+                    ₹{(selectedAd.dailyBudgetMinor / 100).toFixed(0)}/day • Total ₹
+                    {((selectedAd.totalBudgetMinor || selectedAd.dailyBudgetMinor) / 100).toFixed(0)}{' '}
+                    • Spent ₹{((selectedAd.spentMinor || 0) / 100).toFixed(2)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-inkMuted">Performance</p>
+                  <p className="font-semibold text-ink">
+                    {selectedAd.impressions || 0} imps • {selectedAd.clicks || 0} clicks •{' '}
+                    {selectedAd.completions || 0} completions
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4">
+                <label className="mb-1 block text-xs font-semibold text-inkMuted">
+                  Moderation / Rejection Note (optional)
+                </label>
+                <input
+                  value={adRejectNote}
+                  onChange={(e) => setAdRejectNote(e.target.value)}
+                  placeholder="e.g., Creative approved or clarify destination URL"
+                  className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs text-ink"
+                />
+              </div>
+
+              <div className="mt-5 flex justify-end gap-2">
+                {selectedAd.status !== 'rejected' && (
+                  <button
+                    onClick={async () => {
+                      await adminFetch(`/api/admin/ad-campaigns/${selectedAd._id}`, token, {
+                        method: 'PATCH',
+                        body: JSON.stringify({ action: 'reject', moderationNote: adRejectNote }),
+                      });
+                      setNotice(`Rejected ad "${selectedAd.title}".`);
+                      setSelectedAd(null);
+                      await loadAll(token);
+                    }}
+                    className="rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700"
+                  >
+                    Reject
+                  </button>
+                )}
+                {selectedAd.status !== 'active' && (
+                  <button
+                    onClick={async () => {
+                      await adminFetch(`/api/admin/ad-campaigns/${selectedAd._id}`, token, {
+                        method: 'PATCH',
+                        body: JSON.stringify({ action: 'approve', moderationNote: adRejectNote }),
+                      });
+                      setNotice(`Approved ad "${selectedAd.title}" — now live!`);
+                      setSelectedAd(null);
+                      await loadAll(token);
+                    }}
+                    className="rounded-xl bg-petrol px-4 py-2 text-xs font-semibold text-white"
+                  >
+                    Approve &amp; Go Live
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         )}
 

@@ -1,6 +1,7 @@
 import express from 'express';
 import { AdvertiserAccount } from '../models/AdvertiserAccount.js';
 import { AdCampaign } from '../models/AdCampaign.js';
+import { AdEvent } from '../models/AdEvent.js';
 import { CreatorLedger } from '../models/CreatorLedger.js';
 import { optionalAuth, requireAuth } from '../middleware/auth.js';
 import { uploadAdCreative } from '../middleware/upload.js';
@@ -101,6 +102,8 @@ router.post('/campaigns', requireAuth, async (req, res) => {
       targetCity = 'All India',
       targetPostalCode = '',
       radiusKm = 10,
+      targetAgeGroup = 'all',
+      targetGender = 'all',
       dailyBudgetMinor = MIN_DAILY_BUDGET_MINOR,
       totalBudgetMinor = MIN_DAILY_BUDGET_MINOR,
       bidMinor = 1000,
@@ -145,6 +148,8 @@ router.post('/campaigns', requireAuth, async (req, res) => {
       targetCity: String(targetCity || 'All India').trim(),
       targetPostalCode: String(targetPostalCode || '').trim(),
       radiusKm: Math.min(100, Math.max(1, Number(radiusKm) || 10)),
+      targetAgeGroup: String(targetAgeGroup || 'all'),
+      targetGender: String(targetGender || 'all'),
       dailyBudgetMinor: Number(dailyBudgetMinor),
       totalBudgetMinor: Number(totalBudgetMinor),
       bidMinor: Math.max(25, Number(bidMinor) || 1000),
@@ -287,6 +292,26 @@ router.post('/track', optionalAuth, async (req, res) => {
 
     await AdCampaign.updateOne({ _id: campaign._id }, { $inc: incFields });
 
+    const {
+      city = campaign.targetCity || 'All India',
+      deviceType = 'web',
+      ageGroup = 'unknown',
+      gender = 'unknown',
+    } = req.body || {};
+
+    await AdEvent.create({
+      campaignId: campaign._id,
+      eventType,
+      chargeMinor,
+      city: String(city || 'All India').trim(),
+      deviceType: ['mobile', 'web', 'unknown'].includes(deviceType) ? deviceType : 'web',
+      ageGroup: ['18-24', '25-34', '35-44', '45+', 'unknown'].includes(ageGroup)
+        ? ageGroup
+        : 'unknown',
+      gender: ['male', 'female', 'other', 'unknown'].includes(gender) ? gender : 'unknown',
+      dayKey: new Date().toISOString().slice(0, 10),
+    });
+
     // Credit creator 60% share if viewing creator content
     if (chargeMinor > 0 && creatorId && String(creatorId) !== String(campaign.ownerUserId)) {
       const creatorShare = Math.floor(chargeMinor * 0.6);
@@ -311,6 +336,103 @@ router.post('/track', optionalAuth, async (req, res) => {
     return res.json({ ok: true, chargeMinor });
   } catch {
     return res.status(500).json({ error: 'Failed to track ad event' });
+  }
+});
+
+// Campaign-level analytics: 7-day trend, Geo, Age Group, Gender & Device breakdown
+router.get('/campaigns/:id/analytics', requireAuth, async (req, res) => {
+  try {
+    const campaign = await AdCampaign.findOne({
+      _id: req.params.id,
+      ownerUserId: req.user._id,
+    }).lean();
+    if (!campaign) {
+      return res.status(404).json({ error: 'Campaign not found' });
+    }
+
+    const events = await AdEvent.find({ campaignId: campaign._id }).lean();
+
+    // Build 7-day trend
+    const dailyMap = new Map();
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+      dailyMap.set(d, { day: d.slice(5), impressions: 0, clicks: 0, spendRupees: 0 });
+    }
+
+    const geoMap = new Map();
+    const ageCounts = { '18-24': 0, '25-34': 0, '35-44': 0, '45+': 0, unknown: 0 };
+    const genderCounts = { male: 0, female: 0, other: 0, unknown: 0 };
+    const deviceCounts = { mobile: 0, web: 0 };
+
+    for (const ev of events) {
+      const d = dailyMap.get(ev.dayKey);
+      if (d) {
+        if (ev.eventType === 'impression') d.impressions += 1;
+        if (ev.eventType === 'click') d.clicks += 1;
+        d.spendRupees = Number((d.spendRupees + (ev.chargeMinor || 0) / 100).toFixed(2));
+      }
+
+      const cityKey = ev.city || 'All India';
+      const g = geoMap.get(cityKey) || { city: cityKey, impressions: 0, clicks: 0, spendRupees: 0 };
+      if (ev.eventType === 'impression') g.impressions += 1;
+      if (ev.eventType === 'click') g.clicks += 1;
+      g.spendRupees = Number((g.spendRupees + (ev.chargeMinor || 0) / 100).toFixed(2));
+      geoMap.set(cityKey, g);
+
+      if (ev.ageGroup in ageCounts) ageCounts[ev.ageGroup] += 1;
+      if (ev.gender in genderCounts) genderCounts[ev.gender] += 1;
+      if (ev.deviceType === 'mobile') deviceCounts.mobile += 1;
+      else deviceCounts.web += 1;
+    }
+
+    const totalEvents = events.length || 1;
+    const toPctList = (obj, labels) =>
+      Object.entries(obj).map(([k, count]) => ({
+        label: labels[k] || k,
+        count,
+        pct: events.length ? Math.round((count / totalEvents) * 100) : 0,
+      }));
+
+    const imps = campaign.impressions || 0;
+    const clicks = campaign.clicks || 0;
+    const comps = campaign.completions || 0;
+
+    return res.json({
+      campaign,
+      summary: {
+        impressions: imps,
+        clicks,
+        completions: comps,
+        ctr: imps > 0 ? Number(((clicks / imps) * 100).toFixed(2)) : 0,
+        completionRate: imps > 0 ? Number(((comps / imps) * 100).toFixed(2)) : 0,
+        spentMinor: campaign.spentMinor || 0,
+        avgCpcMinor: clicks > 0 ? Math.round((campaign.spentMinor || 0) / clicks) : 0,
+        avgCpmMinor: imps > 0 ? Math.round(((campaign.spentMinor || 0) / imps) * 1000) : 0,
+      },
+      dailyTrend: Array.from(dailyMap.values()),
+      geoBreakdown: Array.from(geoMap.values())
+        .sort((a, b) => b.impressions + b.clicks - (a.impressions + a.clicks))
+        .slice(0, 8),
+      ageBreakdown: toPctList(ageCounts, {
+        '18-24': '18–24 yrs',
+        '25-34': '25–34 yrs',
+        '35-44': '35–44 yrs',
+        '45+': '45+ yrs',
+        unknown: 'Undisclosed',
+      }),
+      genderBreakdown: toPctList(genderCounts, {
+        male: 'Male',
+        female: 'Female',
+        other: 'Non-binary / Other',
+        unknown: 'Undisclosed',
+      }),
+      deviceBreakdown: toPctList(deviceCounts, {
+        mobile: 'Mobile App',
+        web: 'Website',
+      }),
+    });
+  } catch {
+    return res.status(500).json({ error: 'Failed to load campaign analytics' });
   }
 });
 

@@ -21,6 +21,9 @@ const userSchema = new mongoose.Schema(
     resetOtpExpiresAt: { type: Date, default: null },
     avatarUrl: { type: String, default: '' },
     dailyPassLastUsedAt: { type: Date, default: null },
+    coinBalance: { type: Number, default: 0, min: 0 },
+    activePassType: { type: String, default: 'none' },
+    activePassExpiresAt: { type: Date, default: null },
     bookmarks: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Series' }],
     continueWatching: [
       {
