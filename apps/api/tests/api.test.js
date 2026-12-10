@@ -297,3 +297,164 @@ test('UX parity: forgot/reset password OTP, profile update, bookmark toggle, and
   assert.ok(studioBody.creator);
   assert.ok(Array.isArray(studioBody.series));
 });
+
+test('Phase 1 monetization: viral Share-to-Unlock, anti-self-click, and CreatorLedger Growth Pool', async () => {
+  const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Share Tester',
+      email: 'sharer@storyloom.in',
+      password: 'Password@123',
+    }),
+  });
+  assert.equal(regRes.status, 201);
+  const { token: viewerToken } = await regRes.json();
+
+  // Find a locked episode from seeded series
+  const listRes = await fetch(`${baseUrl}/api/series`);
+  const { series } = await listRes.json();
+  const detailRes = await fetch(`${baseUrl}/api/series/${series[0].slug}`);
+  const detail = await detailRes.json();
+  const lockedEp = detail.episodes.find((e) => e.accessType !== 'free');
+  assert.ok(lockedEp, 'Expected a locked episode for Share-to-Unlock test');
+
+  // 1. Create share link
+  const shareRes = await fetch(`${baseUrl}/api/referrals/create-share`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${viewerToken}`,
+    },
+    body: JSON.stringify({ episodeId: lockedEp._id, deviceHash: 'sharer-device-1' }),
+  });
+  assert.equal(shareRes.status, 201);
+  const shareBody = await shareRes.json();
+  assert.ok(shareBody.shareToken);
+  assert.ok(shareBody.sharePath.includes(shareBody.shareToken));
+
+  // 2. Anti-abuse: same deviceHash or same logged-in user must be blocked
+  const selfDeviceRes = await fetch(`${baseUrl}/api/referrals/verify-click`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ shareToken: shareBody.shareToken, deviceHash: 'sharer-device-1' }),
+  });
+  assert.equal(selfDeviceRes.status, 403);
+
+  // 3. Valid friend click unlocks episode for sharer
+  const friendRes = await fetch(`${baseUrl}/api/referrals/verify-click`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ shareToken: shareBody.shareToken, deviceHash: 'friend-device-2' }),
+  });
+  assert.equal(friendRes.status, 200);
+  const friendBody = await friendRes.json();
+  assert.equal(friendBody.verified, true);
+  assert.equal(friendBody.unlockedForSharer, true);
+
+  // 4. Sharer status endpoint confirms verification
+  const statusRes = await fetch(`${baseUrl}/api/referrals/status/${shareBody.shareToken}`, {
+    headers: { Authorization: `Bearer ${viewerToken}` },
+  });
+  assert.equal(statusRes.status, 200);
+  const statusBody = await statusRes.json();
+  assert.equal(statusBody.verified, true);
+
+  // 5. Creator ledger reflects Growth Pool & Ad credits
+  const creatorLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'creator@storyloom.in', password: 'Demo@1234' }),
+  });
+  const { token: creatorToken } = await creatorLogin.json();
+  const ledgerRes = await fetch(`${baseUrl}/api/unlocks/creator-ledger`, {
+    headers: { Authorization: `Bearer ${creatorToken}` },
+  });
+  assert.equal(ledgerRes.status, 200);
+  const ledgerBody = await ledgerRes.json();
+  assert.ok(ledgerBody.byChannel.growth_pool >= 25);
+});
+
+test('Micro-Business Ad Manager: ₹99 topup, ₹49/day campaign, admin approval, serve & track', async () => {
+  const bizRes = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Jaipur Chai Owner',
+      email: 'chai@storyloom.in',
+      password: 'Password@123',
+    }),
+  });
+  assert.equal(bizRes.status, 201);
+  const { token: bizToken } = await bizRes.json();
+
+  // Reject top-up below ₹99
+  const badTopup = await fetch(`${baseUrl}/api/ads/wallet/topup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bizToken}` },
+    body: JSON.stringify({ amountMinor: 5000 }),
+  });
+  assert.equal(badTopup.status, 400);
+
+  // Valid ₹99 top-up
+  const goodTopup = await fetch(`${baseUrl}/api/ads/wallet/topup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bizToken}` },
+    body: JSON.stringify({ amountMinor: 9900, businessName: 'Jaipur Chai House', city: 'Jaipur' }),
+  });
+  assert.equal(goodTopup.status, 200);
+
+  // Create ₹49/day local campaign
+  const campRes = await fetch(`${baseUrl}/api/ads/campaigns`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bizToken}` },
+    body: JSON.stringify({
+      businessName: 'Jaipur Chai House',
+      title: 'Monsoon Chai Offer',
+      objective: 'traffic_cpc',
+      format: 'banner',
+      placement: 'both',
+      targetCity: 'Jaipur',
+      dailyBudgetMinor: 4900,
+      totalBudgetMinor: 4900,
+      bidMinor: 100,
+      headline: 'Flat 20% Off Masala Chai',
+      destinationUrl: 'https://wa.me/919800000000',
+    }),
+  });
+  assert.equal(campRes.status, 201);
+  const { campaign } = await campRes.json();
+  assert.equal(campaign.status, 'pending_review');
+
+  // Admin approves campaign
+  const adminLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'admin@storyloom.in', password: 'Demo@1234' }),
+  });
+  const { token: adminToken } = await adminLogin.json();
+  const approveRes = await fetch(`${baseUrl}/api/admin/ad-campaigns/${campaign._id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({ action: 'approve' }),
+  });
+  assert.equal(approveRes.status, 200);
+
+  // Serve on Mobile App for Jaipur
+  const serveRes = await fetch(`${baseUrl}/api/ads/serve?placement=mobile_app&format=banner&city=Jaipur`);
+  assert.equal(serveRes.status, 200);
+  const serveBody = await serveRes.json();
+  assert.equal(serveBody.source, 'direct_sold');
+  assert.equal(serveBody.campaign._id, campaign._id);
+
+  // Track click and verify charge
+  const trackRes = await fetch(`${baseUrl}/api/ads/track`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ campaignId: campaign._id, eventType: 'click' }),
+  });
+  assert.equal(trackRes.status, 200);
+  const trackBody = await trackRes.json();
+  assert.equal(trackBody.ok, true);
+  assert.equal(trackBody.chargeMinor, 100);
+});

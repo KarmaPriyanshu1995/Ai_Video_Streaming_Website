@@ -202,11 +202,25 @@ export default function AdminDashboardPage() {
   const [siteSettings, setSiteSettings] = useState<SiteSettingsForm | null>(null);
   const [policies, setPolicies] = useState<PolicyRow[]>([]);
   const [reports, setReports] = useState<ReportRow[]>([]);
+  const [adCampaigns, setAdCampaigns] = useState<
+    Array<{
+      _id: string;
+      businessName: string;
+      title: string;
+      headline: string;
+      targetCity: string;
+      dailyBudgetMinor: number;
+      placement: string;
+      status: string;
+      mediaUrl?: string;
+      mediaType?: string;
+    }>
+  >([]);
   const [activePolicySlug, setActivePolicySlug] = useState('privacy');
   const [notice, setNotice] = useState('');
 
   const loadAll = useCallback(async (activeToken: string) => {
-    const [anRes, crRes, usRes, srRes, ofRes, pyRes, adRes, stRes, polRes, repRes] =
+    const [anRes, crRes, usRes, srRes, ofRes, pyRes, adRes, stRes, polRes, repRes, campRes] =
       await Promise.all([
         adminFetch<{ analytics: AnalyticsOverview }>('/api/admin/analytics/overview', activeToken),
         adminFetch<{ creators: CreatorRow[] }>('/api/admin/creators', activeToken),
@@ -220,6 +234,9 @@ export default function AdminDashboardPage() {
         adminFetch<{ reports: ReportRow[] }>('/api/admin/reports', activeToken).catch(() => ({
           reports: [],
         })),
+        adminFetch<{ campaigns: typeof adCampaigns }>('/api/admin/ad-campaigns', activeToken).catch(
+          () => ({ campaigns: [] })
+        ),
       ]);
     setAnalytics(anRes.analytics);
     setCreators(crRes.creators);
@@ -231,6 +248,7 @@ export default function AdminDashboardPage() {
     setSiteSettings(stRes.settings);
     setPolicies(polRes.policies);
     setReports(repRes.reports);
+    setAdCampaigns(campRes.campaigns || []);
   }, []);
 
   useEffect(() => {
@@ -977,6 +995,66 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
               ))}
+
+              <h2 className="pt-4 font-serif text-xl font-semibold text-ink">
+                Small-Business Ad Campaigns (Self-Serve)
+              </h2>
+              {adCampaigns.length === 0 ? (
+                <p className="text-xs text-inkMuted">No advertiser campaigns submitted yet.</p>
+              ) : (
+                adCampaigns.map((c) => (
+                  <div
+                    key={c._id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stoneBorder bg-white p-4"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-ink">
+                        {c.businessName} — {c.title}
+                      </p>
+                      <p className="text-xs text-inkMuted">
+                        “{c.headline}” • {c.targetCity} • ₹{(c.dailyBudgetMinor / 100).toFixed(0)}
+                        /day • {c.placement}
+                      </p>
+                      {c.mediaUrl ? (
+                        <p className="mt-1 text-[11px] font-medium text-petrol">
+                          Creative attached ({c.mediaType || 'media'}): {c.mediaUrl}
+                        </p>
+                      ) : null}
+                      <span className="mt-1 inline-block rounded-full bg-sand px-2 py-0.5 text-[10px] font-semibold uppercase text-ink">
+                        {c.status}
+                      </span>
+                    </div>
+                    {c.status === 'pending_review' && (
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={async () => {
+                            await adminFetch(`/api/admin/ad-campaigns/${c._id}`, token, {
+                              method: 'PATCH',
+                              body: JSON.stringify({ action: 'approve' }),
+                            });
+                            await loadAll(token);
+                          }}
+                          className="rounded-lg bg-petrol px-3 py-1.5 text-xs font-semibold text-white"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          onClick={async () => {
+                            await adminFetch(`/api/admin/ad-campaigns/${c._id}`, token, {
+                              method: 'PATCH',
+                              body: JSON.stringify({ action: 'reject' }),
+                            });
+                            await loadAll(token);
+                          }}
+                          className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
             </div>
           </div>
         )}

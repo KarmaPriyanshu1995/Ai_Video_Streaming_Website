@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Clock, Gift, PlayCircle, Sparkles, X } from 'lucide-react';
+import { CheckCircle2, Clock, Gift, PlayCircle, Share2, Sparkles, X } from 'lucide-react';
 import { AdConfig, apiFetch, EpisodeItem } from '@/lib/api';
 
 interface RewardedAdModalProps {
@@ -23,8 +23,73 @@ export function RewardedAdModal({
 }: RewardedAdModalProps) {
   const [watchingAd, setWatchingAd] = useState(false);
   const [countdown, setCountdown] = useState(adConfig?.mvpDemoAdDurationSec || 5);
+  const [shareToken, setShareToken] = useState<string | null>(null);
+  const [shareUrl, setShareUrl] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!shareToken || !token) return;
+    const interval = setInterval(async () => {
+      try {
+        const res = await apiFetch<{ verified: boolean }>(`/api/referrals/status/${shareToken}`, {
+          token,
+        });
+        if (res.verified) {
+          clearInterval(interval);
+          onUnlocked();
+        }
+      } catch {
+        // ignore transient polling errors
+      }
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [shareToken, token, onUnlocked]);
+
+  const handleShareToUnlock = async () => {
+    if (!token) {
+      onRequireAuth();
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      let deviceHash = localStorage.getItem('storyloom_device_id') || '';
+      if (!deviceHash) {
+        deviceHash = Math.random().toString(36).slice(2) + Date.now().toString(36);
+        localStorage.setItem('storyloom_device_id', deviceHash);
+      }
+      const res = await apiFetch<{
+        shareToken?: string;
+        sharePath?: string;
+        alreadyUnlocked?: boolean;
+      }>('/api/referrals/create-share', {
+        method: 'POST',
+        token,
+        body: JSON.stringify({ episodeId: episode._id, deviceHash }),
+      });
+      if (res.alreadyUnlocked) {
+        onUnlocked();
+        return;
+      }
+      const fullUrl = `${window.location.origin}${res.sharePath}`;
+      setShareToken(res.shareToken || null);
+      setShareUrl(fullUrl);
+      if (navigator.share) {
+        await navigator.share({
+          title: `Watch Episode 1 free on StoryLoom`,
+          text: `I'm watching this AI webseries on StoryLoom — open Ep 1 free here:`,
+          url: fullUrl,
+        }).catch(() => {});
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(fullUrl).catch(() => {});
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create share link');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (!watchingAd) return;
@@ -135,6 +200,52 @@ export function RewardedAdModal({
                 Free
               </span>
             </button>
+
+            <button
+              onClick={handleShareToUnlock}
+              disabled={loading}
+              className="flex w-full items-center justify-between rounded-xl border border-stoneBorder bg-white px-4 py-3 text-left transition-colors hover:bg-sand disabled:opacity-60"
+            >
+              <div className="flex items-center gap-3">
+                <Share2 className="h-5 w-5 shrink-0 text-terracotta" />
+                <div>
+                  <p className="text-sm font-semibold text-ink">Share with 1 Friend to Unlock</p>
+                  <p className="text-xs text-inkMuted">
+                    Unlocks as soon as 1 friend opens your link (2 / day)
+                  </p>
+                </div>
+              </div>
+              <span className="rounded-md bg-sand px-2 py-1 text-xs font-semibold text-terracotta">
+                Free
+              </span>
+            </button>
+
+            {shareUrl && (
+              <div className="rounded-xl border border-petrol/20 bg-alabaster p-3.5 text-xs">
+                <div className="flex items-center gap-1.5 font-semibold text-petrol">
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>Link ready — waiting for friend to open...</span>
+                </div>
+                <p className="mt-1 truncate text-inkMuted">{shareUrl}</p>
+                <div className="mt-2 flex gap-2">
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(`Watch Episode 1 free on StoryLoom: ${shareUrl}`)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-lg bg-petrol px-3 py-1.5 font-semibold text-white"
+                  >
+                    Send on WhatsApp
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => navigator.clipboard?.writeText(shareUrl)}
+                    className="rounded-lg border border-stoneBorder bg-white px-3 py-1.5 font-semibold text-ink"
+                  >
+                    Copy Link
+                  </button>
+                </div>
+              </div>
+            )}
 
             <button
               onClick={() => completeUnlock('daily_pass', 'none')}

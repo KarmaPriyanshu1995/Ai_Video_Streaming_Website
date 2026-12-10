@@ -1,8 +1,10 @@
 import express from 'express';
 import { Episode } from '../models/Episode.js';
+import { Series } from '../models/Series.js';
 import { UnlockRecord } from '../models/UnlockRecord.js';
 import { AdConfig } from '../models/AdConfig.js';
-import { requireAuth } from '../middleware/auth.js';
+import { CreatorLedger } from '../models/CreatorLedger.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -55,6 +57,32 @@ router.post('/:episodeId/unlock', requireAuth, async (req, res) => {
         adRevenueEstimateUsd: 0.015,
       });
       await Episode.updateOne({ _id: episode._id }, { $inc: { adUnlocks: 1 } });
+
+      // Credit CreatorLedger (60% creator share of ~₹1.25 / $0.015 rewarded ad = 75 paise)
+      const parentSeries = await Series.findById(episode.seriesId).select('creatorId').lean();
+      if (parentSeries?.creatorId) {
+        const availableAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+        await CreatorLedger.updateOne(
+          { idempotencyKey: `ad_unlock:${record._id}` },
+          {
+            $setOnInsert: {
+              entryGroupId: `grp_ad_${record._id}`,
+              creatorId: parentSeries.creatorId,
+              seriesId: episode.seriesId,
+              episodeId: episode._id,
+              sourceChannel: adProvider === 'direct_ad' ? 'ad_direct' : 'ad_fallback',
+              direction: 'credit',
+              amountMinor: 75,
+              status: 'pending',
+              availableAt,
+              idempotencyKey: `ad_unlock:${record._id}`,
+              note: `Rewarded ad unlock (${adProvider})`,
+            },
+          },
+          { upsert: true }
+        );
+      }
+
       return res.status(201).json({ unlocked: true, record });
     }
 
@@ -154,6 +182,36 @@ router.get('/admob-ssv', async (req, res) => {
     return res.status(200).json({ ok: true });
   } catch {
     return res.status(200).json({ ok: false });
+  }
+});
+
+// Creator / Admin: view unified revenue-share ledger (Pending vs. Cleared & Channel Breakdown)
+router.get('/creator-ledger', requireAuth, requireRole('creator', 'admin'), async (req, res) => {
+  try {
+    const entries = await CreatorLedger.find({ creatorId: req.user._id })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean();
+
+    let pendingMinor = 0;
+    let clearedMinor = 0;
+    const byChannel = {};
+
+    for (const e of entries) {
+      const signed = e.direction === 'debit' ? -e.amountMinor : e.amountMinor;
+      if (e.status === 'pending') pendingMinor += signed;
+      if (e.status === 'cleared') clearedMinor += signed;
+      byChannel[e.sourceChannel] = (byChannel[e.sourceChannel] || 0) + signed;
+    }
+
+    return res.json({
+      pendingMinor,
+      clearedMinor,
+      byChannel,
+      entries,
+    });
+  } catch {
+    return res.status(500).json({ error: 'Failed to load creator ledger' });
   }
 });
 

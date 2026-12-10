@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { apiFetch, EpisodeItem } from '../lib/api';
 import { colors } from '../theme/tokens';
@@ -23,7 +23,57 @@ export function RewardedAdSheet({
 }: Props) {
   const [watching, setWatching] = useState(false);
   const [countdown, setCountdown] = useState(5);
+  const [shareToken, setShareToken] = useState<string | null>(null);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!visible || !shareToken || !token) return;
+    const interval = setInterval(async () => {
+      try {
+        const res = await apiFetch<{ verified: boolean }>(`/api/referrals/status/${shareToken}`, {
+          token,
+        });
+        if (res.verified) {
+          clearInterval(interval);
+          setShareToken(null);
+          onUnlocked();
+        }
+      } catch {
+        // ignore transient polling error
+      }
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [visible, shareToken, token, onUnlocked]);
+
+  const handleShareToUnlock = async () => {
+    if (!token || !episode) {
+      onRequireAuth();
+      return;
+    }
+    try {
+      setError('');
+      const res = await apiFetch<{
+        shareToken?: string;
+        sharePath?: string;
+        alreadyUnlocked?: boolean;
+      }>('/api/referrals/create-share', {
+        method: 'POST',
+        token,
+        body: JSON.stringify({ episodeId: episode._id, deviceHash: 'mobile-client' }),
+      });
+      if (res.alreadyUnlocked) {
+        onUnlocked();
+        return;
+      }
+      setShareToken(res.shareToken || null);
+      const url = `https://storyloom.in${res.sharePath}`;
+      await Share.share({
+        message: `Watch Episode 1 free on StoryLoom: ${url}`,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Share failed');
+    }
+  };
 
   useEffect(() => {
     if (!watching || !episode) return;
@@ -89,6 +139,18 @@ export function RewardedAdSheet({
               >
                 <Ionicons name="play-circle" size={18} color="#FFFFFF" />
                 <Text style={styles.primaryBtnText}>Watch Short Ad to Unlock (Free)</Text>
+              </Pressable>
+
+              <Pressable
+                style={styles.secondaryBtn}
+                onPress={handleShareToUnlock}
+              >
+                <Ionicons name="share-social-outline" size={17} color={colors.terracotta} />
+                <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>
+                  {shareToken
+                    ? 'Waiting for friend to open link...'
+                    : 'Share with 1 Friend (Free • 2/day)'}
+                </Text>
               </Pressable>
 
               <Pressable

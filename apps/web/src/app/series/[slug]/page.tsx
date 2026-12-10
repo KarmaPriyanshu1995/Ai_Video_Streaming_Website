@@ -63,6 +63,22 @@ export default function SeriesDetailPage() {
     loadSeries();
   }, [loadSeries]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const shareToken = new URLSearchParams(window.location.search).get('share');
+    if (!shareToken) return;
+    let deviceHash = localStorage.getItem('storyloom_device_id') || '';
+    if (!deviceHash) {
+      deviceHash = Math.random().toString(36).slice(2) + Date.now().toString(36);
+      localStorage.setItem('storyloom_device_id', deviceHash);
+    }
+    apiFetch('/api/referrals/verify-click', {
+      method: 'POST',
+      token: token || undefined,
+      body: JSON.stringify({ shareToken, deviceHash }),
+    }).catch(() => {});
+  }, [token]);
+
   const handleSelectEpisode = (ep: EpisodeItem) => {
     setActiveEp(ep);
     if (!ep.isUnlocked) {

@@ -7,14 +7,20 @@ const unlockRecordSchema = new mongoose.Schema(
     episodeId: { type: mongoose.Schema.Types.ObjectId, ref: 'Episode', required: true },
     method: {
       type: String,
-      enum: ['ad_reward', 'daily_pass', 'timer', 'paid_coin'],
+      enum: ['ad_reward', 'share_referral', 'daily_pass', 'timer', 'paid_coin', 'binge_pass'],
       required: true,
     },
     adProvider: {
       type: String,
-      enum: ['adsense', 'admob', 'mvp_demo', 'none'],
+      enum: ['direct_ad', 'adsense', 'admob', 'mvp_demo', 'none'],
       default: 'none',
     },
+    status: {
+      type: String,
+      enum: ['active', 'revoked_refund'],
+      default: 'active',
+    },
+    sourceRefId: { type: mongoose.Schema.Types.ObjectId, default: undefined },
     adRevenueEstimateUsd: { type: Number, default: 0 },
     transactionId: { type: String, default: undefined },
     unlockedAt: { type: Date, default: Date.now },

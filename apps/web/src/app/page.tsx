@@ -390,6 +390,31 @@ export default function HomePage() {
           </Link>
         </div>
       </section>
+
+      {/* Local Business & Brand Advertising Band */}
+      <section className="mt-6 rounded-2xl border border-stoneBorder bg-alabaster p-8 sm:p-10">
+        <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
+          <div className="max-w-xl">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-sand px-3 py-1 text-xs font-semibold text-terracotta">
+              For Local Businesses &amp; Brands
+            </div>
+            <h2 className="mt-3 font-serif text-2xl font-semibold text-ink sm:text-3xl">
+              Advertise on StoryLoom Web &amp; App starting at ₹49/day
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-inkMuted">
+              Target viewers by city or PIN code with banner &amp; rewarded video ads. Top up from
+              just ₹99 and launch in 3 minutes—no agency minimums.
+            </p>
+          </div>
+          <Link
+            href="/ads"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-terracotta px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-terracottaHover"
+          >
+            Open Ad Manager
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+      </section>
     </div>
   );
 }

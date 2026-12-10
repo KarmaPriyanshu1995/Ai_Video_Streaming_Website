@@ -11,6 +11,7 @@ import { OfferCampaign } from '../models/OfferCampaign.js';
 import { PayoutRequest } from '../models/PayoutRequest.js';
 import { AnalyticsEvent } from '../models/AnalyticsEvent.js';
 import { ContentReport } from '../models/ContentReport.js';
+import { AdCampaign } from '../models/AdCampaign.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -537,6 +538,37 @@ router.put('/ad-config', async (req, res) => {
     return res.json({ config });
   } catch {
     return res.status(500).json({ error: 'Failed to update ad config' });
+  }
+});
+
+// Admin: list & moderate self-serve small-business ad campaigns
+router.get('/ad-campaigns', requireAuth, requireRole('admin'), async (_req, res) => {
+  try {
+    const campaigns = await AdCampaign.find().sort({ createdAt: -1 }).limit(100).lean();
+    return res.json({ campaigns });
+  } catch {
+    return res.status(500).json({ error: 'Failed to load ad campaigns' });
+  }
+});
+
+router.patch('/ad-campaigns/:id', requireAuth, requireRole('admin'), async (req, res) => {
+  try {
+    const { action, moderationNote = '' } = req.body || {};
+    if (!['approve', 'reject'].includes(action)) {
+      return res.status(400).json({ error: 'action must be approve or reject' });
+    }
+    const status = action === 'approve' ? 'active' : 'rejected';
+    const campaign = await AdCampaign.findByIdAndUpdate(
+      req.params.id,
+      { $set: { status, moderationNote: String(moderationNote || '') } },
+      { new: true }
+    ).lean();
+    if (!campaign) {
+      return res.status(404).json({ error: 'Campaign not found' });
+    }
+    return res.json({ campaign });
+  } catch {
+    return res.status(500).json({ error: 'Failed to moderate ad campaign' });
   }
 });
 

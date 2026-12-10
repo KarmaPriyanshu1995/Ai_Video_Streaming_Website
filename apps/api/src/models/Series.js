@@ -41,6 +41,9 @@ const seriesSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-seriesSchema.index({ title: 'text', synopsis: 'text', tags: 'text' });
+seriesSchema.index(
+  { title: 'text', synopsis: 'text', tags: 'text' },
+  { language_override: 'textLanguageOverride' }
+);
 
 export const Series = mongoose.model('Series', seriesSchema);

@@ -8,6 +8,7 @@ import { PolicyDocument } from './models/PolicyDocument.js';
 import { OfferCampaign } from './models/OfferCampaign.js';
 import { PayoutRequest } from './models/PayoutRequest.js';
 import { AnalyticsEvent } from './models/AnalyticsEvent.js';
+import { AdvertiserAccount } from './models/AdvertiserAccount.js';
 
 // Public domain / sample creative-commons MP4s for instant MVP playback
 const SAMPLE_VIDEO_1 = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4';
@@ -20,7 +21,7 @@ export async function seedDatabaseIfEmpty() {
 
   const passwordHash = await bcrypt.hash('Demo@1234', 10);
 
-  const [admin, creator1, creator2, viewer] = await User.create([
+  const [admin, creator1, creator2, viewer, advertiser] = await User.create([
     {
       name: 'Platform Admin',
       email: 'admin@storyloom.in',
@@ -56,7 +57,23 @@ export async function seedDatabaseIfEmpty() {
       role: 'viewer',
       creatorStatus: 'none',
     },
+    {
+      name: 'Jaipur Chai House',
+      email: 'advertiser@storyloom.in',
+      passwordHash,
+      role: 'viewer',
+      creatorStatus: 'none',
+    },
   ]);
+
+  await AdvertiserAccount.create({
+    ownerUserId: advertiser._id,
+    businessName: 'Jaipur Chai House',
+    businessCategory: 'Cafe & Local Retail',
+    city: 'Jaipur',
+    walletBalanceMinor: 49900, // ₹499.00 ready to test
+    totalDepositedMinor: 49900,
+  });
 
   await AdConfig.create({
     key: 'global',

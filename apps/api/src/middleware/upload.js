@@ -6,8 +6,9 @@ import multer from 'multer';
 export const UPLOADS_ROOT = path.resolve(process.cwd(), 'uploads');
 export const VIDEOS_DIR = path.join(UPLOADS_ROOT, 'videos');
 export const COVERS_DIR = path.join(UPLOADS_ROOT, 'covers');
+export const ADS_DIR = path.join(UPLOADS_ROOT, 'ads');
 
-for (const dir of [UPLOADS_ROOT, VIDEOS_DIR, COVERS_DIR]) {
+for (const dir of [UPLOADS_ROOT, VIDEOS_DIR, COVERS_DIR, ADS_DIR]) {
   fs.mkdirSync(dir, { recursive: true });
 }
 
@@ -51,3 +52,17 @@ export const uploadVideo = multer({
 });
 
 export const uploadMedia = uploadVideo;
+
+export const uploadAdCreative = multer({
+  storage: makeStorage(ADS_DIR, '.jpg'),
+  limits: { fileSize: 50 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    const isImage = ALLOWED_IMAGE_MIMES.has(file.mimetype) && ALLOWED_IMAGE_EXTS.has(ext);
+    const isVideo = ALLOWED_VIDEO_MIMES.has(file.mimetype) && ALLOWED_VIDEO_EXTS.has(ext);
+    if (!isImage && !isVideo) {
+      return cb(new Error('Only JPG, PNG, WebP images or MP4, MOV, WebM videos are allowed'));
+    }
+    cb(null, true);
+  },
+});
