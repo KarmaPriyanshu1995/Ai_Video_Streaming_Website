@@ -399,11 +399,11 @@ export default function HomePage() {
               For Local Businesses &amp; Brands
             </div>
             <h2 className="mt-3 font-serif text-2xl font-semibold text-ink sm:text-3xl">
-              Advertise on StoryLoom Web &amp; App starting at ₹49/day
+              Show your shop ad to 10,000 people for just ₹99
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-inkMuted">
-              Target viewers by city or PIN code with banner &amp; rewarded video ads. Top up from
-              just ₹99 and launch in 3 minutes—no agency minimums.
+              Simple packs (₹99 = 10,000 views • ₹249 = 25,000 views). Target your city or PIN code
+              on StoryLoom Web &amp; App—no agency needed.
             </p>
           </div>
           <Link

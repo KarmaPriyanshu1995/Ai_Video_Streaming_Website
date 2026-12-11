@@ -52,7 +52,12 @@ interface AdCampaignItem {
 }
 
 const TOPUP_CHIPS = [9900, 24900, 49900, 99900];
-const DAILY_BUDGET_CHIPS = [4900, 9900, 24900, 49900];
+const AD_PACKS = [
+  { id: 'starter', priceRupees: 99, amountMinor: 9900, viewsLabel: '10,000 Views', tag: 'Starter' },
+  { id: 'popular', priceRupees: 249, amountMinor: 24900, viewsLabel: '25,000 Views', tag: 'Most Popular' },
+  { id: 'city', priceRupees: 499, amountMinor: 49900, viewsLabel: '50,000 Views', tag: 'City Reach' },
+  { id: 'mega', priceRupees: 999, amountMinor: 99900, viewsLabel: '1,00,000 Views', tag: 'Mega Pack' },
+];
 
 export default function BusinessAdManagerPage() {
   const { user, token } = useAuth();
@@ -75,8 +80,8 @@ export default function BusinessAdManagerPage() {
   const [radiusKm, setRadiusKm] = useState(10);
   const [targetAgeGroup, setTargetAgeGroup] = useState('all');
   const [targetGender, setTargetGender] = useState('all');
-  const [dailyBudgetMinor, setDailyBudgetMinor] = useState(4900);
-  const [daysCount, setDaysCount] = useState(3);
+  const [selectedPackId, setSelectedPackId] = useState('starter');
+  const selectedPack = AD_PACKS.find((p) => p.id === selectedPackId) || AD_PACKS[0];
   const [headline, setHeadline] = useState('');
   const [ctaText, setCtaText] = useState('Visit Store');
   const [destinationUrl, setDestinationUrl] = useState('');
@@ -270,8 +275,7 @@ export default function BusinessAdManagerPage() {
     if (!token) return;
     setError('');
     setMessage('');
-    const bidMinor =
-      objective === 'awareness_cpm' ? 1000 : objective === 'traffic_cpc' ? 100 : 35;
+    const bidMinor = 1000; // Fixed simple rate: ₹10 per 1,000 views (~₹1 = 100 views)
 
     try {
       await apiFetch('/api/ads/campaigns', {
@@ -279,8 +283,8 @@ export default function BusinessAdManagerPage() {
         token,
         body: JSON.stringify({
           businessName: businessName || account?.businessName,
-          title,
-          objective,
+          title: title || `${businessName || 'My Shop'} — ${selectedPack.viewsLabel}`,
+          objective: 'awareness_cpm',
           format,
           placement,
           targetCity,
@@ -288,8 +292,8 @@ export default function BusinessAdManagerPage() {
           radiusKm,
           targetAgeGroup,
           targetGender,
-          dailyBudgetMinor,
-          totalBudgetMinor: dailyBudgetMinor * daysCount,
+          dailyBudgetMinor: selectedPack.amountMinor,
+          totalBudgetMinor: selectedPack.amountMinor,
           bidMinor,
           headline,
           ctaText,
@@ -336,27 +340,26 @@ export default function BusinessAdManagerPage() {
               StoryLoom Ads Manager • Web Portal Only
             </span>
             <h1 className="mt-3 font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-              Run ads on StoryLoom Web &amp; App from just ₹49/day
+              Show your shop ad to 10,000 people for just ₹99
             </h1>
             <p className="mt-2 text-sm text-inkMuted sm:text-base">
-              Built for local shops, cafés, coaching institutes, D2C brands, and creators. Target
-              your exact city or PIN code and reach engaged AI webseries viewers without agency
-              minimums.
+              Simple, fixed packs for local shops, cafés, coaching centers &amp; brands. Pick a
+              pack, upload your photo or video, and reach viewers in your city.
             </p>
           </div>
 
           <div className="grid grid-cols-3 gap-3 rounded-2xl border border-stoneBorder bg-alabaster p-4 text-center">
             <div>
-              <p className="text-lg font-bold text-ink">₹49</p>
-              <p className="text-[11px] text-inkMuted">Min Daily Budget</p>
+              <p className="text-lg font-bold text-ink">₹99</p>
+              <p className="text-[11px] text-inkMuted">10,000 Views</p>
             </div>
             <div>
-              <p className="text-lg font-bold text-terracotta">₹10</p>
-              <p className="text-[11px] text-inkMuted">Per 1,000 Views</p>
+              <p className="text-lg font-bold text-terracotta">₹249</p>
+              <p className="text-[11px] text-inkMuted">25,000 Views</p>
             </div>
             <div>
-              <p className="text-lg font-bold text-petrol">₹99</p>
-              <p className="text-[11px] text-inkMuted">Min Wallet Top-up</p>
+              <p className="text-lg font-bold text-petrol">₹499</p>
+              <p className="text-[11px] text-inkMuted">50,000 Views</p>
             </div>
           </div>
         </div>
@@ -459,7 +462,7 @@ export default function BusinessAdManagerPage() {
               </div>
 
               {/* Placement & Format */}
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-ink">Where to Show</label>
                   <select
@@ -469,13 +472,13 @@ export default function BusinessAdManagerPage() {
                     }
                     className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm text-ink"
                   >
-                    <option value="both">Web + Mobile App</option>
+                    <option value="both">Web + Mobile App (Recommended)</option>
                     <option value="mobile_app">Mobile App Only</option>
                     <option value="web">Website Only</option>
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-ink">Ad Format</label>
+                  <label className="mb-1 block text-xs font-semibold text-ink">Ad Type</label>
                   <select
                     value={format}
                     onChange={(e) =>
@@ -483,27 +486,9 @@ export default function BusinessAdManagerPage() {
                     }
                     className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm text-ink"
                   >
-                    <option value="banner">Inline Banner</option>
-                    <option value="video_rewarded">Rewarded Video</option>
-                    <option value="video_infeed">In-Feed Video</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-ink">
-                    How You Pay (Billing)
-                  </label>
-                  <select
-                    value={objective}
-                    onChange={(e) =>
-                      setObjective(
-                        e.target.value as 'awareness_cpm' | 'traffic_cpc' | 'rewarded_cpv'
-                      )
-                    }
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm text-ink"
-                  >
-                    <option value="awareness_cpm">Pay for Views (₹10 / 1,000 views)</option>
-                    <option value="traffic_cpc">Pay per Click (₹1 / click)</option>
-                    <option value="rewarded_cpv">Pay per Full Video (₹0.35 / watch)</option>
+                    <option value="banner">Photo / Poster Banner</option>
+                    <option value="video_rewarded">Full-Screen Video Ad</option>
+                    <option value="video_infeed">Short Video Ad</option>
                   </select>
                 </div>
               </div>
@@ -583,42 +568,46 @@ export default function BusinessAdManagerPage() {
                 </div>
               </div>
 
-              {/* Daily Micro-Budget */}
+              {/* Simple Fixed Rupee-for-Views Packs */}
               <div>
                 <label className="mb-1 block text-xs font-semibold text-ink">
-                  Daily Budget (Max spend per day • Min ₹49/day)
+                  Choose Your Ad Pack (Fixed Price, No Hidden Math)
                 </label>
-                <p className="mb-2 text-[11px] text-inkMuted">
-                  Your ad automatically stops for the day once it hits this limit.
+                <p className="mb-2.5 text-[11px] text-inkMuted">
+                  Pick how many people should see your ad. Your ad runs until all views are delivered.
                 </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  {DAILY_BUDGET_CHIPS.map((b) => (
-                    <button
-                      key={b}
-                      type="button"
-                      onClick={() => setDailyBudgetMinor(b)}
-                      className={`rounded-lg border px-3.5 py-1.5 text-xs font-semibold ${
-                        dailyBudgetMinor === b
-                          ? 'border-terracotta bg-terracotta text-white'
-                          : 'border-stoneBorder bg-alabaster text-ink'
-                      }`}
-                    >
-                      ₹{b / 100}/day
-                    </button>
-                  ))}
-                  <div className="ml-auto flex items-center gap-2 text-xs text-inkMuted">
-                    <span>Run for:</span>
-                    <select
-                      value={daysCount}
-                      onChange={(e) => setDaysCount(Number(e.target.value))}
-                      className="rounded-lg border border-stoneBorder bg-alabaster px-2 py-1 font-semibold text-ink"
-                    >
-                      <option value={1}>1 Day</option>
-                      <option value={3}>3 Days</option>
-                      <option value={7}>7 Days</option>
-                      <option value={30}>30 Days</option>
-                    </select>
-                  </div>
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  {AD_PACKS.map((pack) => {
+                    const active = selectedPack.id === pack.id;
+                    return (
+                      <button
+                        key={pack.id}
+                        type="button"
+                        onClick={() => setSelectedPackId(pack.id)}
+                        className={`rounded-xl border p-3 text-left transition-colors ${
+                          active
+                            ? 'border-terracotta bg-terracotta text-white'
+                            : 'border-stoneBorder bg-alabaster text-ink hover:border-terracotta/60'
+                        }`}
+                      >
+                        <p
+                          className={`text-[10px] font-semibold uppercase ${
+                            active ? 'text-white/85' : 'text-petrol'
+                          }`}
+                        >
+                          {pack.tag}
+                        </p>
+                        <p className="mt-0.5 text-lg font-bold">₹{pack.priceRupees}</p>
+                        <p
+                          className={`text-xs font-medium ${
+                            active ? 'text-white/95' : 'text-inkMuted'
+                          }`}
+                        >
+                          {pack.viewsLabel}
+                        </p>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -724,7 +713,7 @@ export default function BusinessAdManagerPage() {
                 disabled={loading}
                 className="w-full rounded-xl bg-terracotta px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-terracottaHover disabled:opacity-60"
               >
-                Launch Campaign (Total ₹{((dailyBudgetMinor * daysCount) / 100).toFixed(0)})
+                Launch Ad — Pay ₹{selectedPack.priceRupees} ({selectedPack.viewsLabel})
               </button>
             </form>
 
@@ -773,30 +762,12 @@ export default function BusinessAdManagerPage() {
 
               <div className="mt-5 rounded-xl border border-stoneBorder bg-sand/50 p-3.5 text-xs text-inkMuted">
                 <p className="font-semibold text-ink">
-                  Estimated Daily Results (at ₹{dailyBudgetMinor / 100}/day)
+                  What You Get (₹{selectedPack.priceRupees} {selectedPack.tag})
                 </p>
-                {objective === 'awareness_cpm' && (
-                  <p className="mt-1">
-                    At <strong>₹10 per 1,000 views</strong>, ₹{dailyBudgetMinor / 100}/day gives you{' '}
-                    <strong>
-                      ~{Math.round((dailyBudgetMinor / 1000) * 1000).toLocaleString()} ad views/day
-                    </strong>
-                    .
-                  </p>
-                )}
-                {objective === 'traffic_cpc' && (
-                  <p className="mt-1">
-                    At <strong>₹1 per click</strong>, ₹{dailyBudgetMinor / 100}/day gives you{' '}
-                    <strong>up to {Math.round(dailyBudgetMinor / 100)} guaranteed clicks/day</strong>{' '}
-                    (views are free!).
-                  </p>
-                )}
-                {objective === 'rewarded_cpv' && (
-                  <p className="mt-1">
-                    At <strong>₹0.35 per full watch</strong>, ₹{dailyBudgetMinor / 100}/day gives you{' '}
-                    <strong>~{Math.round(dailyBudgetMinor / 35)} full video watches/day</strong>.
-                  </p>
-                )}
+                <p className="mt-1">
+                  Your ad will be shown <strong>{selectedPack.viewsLabel}</strong> to StoryLoom
+                  viewers in <strong>{targetCity || 'All India'}</strong>.
+                </p>
               </div>
             </aside>
           </section>
