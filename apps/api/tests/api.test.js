@@ -524,4 +524,24 @@ test('Razorpay payments: config, create-order & verify for ad_wallet and coin_pa
   assert.equal(coinVerifyRes.status, 200);
   const coinBody = await coinVerifyRes.json();
   assert.ok(coinBody.user.coinBalance >= 58);
+
+  // 3. Option A Unified Account: Advertiser can also enroll as Creator and retain both capabilities
+  const applyRes = await fetch(`${baseUrl}/api/auth/apply-creator`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${advToken}` },
+    body: JSON.stringify({ channelName: 'Vikram AI Films', primaryGenre: 'Mystery' }),
+  });
+  assert.equal(applyRes.status, 200);
+  const applyBody = await applyRes.json();
+  assert.equal(applyBody.user.isCreatorEnrolled, true);
+  assert.equal(applyBody.user.isAdvertiserEnrolled, true);
+
+  const meRes = await fetch(`${baseUrl}/api/auth/me`, {
+    headers: { Authorization: `Bearer ${applyBody.token}` },
+  });
+  assert.equal(meRes.status, 200);
+  const meBody = await meRes.json();
+  assert.equal(meBody.user.isCreatorEnrolled, true);
+  assert.equal(meBody.user.isAdvertiserEnrolled, true);
+  assert.equal(meBody.user.advertiserBusinessName, 'Jaipur Chai House');
 });

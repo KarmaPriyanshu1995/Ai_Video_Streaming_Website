@@ -87,8 +87,27 @@ export function Navbar() {
             <div className="flex items-center gap-2 border-l border-stoneBorder pl-3">
               <div className="hidden text-right sm:block">
                 <p className="text-xs font-semibold text-ink">{user.name}</p>
-                <p className="text-[11px] capitalize text-inkLight">{user.role}</p>
+                <p className="text-[11px] capitalize text-inkLight">
+                  {[
+                    user.role === 'admin'
+                      ? 'Admin'
+                      : isCreator
+                        ? 'Creator'
+                        : 'Viewer',
+                    user.isAdvertiserEnrolled ? 'Advertiser' : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' • ')}
+                </p>
               </div>
+              {user.isAdvertiserEnrolled && (
+                <Link
+                  href="/ads"
+                  className="hidden rounded-md border border-stoneBorder bg-white px-2.5 py-1 text-xs font-semibold text-terracotta hover:bg-sand sm:inline-block"
+                >
+                  Ad Manager
+                </Link>
+              )}
               <button
                 onClick={logout}
                 title="Sign out"

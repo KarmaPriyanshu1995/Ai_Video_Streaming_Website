@@ -7,6 +7,7 @@ const userSchema = new mongoose.Schema(
     passwordHash: { type: String, required: true },
     role: { type: String, enum: ['viewer', 'creator', 'admin'], default: 'viewer' },
     isCreatorEnrolled: { type: Boolean, default: false },
+    isAdvertiserEnrolled: { type: Boolean, default: false },
     creatorStatus: {
       type: String,
       enum: ['none', 'pending', 'approved', 'rejected'],

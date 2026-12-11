@@ -31,6 +31,8 @@ export interface User {
   email: string;
   role: 'viewer' | 'creator' | 'admin';
   isCreatorEnrolled?: boolean;
+  isAdvertiserEnrolled?: boolean;
+  advertiserBusinessName?: string;
   creatorStatus: 'none' | 'pending' | 'approved' | 'rejected';
   creatorChannelName?: string;
   creatorBio?: string;

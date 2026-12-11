@@ -58,10 +58,11 @@ export async function seedDatabaseIfEmpty() {
       creatorStatus: 'none',
     },
     {
-      name: 'Jaipur Chai House',
+      name: 'Vikram Agarwal',
       email: 'advertiser@storyloom.in',
       passwordHash,
       role: 'viewer',
+      isAdvertiserEnrolled: true,
       creatorStatus: 'none',
     },
   ]);

@@ -300,7 +300,7 @@ export default function CreatorStudioPage() {
               required
               value={enrollChannel}
               onChange={(e) => setEnrollChannel(e.target.value)}
-              placeholder={`${user.name} AI Studio`}
+              placeholder="e.g., Mehta AI Studios"
               className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2.5 text-sm"
             />
           </div>

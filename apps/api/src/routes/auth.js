@@ -2,6 +2,7 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { User } from '../models/User.js';
+import { AdvertiserAccount } from '../models/AdvertiserAccount.js';
 import { UnlockRecord } from '../models/UnlockRecord.js';
 import { AnalyticsEvent } from '../models/AnalyticsEvent.js';
 import { requireAuth, signToken } from '../middleware/auth.js';
@@ -78,6 +79,9 @@ router.post('/login', async (req, res) => {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
     const token = signToken(user);
+    const adv = await AdvertiserAccount.findOne({ ownerUserId: user._id })
+      .select('businessName')
+      .lean();
     return res.json({
       token,
       user: {
@@ -86,6 +90,8 @@ router.post('/login', async (req, res) => {
         email: user.email,
         role: user.role,
         isCreatorEnrolled: user.isCreatorEnrolled || user.role === 'creator' || user.role === 'admin',
+        isAdvertiserEnrolled: Boolean(user.isAdvertiserEnrolled || adv),
+        advertiserBusinessName: adv?.businessName || '',
         creatorStatus: user.creatorStatus,
         creatorChannelName: user.creatorChannelName,
         dailyPassLastUsedAt: user.dailyPassLastUsedAt,
@@ -110,6 +116,10 @@ router.get('/me', requireAuth, async (req, res) => {
     .limit(20)
     .lean();
 
+  const adv = await AdvertiserAccount.findOne({ ownerUserId: req.user._id })
+    .select('businessName')
+    .lean();
+
   return res.json({
     user: {
       id: req.user._id,
@@ -118,6 +128,8 @@ router.get('/me', requireAuth, async (req, res) => {
       role: req.user.role,
       isCreatorEnrolled:
         req.user.isCreatorEnrolled || req.user.role === 'creator' || req.user.role === 'admin',
+      isAdvertiserEnrolled: Boolean(req.user.isAdvertiserEnrolled || adv),
+      advertiserBusinessName: adv?.businessName || '',
       creatorStatus: req.user.creatorStatus,
       creatorChannelName: req.user.creatorChannelName,
       creatorBio: req.user.creatorBio,
@@ -256,6 +268,7 @@ router.post('/apply-creator', requireAuth, async (req, res) => {
         email: req.user.email,
         role: req.user.role,
         isCreatorEnrolled: true,
+        isAdvertiserEnrolled: Boolean(req.user.isAdvertiserEnrolled),
         creatorStatus: req.user.creatorStatus,
         creatorChannelName: req.user.creatorChannelName,
       },

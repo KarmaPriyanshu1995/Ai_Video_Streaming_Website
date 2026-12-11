@@ -140,6 +140,7 @@ async function fulfillOrder(order, paymentId) {
       },
       { upsert: true, new: true }
     ).lean();
+    await User.updateOne({ _id: order.userId }, { $set: { isAdvertiserEnrolled: true } });
     return { account };
   }
 

@@ -3,6 +3,7 @@ import { AdvertiserAccount } from '../models/AdvertiserAccount.js';
 import { AdCampaign } from '../models/AdCampaign.js';
 import { AdEvent } from '../models/AdEvent.js';
 import { CreatorLedger } from '../models/CreatorLedger.js';
+import { User } from '../models/User.js';
 import { optionalAuth, requireAuth } from '../middleware/auth.js';
 import { uploadAdCreative } from '../middleware/upload.js';
 
@@ -20,6 +21,9 @@ router.get('/account', requireAuth, async (req, res) => {
         ownerUserId: req.user._id,
         businessName: req.user.creatorChannelName || `${req.user.name}'s Business`,
       });
+    }
+    if (!req.user.isAdvertiserEnrolled) {
+      await User.updateOne({ _id: req.user._id }, { $set: { isAdvertiserEnrolled: true } });
     }
     return res.json({ account });
   } catch {
