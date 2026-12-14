@@ -1,0 +1,239 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Gift, Heart, MessageCircle, Play, Share2, Sparkles } from 'lucide-react';
+import { apiFetch, resolveMediaUrl } from '@/lib/api';
+import { useAuth } from '@/context/AuthContext';
+
+interface ReelItem {
+  _id: string;
+  title: string;
+  caption: string;
+  videoUrl: string;
+  posterUrl?: string;
+  likesCount: number;
+  sharesCount: number;
+  commentsCount: number;
+  likedByMe?: boolean;
+  seriesId?: { _id: string; title: string; slug: string; genre?: string };
+  creatorId?: { _id: string; name: string; creatorChannelName?: string };
+}
+
+export default function ReelsPage() {
+  const router = useRouter();
+  const { user, token } = useAuth();
+  const [reels, setReels] = useState<ReelItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [viewerPoints, setViewerPoints] = useState<number>(0);
+  const [toast, setToast] = useState('');
+  const [commentReelId, setCommentReelId] = useState<string | null>(null);
+  const [commentText, setCommentText] = useState('');
+  const [mountedAt] = useState(() => Date.now());
+
+  useEffect(() => {
+    apiFetch<{ reels: ReelItem[] }>('/api/reels', { token })
+      .then((res) => setReels(res.reels || []))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [token]);
+
+  useEffect(() => {
+    if (!token) return;
+    apiFetch<{ viewerPoints: number }>('/api/rewards/wallet', { token })
+      .then((w) => setViewerPoints(w.viewerPoints || 0))
+      .catch(() => {});
+  }, [token]);
+
+  const handleEngage = async (
+    reel: ReelItem,
+    action: 'like' | 'share' | 'comment',
+    text = ''
+  ) => {
+    if (!token) {
+      setToast('Sign in to claim Viewer Points & save your progress!');
+      router.push('/auth?redirect=/reels');
+      return;
+    }
+
+    const watchMs = Math.max(3500, Date.now() - mountedAt);
+    try {
+      const res = await apiFetch<{
+        ok: boolean;
+        pointsAwarded: number;
+        viewerPoints: number;
+        alreadyEngaged?: boolean;
+      }>(`/api/reels/${reel._id}/engage`, {
+        method: 'POST',
+        token,
+        body: JSON.stringify({ action, watchMs, commentText: text }),
+      });
+
+      setViewerPoints(res.viewerPoints);
+      setReels((prev) =>
+        prev.map((r) => {
+          if (r._id !== reel._id) return r;
+          if (action === 'like' && !res.alreadyEngaged) {
+            return { ...r, likesCount: r.likesCount + 1, likedByMe: true };
+          }
+          if (action === 'share' && !res.alreadyEngaged) {
+            return { ...r, sharesCount: r.sharesCount + 1 };
+          }
+          if (action === 'comment' && !res.alreadyEngaged) {
+            return { ...r, commentsCount: r.commentsCount + 1 };
+          }
+          return r;
+        })
+      );
+
+      if (action === 'share' && navigator.share) {
+        navigator
+          .share({
+            title: reel.title,
+            url: `${window.location.origin}/series/${reel.seriesId?.slug || ''}`,
+          })
+          .catch(() => {});
+      }
+
+      if (res.pointsAwarded > 0) {
+        setToast(`+${res.pointsAwarded} Viewer Points earned! (${res.viewerPoints} pts total)`);
+      } else if (res.alreadyEngaged) {
+        setToast('Already engaged on this Reel.');
+      }
+      if (action === 'comment') {
+        setCommentReelId(null);
+        setCommentText('');
+      }
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : 'Engagement failed');
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6">
+      {/* Top Rewards Bar */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stoneBorder bg-white px-4 py-3">
+        <div>
+          <h1 className="font-serif text-xl font-semibold text-ink">StoryLoom Reels</h1>
+          <p className="text-xs text-inkMuted">
+            Watch trailers, earn points on likes/shares/comments, unlock Scratch Cards!
+          </p>
+        </div>
+        <Link
+          href="/rewards"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-sand px-3.5 py-2 text-xs font-semibold text-ink hover:border-terracotta border border-stoneBorder"
+        >
+          <Gift className="h-3.5 w-3.5 text-terracotta" />
+          <span>{user ? `${viewerPoints} pts • Scratch Cards` : 'Rewards & Scratch Cards'}</span>
+        </Link>
+      </div>
+
+      {toast && (
+        <div className="mb-4 flex items-center justify-between rounded-xl border border-petrol/25 bg-white px-4 py-2.5 text-xs font-semibold text-petrol">
+          <span>{toast}</span>
+          <button onClick={() => setToast('')} className="text-inkMuted">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="h-[520px] animate-pulse rounded-3xl border border-stoneBorder bg-white" />
+      ) : (
+        <div className="space-y-6">
+          {reels.map((reel) => (
+            <article
+              key={reel._id}
+              className="overflow-hidden rounded-3xl border border-stoneBorder bg-white shadow-xs"
+            >
+              <div className="relative mx-auto aspect-[9/16] max-h-[540px] w-full bg-black">
+                <video
+                  src={resolveMediaUrl(reel.videoUrl)}
+                  poster={resolveMediaUrl(reel.posterUrl)}
+                  controls
+                  playsInline
+                  loop
+                  className="h-full w-full object-cover"
+                />
+              </div>
+
+              <div className="p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-sand px-2.5 py-0.5 text-[11px] font-semibold text-terracotta">
+                    <Sparkles className="h-3 w-3" />
+                    {reel.seriesId?.genre || 'AI Original'} •{' '}
+                    {reel.creatorId?.creatorChannelName || reel.creatorId?.name}
+                  </span>
+
+                  {reel.seriesId?.slug && (
+                    <Link
+                      href={`/series/${reel.seriesId.slug}`}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-terracotta px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-terracottaHover"
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      <span>Watch Full Ep 1 Free</span>
+                    </Link>
+                  )}
+                </div>
+
+                <h2 className="mt-2.5 font-serif text-xl font-semibold text-ink">{reel.title}</h2>
+                <p className="mt-1 text-sm text-inkMuted">{reel.caption}</p>
+
+                {/* Engagement Actions (+Viewer Points) */}
+                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-stoneBorder pt-3.5">
+                  <button
+                    onClick={() => handleEngage(reel, 'like')}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
+                      reel.likedByMe
+                        ? 'border-terracotta bg-terracotta/10 text-terracotta'
+                        : 'border-stoneBorder bg-alabaster text-ink hover:bg-sand'
+                    }`}
+                  >
+                    <Heart className="h-3.5 w-3.5" />
+                    <span>{reel.likesCount} • Like (+2 pts)</span>
+                  </button>
+
+                  <button
+                    onClick={() =>
+                      setCommentReelId((prev) => (prev === reel._id ? null : reel._id))
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-stoneBorder bg-alabaster px-3 py-1.5 text-xs font-semibold text-ink hover:bg-sand"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5 text-petrol" />
+                    <span>{reel.commentsCount} • Comment (+10 pts)</span>
+                  </button>
+
+                  <button
+                    onClick={() => handleEngage(reel, 'share')}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-stoneBorder bg-alabaster px-3 py-1.5 text-xs font-semibold text-ink hover:bg-sand"
+                  >
+                    <Share2 className="h-3.5 w-3.5 text-terracotta" />
+                    <span>{reel.sharesCount} • Share (+5 pts)</span>
+                  </button>
+                </div>
+
+                {commentReelId === reel._id && (
+                  <div className="mt-3 flex gap-2">
+                    <input
+                      value={commentText}
+                      onChange={(e) => setCommentText(e.target.value)}
+                      placeholder="Write a genuine comment (min 15 chars) for +10 pts..."
+                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-xs text-ink"
+                    />
+                    <button
+                      onClick={() => handleEngage(reel, 'comment', commentText)}
+                      className="shrink-0 rounded-xl bg-petrol px-4 py-2 text-xs font-semibold text-white"
+                    >
+                      Post
+                    </button>
+                  </div>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -545,3 +545,125 @@ test('Razorpay payments: config, create-order & verify for ad_wallet and coin_pa
   assert.equal(meBody.user.isAdvertiserEnrolled, true);
   assert.equal(meBody.user.advertiserBusinessName, 'Jaipur Chai House');
 });
+
+test('Reels & Scratch Card Rewards: guest feed, engagement anti-fraud, sealed redeem & reveal billing', async () => {
+  // 1. Guest access to Reels
+  const reelsRes = await fetch(`${baseUrl}/api/reels`);
+  assert.equal(reelsRes.status, 200);
+  const { reels } = await reelsRes.json();
+  assert.ok(reels.length >= 3);
+
+  // 2. Register user and test engagement rules
+  const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Reels Fan',
+      email: 'reelsfan@storyloom.in',
+      password: 'Password@123',
+    }),
+  });
+  const { token: fanToken } = await regRes.json();
+
+  // Reject < 3s watch
+  const fastLike = await fetch(`${baseUrl}/api/reels/${reels[0]._id}/engage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${fanToken}` },
+    body: JSON.stringify({ action: 'like', watchMs: 1200 }),
+  });
+  assert.equal(fastLike.status, 400);
+
+  // Reject short comment (< 15 chars)
+  const shortComment = await fetch(`${baseUrl}/api/reels/${reels[0]._id}/engage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${fanToken}` },
+    body: JSON.stringify({ action: 'comment', watchMs: 4000, commentText: 'Nice' }),
+  });
+  assert.equal(shortComment.status, 400);
+
+  // Valid engagements across 3 seeded reels to accumulate >= 50 pts (like 2 + share 5 + comment 10 = 17/reel * 3 = 51 pts, capped at 50)
+  for (const r of reels.slice(0, 3)) {
+    const l = await fetch(`${baseUrl}/api/reels/${r._id}/engage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${fanToken}` },
+      body: JSON.stringify({ action: 'like', watchMs: 4000 }),
+    });
+    assert.equal(l.status, 201);
+    const s = await fetch(`${baseUrl}/api/reels/${r._id}/engage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${fanToken}` },
+      body: JSON.stringify({ action: 'share', watchMs: 4000 }),
+    });
+    assert.equal(s.status, 201);
+    const c = await fetch(`${baseUrl}/api/reels/${r._id}/engage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${fanToken}` },
+      body: JSON.stringify({
+        action: 'comment',
+        watchMs: 4000,
+        commentText: 'Amazing cliffhanger episode, waiting for part 2!',
+      }),
+    });
+    assert.equal(c.status, 201);
+  }
+
+  // 3. Create & approve a Direct Scratch Card Ad Campaign
+  const advLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'advertiser@storyloom.in', password: 'Demo@1234' }),
+  });
+  const { token: advToken } = await advLogin.json();
+  const scCampRes = await fetch(`${baseUrl}/api/ads/campaigns`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${advToken}` },
+    body: JSON.stringify({
+      businessName: 'Jaipur Chai House',
+      title: 'Scratch Pack 1000',
+      format: 'scratch_card',
+      dailyBudgetMinor: 20000,
+      totalBudgetMinor: 20000,
+      bidMinor: 200,
+      headline: 'Flat ₹150 Off',
+      scratchOfferHeadline: 'Flat ₹150 Off Chai Combo',
+      couponCodes: ['CHAI150'],
+      scratchInventoryTotal: 1000,
+      destinationUrl: 'https://storyloom.in',
+    }),
+  });
+  assert.equal(scCampRes.status, 201);
+  const { campaign: scCamp } = await scCampRes.json();
+
+  const adminLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'admin@storyloom.in', password: 'Demo@1234' }),
+  });
+  const { token: adminToken } = await adminLogin.json();
+  await fetch(`${baseUrl}/api/admin/ad-campaigns/${scCamp._id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({ action: 'approve' }),
+  });
+
+  // 4. Redeem 50 pts -> verify couponCode is SEALED (not returned before reveal!)
+  const redeemRes = await fetch(`${baseUrl}/api/rewards/scratch-cards/redeem`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${fanToken}` },
+    body: JSON.stringify({}),
+  });
+  assert.equal(redeemRes.status, 201);
+  const redeemBody = await redeemRes.json();
+  assert.equal(redeemBody.card.status, 'unscratched');
+  assert.equal(redeemBody.card.couponCode, undefined);
+
+  // 5. Reveal card -> exposes CHAI150 and deducts 1 from campaign inventory
+  const revealRes = await fetch(`${baseUrl}/api/rewards/scratch-cards/${redeemBody.card._id}/reveal`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${fanToken}` },
+  });
+  assert.equal(revealRes.status, 200);
+  const revealBody = await revealRes.json();
+  assert.equal(revealBody.revealed, true);
+  assert.equal(revealBody.card.couponCode, 'CHAI150');
+});

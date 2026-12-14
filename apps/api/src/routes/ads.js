@@ -116,6 +116,10 @@ router.post('/campaigns', requireAuth, async (req, res) => {
       destinationUrl = '',
       mediaUrl = '',
       mediaType = 'none',
+      scratchInventoryTotal = 0,
+      scratchOfferHeadline = '',
+      couponCodes = [],
+      foilTheme = 'terracotta',
     } = req.body || {};
 
     if (!title || !headline || !destinationUrl) {
@@ -162,6 +166,13 @@ router.post('/campaigns', requireAuth, async (req, res) => {
       destinationUrl: String(destinationUrl).trim(),
       mediaUrl: String(mediaUrl || '').trim(),
       mediaType: ['image', 'video', 'none'].includes(mediaType) ? mediaType : 'none',
+      scratchInventoryTotal: Number(scratchInventoryTotal) || 0,
+      scratchInventoryRemaining: Number(scratchInventoryTotal) || 0,
+      scratchOfferHeadline: String(scratchOfferHeadline || '').trim(),
+      couponCodes: Array.isArray(couponCodes)
+        ? couponCodes.map((c) => String(c).trim()).filter(Boolean)
+        : [],
+      foilTheme: String(foilTheme || 'terracotta'),
       status: 'pending_review',
     });
 

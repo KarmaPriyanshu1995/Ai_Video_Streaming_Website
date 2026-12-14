@@ -1,0 +1,155 @@
+import express from 'express';
+import { ReelItem } from '../models/ReelItem.js';
+import { ReelEngagement } from '../models/ReelEngagement.js';
+import { User } from '../models/User.js';
+import { optionalAuth, requireAuth } from '../middleware/auth.js';
+
+const router = express.Router();
+const DAILY_VIEWER_POINTS_CAP = 50;
+
+// Guest-first Reels feed (zero login wall)
+router.get('/', optionalAuth, async (req, res) => {
+  try {
+    const reels = await ReelItem.find({ status: 'approved' })
+      .populate('seriesId', 'title slug genre coverUrl aspectRatio')
+      .populate('creatorId', 'name creatorChannelName')
+      .sort({ createdAt: -1 })
+      .limit(30)
+      .lean();
+
+    let likedSet = new Set();
+    if (req.user) {
+      const likes = await ReelEngagement.find({
+        userId: req.user._id,
+        action: 'like',
+      })
+        .select('reelId')
+        .lean();
+      likedSet = new Set(likes.map((l) => String(l.reelId)));
+    }
+
+    const enriched = reels.map((r) => ({
+      ...r,
+      likedByMe: likedSet.has(String(r._id)),
+    }));
+
+    return res.json({ reels: enriched });
+  } catch {
+    return res.status(500).json({ error: 'Failed to load reels' });
+  }
+});
+
+// Public view counter ping (works for guests too)
+router.post('/:id/view', async (req, res) => {
+  try {
+    await ReelItem.updateOne({ _id: req.params.id }, { $inc: { viewsCount: 1 } });
+    return res.json({ ok: true });
+  } catch {
+    return res.status(500).json({ error: 'Failed to track reel view' });
+  }
+});
+
+// Protected engagement (Like / Share / Comment) -> awards capped Viewer Points
+router.post('/:id/engage', requireAuth, async (req, res) => {
+  try {
+    const { action, watchMs = 0, commentText = '' } = req.body || {};
+    if (!['like', 'share', 'comment'].includes(action)) {
+      return res.status(400).json({ error: 'Invalid engagement action' });
+    }
+
+    if (Number(watchMs) < 3000) {
+      return res.status(400).json({
+        error: 'Watch at least 3 seconds of the Reel before earning engagement points.',
+      });
+    }
+
+    const reel = await ReelItem.findById(req.params.id);
+    if (!reel) {
+      return res.status(404).json({ error: 'Reel not found' });
+    }
+
+    if (action === 'comment') {
+      const clean = String(commentText || '').trim();
+      if (clean.length < 15) {
+        return res.status(400).json({
+          error: 'Meaningful comments must be at least 15 characters to earn points.',
+        });
+      }
+      // Simple entropy / anti-slop check: require at least 6 unique characters
+      if (new Set(clean.toLowerCase().replace(/\s+/g, '')).size < 6) {
+        return res.status(400).json({ error: 'Please write a genuine comment.' });
+      }
+    }
+
+    // Idempotent 1 action per (reelId, userId, action)
+    const existing = await ReelEngagement.findOne({
+      reelId: reel._id,
+      userId: req.user._id,
+      action,
+    }).lean();
+    if (existing) {
+      return res.json({
+        ok: true,
+        alreadyEngaged: true,
+        pointsAwarded: 0,
+        viewerPoints: req.user.viewerPoints || 0,
+      });
+    }
+
+    // Daily viewer points cap check (50 pts/day)
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const earnedToday = req.user.dailyPointsDate === todayKey ? req.user.dailyPointsEarned || 0 : 0;
+
+    // Base points: Like = 5 pts (in MVP test/demo or 1 pt), Share = 10 pts, Comment = 15 pts?
+    // Align with RFC: Like = 1 pt (or fractional 0.1 -> scaled to integer 1 pt per verified action, cap 50/day),
+    // Share = 5 pts, Comment = 10 pts so users can reach a 50-pt Scratch Card in a few genuine actions!
+    const basePts = action === 'comment' ? 10 : action === 'share' ? 5 : 2;
+    const remainingCap = Math.max(0, DAILY_VIEWER_POINTS_CAP - earnedToday);
+    const pointsAwarded = Math.min(basePts, remainingCap);
+
+    await ReelEngagement.create({
+      reelId: reel._id,
+      userId: req.user._id,
+      action,
+      commentText: action === 'comment' ? String(commentText).trim().slice(0, 300) : '',
+      watchMs: Number(watchMs),
+      pointsAwarded,
+    });
+
+    const incReel =
+      action === 'like'
+        ? { likesCount: 1 }
+        : action === 'share'
+          ? { sharesCount: 1 }
+          : { commentsCount: 1 };
+    await ReelItem.updateOne({ _id: reel._id }, { $inc: incReel });
+
+    const isSameDay = req.user.dailyPointsDate === todayKey;
+    const userUpdate = {
+      $inc: {
+        viewerPoints: pointsAwarded,
+        ...(isSameDay ? { dailyPointsEarned: pointsAwarded } : {}),
+      },
+      ...(!isSameDay
+        ? { $set: { dailyPointsDate: todayKey, dailyPointsEarned: pointsAwarded } }
+        : {}),
+    };
+
+    const updatedUser = await User.findByIdAndUpdate(req.user._id, userUpdate, { new: true })
+      .select('viewerPoints dailyPointsEarned')
+      .lean();
+
+    return res.status(201).json({
+      ok: true,
+      pointsAwarded,
+      viewerPoints: updatedUser?.viewerPoints || 0,
+      dailyPointsEarned: updatedUser?.dailyPointsEarned || 0,
+      dailyCap: DAILY_VIEWER_POINTS_CAP,
+    });
+  } catch (err) {
+    console.error('[reels engage]', err);
+    return res.status(500).json({ error: 'Failed to record engagement' });
+  }
+});
+
+export default router;

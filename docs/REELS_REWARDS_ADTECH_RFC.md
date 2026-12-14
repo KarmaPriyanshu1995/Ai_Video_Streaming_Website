@@ -26,29 +26,47 @@
 
 ---
 
-## 2. Points-to-Payout Formula & Anti-Fraud Guardrails (`04`, `05`, `17`)
+## 2. Points-to-Payout Formula & Bot-Farm Stress Test (`04`, `05`, `06`, `17`)
 
-### 2.1 Reserve-Pool Backing Formula (`1 pt = ₹0.05`)
+### 2.1 Reserve-Pool Backing Formula (`100 Points = ₹1.00`)
 Let $R_{d-1}$ = yesterday's verified Ad + IAP net revenue.
-- **Daily Reserve Pool:** $\text{ReservePool}_d = 0.15 \times R_{d-1}$
-- **Daily Max Mint Cap:** $M_{\max,d} = \lfloor \text{ReservePool}_d / 0.05 \rfloor = \lfloor 3 R_{d-1} \rfloor\text{ pts}$
+- **Allocation per ₹100 Gross Revenue:** **55% Creator** (`₹55.00`, protected) / **30% Platform** (`₹30.00`) / **15% Viewer Reserve Pool** (`₹15.00`, hard ceiling).
+- **Daily Max Mint Cap:** $M_{\max,d} = \lfloor (0.15 \times R_{d-1}) / 0.01 \rfloor = \lfloor 15 R_{d-1} \rfloor\text{ pts}$
 - **Dynamic Damper:** $s_d = \min\!\left(1,\ \frac{M_{\max,d}}{\max(1,\ \sum_u \text{Raw}_u)}\right) \implies \text{Credited}_u = \lfloor \text{Raw}_u \times s_d \rfloor$
-- **Result:** Even if traffic spikes 5× overnight (e.g., `240,000` raw pts vs. `60,000` cap when $R_{d-1}=₹20,000$), $s_d = 0.25$ scales minting proportionally so total platform points liability **never exceeds 15% of yesterday's verified cash**.
 
-### 2.2 Engagement Milestones, Decay Curves & Redemption Rules
-- **Verified Watch Gate:** Events credit **only** after server-verified `watch_ms >= 3000–5000ms` (signed playback heartbeat nonce).
-- **Base Rates:**
-  - **Like:** `0.10 pt` (`1,000 likes = 100 pts`), idempotent `(userId, reelId, 'like')`—unlike/re-like never re-credits.
-  - **Verified Share:** `0.25 pt` (+`100` bonus pts at `2,000` cumulative verified shares), requires distinct `visitorDeviceHash` + `>=3s` dwell.
-  - **Meaningful Comment:** `1.0 pt` (`len >= 15` chars, Shannon entropy `> 2.8`, SimHash duplicate block, `<= 5/min`).
-- **Diminishing Returns Decay:** The $n$-th daily action earns $\frac{1}{1 + \lfloor n/50 \rfloor} \times$ (`1.0×` for 1–49, `0.5×` for 50–99, `0.33×` for 100–149).
-- **Caps & Expiry:**
-  - **Viewer Cap:** **50 pts/day** (`₹2.50` max raw value), **90-day expiry**.
-  - **Creator Cap:** **₹500/day** Growth Pool ceiling & **2,000 pts/Reel** cap.
-- **Trust Score (`T_u ∈ [0, 100]`):** Play Integrity / App Attest + account age + OTP + watch entropy. If `T_u < 40`, API returns `200 OK` (shadow-throttled) with `shadow=true`—awarding `0` Reserve Pool points.
-- **Redemption (Zero Cash Payout — Scratch Cards Only):** Viewers **never** receive raw cash/UPI payouts. Instead, earned Viewer Points unlock **Paytm/GPay-Style Scratch Cards**!
+### 2.2 Engagement Milestone Formula & Trust Multiplier ($Q_i$)
+$$P_{\text{earned}} = \min\!\left(P_{\text{cap}},\ \sum_{i} (E_i \times W_i \times Q_i)\right)$$
 
-### 2.3 Paytm/GPay-Style Scratch Card Redemption System
+- **Verified Watch Gate:** Events credit **only** after server-verified `watch_ms >= 3000ms` (signed playback heartbeat nonce).
+- **Base Rates ($W_i$):**
+  - **Like:** `0.10 pt` (`1,000 likes = 100 pts = ₹1.00`), idempotent `(userId, reelId, 'like')`—unlike/re-like never re-credits.
+  - **Verified Share:** `0.25 pt` per unique recipient open (`2,000 verified shares = 500 pts = ₹5.00`), requires distinct `visitorDeviceHash` + `>=3s` dwell.
+  - **Quality Comment:** `0.50 pt` (`len >= 15` chars, Shannon entropy `> 2.8`, SimHash duplicate block, max 1/Reel).
+- **Trust & Account Multiplier ($Q_i$):**
+  - `0.0` for **Guest / unverified** accounts (UI shows *"Log in to claim your points"*).
+  - `0.2` for **new accounts** (`< 7` days old or low watch-time ratio).
+  - `1.0` for **verified organic accounts** with normal watch history.
+- **Diminishing Returns & Caps:** $n$-th daily action decays by $\frac{1}{1 + \lfloor n/50 \rfloor}$; **Viewer Cap:** `50 pts/day`, 90-day expiry; **Creator Cap:** `₹500/day` Growth Pool & `2,000 pts/Reel`. If Trust Score `T_u < 40`, API returns `200 OK` (shadow-throttled) with `shadow=true`—awarding `0` Reserve Pool points.
+
+### 2.3 Single-Reel Bot-Farm Stress Test (50k Views / 1k Likes / 2k Shares / 200 Comments)
+| Traffic Metric | Scenario A: Normal Organic Reel | Scenario B: Unprotected (Bot Attack) | Scenario C: Protected (With Guardrails) |
+| :--- | :--- | :--- | :--- |
+| **Views & Ad Revenue** | 50,000 views → **₹250.00** | 5,000 bot views → **₹10.00** | 5,000 bot views → **₹10.00** |
+| **Viewer Reserve Pool (15%)** | **₹37.50** available | **₹1.50** available | **₹1.50** hard ceiling |
+| **1,000 Likes** | 950 valid × 0.10 = 95 pts (**₹0.95**) | 1,000 bot likes = **₹1.00** | 850 flagged (`Q=0`), 150 low-trust (`Q=0.2`) = **₹0.03** |
+| **2,000 Shares** | 400 unique opens × 0.25 = 100 pts (**₹1.00**) | 2,000 tap-backs = **₹5.00** | 12 unique device opens verified = **₹0.03** |
+| **200 Comments** | 160 valid × 0.50 = 80 pts (**₹0.80**) | 200 spam emojis = **₹1.00** | 190 duplicate/short filtered = **₹0.05** |
+| **Total Viewer Points Paid** | **275 pts (₹2.75)** | **700 pts (₹7.00)** | **11 pts (₹0.11)** |
+| **Creator Payout (55%)** | **₹137.50** | **₹5.50** | **₹5.50** |
+| **Platform Net Profit/Loss** | **+₹109.75 Profit** | **-₹2.50 Net Loss** | **+₹4.39 Profit** |
+
+### 2.4 Red-Team Attack Vectors Neutralized (`17`)
+1. **Share-Button Spam:** Never reward share-sheet taps; reward only verified unique-recipient landings (`>=3s` dwell, distinct IP/device).
+2. **Coordinated Engagement Pods:** If `>30%` of a Reel's likes come from a recurring cluster or `<2s` watch load, freeze Reel points into `PENDING_AUDIT`.
+3. **Guest-Account Farming:** Guests see *"You unlocked potential points—Sign up to claim"*, committed only after verified login + 24h maturation.
+4. **Cash-Out Arbitrage Neutralized:** **No direct cash/UPI payouts**—points redeem strictly for **Paytm/GPay-Style Scratch Cards** (closed-loop Promo Coins, Binge Passes, and Advertiser-sponsored Shop Coupons).
+
+### 2.5 Paytm/GPay-Style Scratch Card Redemption System
 Viewers spend **50 pts** (Standard Scratch Card) or **150 pts** (Gold Scratch Card) to receive an interactive Scratch Card (finger/mouse scratch-off reveal in Warm Editorial Daylight). Outcomes are drawn server-side (`POST /api/rewards/scratch-cards/:id/reveal`) using Reserve-Pool-capped weights:
 
 | Reward Type | Probability (50-pt Card) | Backing Cost to StoryLoom | Why Viewers & Businesses Love It |
@@ -139,3 +157,23 @@ async function selectWinningAd({ slot, platform, h3Res9, h3Res7, city, uid, tags
 | :--- | :--- | :--- |
 | **Phase 1 (MVP — Live & Extending)** | • Guest-First Entry & 3-Way Unlock (`Watch Ad` / `Share` / `Daily Pass`)<br>• Website-Only `/ads` (`₹99–₹999` Packs + Razorpay + Geo/Demographics Analytics)<br>• **Next:** Reels Tab (`FlashList` + 3-slot `expo-video` pool, `GET /api/public/reels`) + 3s dwell Share verification | • `npm --prefix apps/api test` 100% green<br>• `tsc --noEmit` green across Web, Admin, Mobile<br>• Mobile `ReelsScreen` 60fps swipe & guest-to-auth action resume verified |
 | **Phase 2 (IAP, Geofencing & Viewer Rewards)** | • Apple/Google IAP (`RevenueCat`) + `REVOKED_REFUND` clawbacks<br>• `UserPass` (`₹29` 24h Weekend / `₹149` Monthly VIP) + 02:00 UTC Pro-Rata Watch-Time Pool (60% Creator / 10% Reserve / 30% Platform)<br>• Reels Viewer Points (`ViewerPointsWallet`, Reserve Damper, `T_u` shadow-throttle)<br>• H3 Polygon Geofencing + Redis Streams/BullMQ event coalescing | • Webhook idempotency, refund clawback, & `CreatorLedger` reconciliation tests pass<br>• Red-team bot-pod simulation mints `0` Reserve Pool drain<br>• Canary rollout `<60s` kill-switch + A/B `experiments.reelsRewards` active |
+
+---
+
+## 6. Gamified Scratch Card Ad Format & 3-Tier Cold-Start Waterfall (Pod C & Pod D)
+
+### 6.1 Advertiser Scratch Card Builder (`apps/web/src/app/ads/page.tsx`)
+- **Prepaid Inventory Packs:**
+  - **1,000 Scratch Cards** → **₹2,000** (`₹2.00` per revealed scratch)
+  - **5,000 Scratch Cards** → **₹9,000** (`₹1.80` per revealed scratch)
+- **Card Configuration:** Brand logo, scratch-foil cover theme, offer headline (e.g., *"Flat ₹150 Off"*), coupon code (single static code or CSV upload of unique single-use codes), expiry date, redemption URL / store address, and Geofence targeting (City / Radius / Polygon).
+- **Billing Trigger:** Deduct **1 card** from campaign inventory **only** when the user completes the touch-reveal gesture (`POST /api/rewards/scratch-cards/:id/reveal`), never on card issuance.
+
+### 6.2 3-Tier Cold-Start Inventory Waterfall (Zero Empty States on Day 1)
+1. **Priority 1 — Direct Geofenced Scratch Cards:** Serve paid local/brand scratch cards matching the user's H3 location cell (`h3Res9` / `h3Res7`) or city.
+2. **Priority 2 — Third-Party Coupon & Affiliate Fallback:** When local direct inventory = 0, auto-populate scratch cards via affiliate/coupon networks (e.g., CueLinks, Admitad, MobyAds) with embedded affiliate deep links so StoryLoom earns CPA/commission from day 1.
+3. **Priority 3 — Platform House Cards:** Award internal Promo Coins (`10–25 pts`) or fractional Episode Unlock passes funded by the 15% Viewer Reserve Pool.
+
+### 6.3 Server-Side Anti-Scraping & Dopamine Triggers
+- **Sealed Payload Rule:** `GET /api/rewards/scratch-cards` returns **only** `{ cardId, foilTheme, brandName, brandLogo, status: 'unscratched' }`. Never send `couponCode` or `rewardTitle` until `POST /api/rewards/scratch-cards/:id/reveal` fires—preventing modded APKs from scraping codes without scratching.
+- **High-Dopamine Triggers:** Issue scratch cards upon completing an Episode, hitting a 5-Reel watch streak, or completing a verified Share-to-Unlock referral.

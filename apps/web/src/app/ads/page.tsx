@@ -32,7 +32,7 @@ interface AdCampaignItem {
   businessName: string;
   title: string;
   objective: 'awareness_cpm' | 'traffic_cpc' | 'rewarded_cpv';
-  format: 'banner' | 'video_rewarded' | 'video_infeed';
+  format: 'banner' | 'video_rewarded' | 'video_infeed' | 'scratch_card';
   placement: 'both' | 'web' | 'mobile_app';
   targetCity: string;
   targetPostalCode: string;
@@ -51,12 +51,16 @@ interface AdCampaignItem {
   moderationNote?: string;
 }
 
-const TOPUP_CHIPS = [9900, 24900, 49900, 99900];
+const TOPUP_CHIPS = [9900, 24900, 49900, 99900, 200000];
 const AD_PACKS = [
   { id: 'starter', priceRupees: 99, amountMinor: 9900, viewsLabel: '10,000 Views', tag: 'Starter' },
   { id: 'popular', priceRupees: 249, amountMinor: 24900, viewsLabel: '25,000 Views', tag: 'Most Popular' },
   { id: 'city', priceRupees: 499, amountMinor: 49900, viewsLabel: '50,000 Views', tag: 'City Reach' },
   { id: 'mega', priceRupees: 999, amountMinor: 99900, viewsLabel: '1,00,000 Views', tag: 'Mega Pack' },
+];
+const SCRATCH_PACKS = [
+  { id: 'sc_1k', priceRupees: 2000, amountMinor: 200000, cardsCount: 1000, label: '1,000 Scratch Cards (₹2/card)' },
+  { id: 'sc_5k', priceRupees: 9000, amountMinor: 900000, cardsCount: 5000, label: '5,000 Scratch Cards (₹1.80/card)' },
 ];
 
 export default function BusinessAdManagerPage() {
@@ -73,7 +77,11 @@ export default function BusinessAdManagerPage() {
   const [objective, setObjective] = useState<'awareness_cpm' | 'traffic_cpc' | 'rewarded_cpv'>(
     'awareness_cpm'
   );
-  const [format, setFormat] = useState<'banner' | 'video_rewarded' | 'video_infeed'>('banner');
+  const [format, setFormat] = useState<'banner' | 'video_rewarded' | 'video_infeed' | 'scratch_card'>('banner');
+  const [scratchPackId, setScratchPackId] = useState('sc_1k');
+  const [scratchOfferHeadline, setScratchOfferHeadline] = useState('');
+  const [scratchCouponCode, setScratchCouponCode] = useState('');
+  const selectedScratchPack = SCRATCH_PACKS.find((p) => p.id === scratchPackId) || SCRATCH_PACKS[0];
   const [placement, setPlacement] = useState<'both' | 'web' | 'mobile_app'>('both');
   const [targetCity, setTargetCity] = useState('All India');
   const [targetPostalCode, setTargetPostalCode] = useState('');
@@ -275,7 +283,9 @@ export default function BusinessAdManagerPage() {
     if (!token) return;
     setError('');
     setMessage('');
-    const bidMinor = 1000; // Fixed simple rate: ₹10 per 1,000 views (~₹1 = 100 views)
+    const isScratch = format === 'scratch_card';
+    const finalAmountMinor = isScratch ? selectedScratchPack.amountMinor : selectedPack.amountMinor;
+    const bidMinor = isScratch ? 200 : 1000;
 
     try {
       await apiFetch('/api/ads/campaigns', {
@@ -283,7 +293,11 @@ export default function BusinessAdManagerPage() {
         token,
         body: JSON.stringify({
           businessName: businessName || account?.businessName,
-          title: title || `${businessName || 'My Shop'} — ${selectedPack.viewsLabel}`,
+          title:
+            title ||
+            `${businessName || 'My Shop'} — ${
+              isScratch ? selectedScratchPack.label : selectedPack.viewsLabel
+            }`,
           objective: 'awareness_cpm',
           format,
           placement,
@@ -292,14 +306,23 @@ export default function BusinessAdManagerPage() {
           radiusKm,
           targetAgeGroup,
           targetGender,
-          dailyBudgetMinor: selectedPack.amountMinor,
-          totalBudgetMinor: selectedPack.amountMinor,
+          dailyBudgetMinor: finalAmountMinor,
+          totalBudgetMinor: finalAmountMinor,
           bidMinor,
           headline,
           ctaText,
           destinationUrl,
           mediaUrl,
           mediaType,
+          ...(isScratch
+            ? {
+                scratchInventoryTotal: selectedScratchPack.cardsCount,
+                scratchOfferHeadline: scratchOfferHeadline || headline,
+                couponCodes: scratchCouponCode
+                  ? scratchCouponCode.split(',').map((s) => s.trim()).filter(Boolean)
+                  : [],
+              }
+            : {}),
         }),
       });
       setMessage('Campaign submitted for quick Admin review! It will go live once approved.');
@@ -482,16 +505,62 @@ export default function BusinessAdManagerPage() {
                   <select
                     value={format}
                     onChange={(e) =>
-                      setFormat(e.target.value as 'banner' | 'video_rewarded' | 'video_infeed')
+                      setFormat(
+                        e.target.value as
+                          | 'banner'
+                          | 'video_rewarded'
+                          | 'video_infeed'
+                          | 'scratch_card'
+                      )
                     }
                     className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm text-ink"
                   >
                     <option value="banner">Photo / Poster Banner</option>
                     <option value="video_rewarded">Full-Screen Video Ad</option>
                     <option value="video_infeed">Short Video Ad</option>
+                    <option value="scratch_card">Gamified Scratch Card Coupon</option>
                   </select>
                 </div>
               </div>
+
+              {format === 'scratch_card' && (
+                <div className="space-y-3 rounded-xl border border-terracotta/30 bg-sand/40 p-4">
+                  <p className="text-xs font-semibold text-terracotta">
+                    Scratch Card Coupon Setup (Billed only when user scratches!)
+                  </p>
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    {SCRATCH_PACKS.map((sp) => (
+                      <button
+                        key={sp.id}
+                        type="button"
+                        onClick={() => setScratchPackId(sp.id)}
+                        className={`rounded-xl border p-3 text-left text-xs ${
+                          scratchPackId === sp.id
+                            ? 'border-terracotta bg-terracotta text-white'
+                            : 'border-stoneBorder bg-white text-ink'
+                        }`}
+                      >
+                        <p className="font-bold">₹{sp.priceRupees.toLocaleString()}</p>
+                        <p>{sp.label}</p>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <input
+                      value={scratchOfferHeadline}
+                      onChange={(e) => setScratchOfferHeadline(e.target.value)}
+                      placeholder="Offer (e.g., Flat ₹150 Off)"
+                      className="rounded-lg border border-stoneBorder bg-white px-3 py-2 text-xs text-ink"
+                    />
+                    <input
+                      value={scratchCouponCode}
+                      onChange={(e) => setScratchCouponCode(e.target.value)}
+                      placeholder="Coupon Code(s), e.g., CHAI150"
+                      className="rounded-lg border border-stoneBorder bg-white px-3 py-2 text-xs text-ink"
+                    />
+                  </div>
+                </div>
+              )}
 
               {/* Hyper-Local Targeting */}
               <div className="rounded-xl border border-stoneBorder bg-alabaster p-4">

@@ -23,7 +23,7 @@ const adCampaignSchema = new mongoose.Schema(
     },
     format: {
       type: String,
-      enum: ['banner', 'video_rewarded', 'video_infeed'],
+      enum: ['banner', 'video_rewarded', 'video_infeed', 'scratch_card'],
       default: 'banner',
     },
     placement: {
@@ -49,6 +49,12 @@ const adCampaignSchema = new mongoose.Schema(
     destinationUrl: { type: String, required: true, trim: true },
     mediaUrl: { type: String, default: '', trim: true },
     mediaType: { type: String, enum: ['image', 'video', 'none'], default: 'none' },
+    // Scratch Card Ad inventory (billed only on touch-reveal)
+    scratchInventoryTotal: { type: Number, default: 0 },
+    scratchInventoryRemaining: { type: Number, default: 0 },
+    scratchOfferHeadline: { type: String, default: '', trim: true },
+    couponCodes: [{ type: String }],
+    foilTheme: { type: String, default: 'terracotta' },
     // Metrics
     impressions: { type: Number, default: 0 },
     clicks: { type: Number, default: 0 },

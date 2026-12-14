@@ -10,6 +10,8 @@ import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { OnboardingOverlay } from './src/components/OnboardingOverlay';
 import { AuthSheet } from './src/components/AuthSheet';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { ReelsScreen } from './src/screens/ReelsScreen';
+import { RewardsScreen } from './src/screens/RewardsScreen';
 import { SeriesDetailScreen } from './src/screens/SeriesDetailScreen';
 import { CreatorScreen } from './src/screens/CreatorScreen';
 import { AccountScreen } from './src/screens/AccountScreen';
@@ -83,6 +85,8 @@ function Tabs() {
           let iconName: keyof typeof Ionicons.glyphMap = 'film-outline';
           if (route.name === 'Browse') {
             iconName = focused ? 'film' : 'film-outline';
+          } else if (route.name === 'Reels') {
+            iconName = focused ? 'play-circle' : 'play-circle-outline';
           } else if (route.name === 'Creator') {
             iconName = focused ? 'videocam' : 'videocam-outline';
           } else if (route.name === 'Account') {
@@ -93,6 +97,7 @@ function Tabs() {
       })}
     >
       <Tab.Screen name="Browse" component={HomeScreen} options={{ title: 'StoryLoom' }} />
+      <Tab.Screen name="Reels" component={ReelsScreen} options={{ headerShown: false }} />
       {isCreator && (
         <Tab.Screen name="Creator" component={CreatorScreen} options={{ title: 'Creator Studio' }} />
       )}
@@ -126,6 +131,11 @@ export default function App() {
                   headerBackTitle: 'Back',
                   headerBackButtonDisplayMode: 'minimal',
                 }}
+              />
+              <Stack.Screen
+                name="Rewards"
+                component={RewardsScreen}
+                options={{ title: 'Scratch Cards & Rewards', headerBackTitle: 'Back' }}
               />
             </Stack.Navigator>
           </NavigationContainer>

@@ -69,6 +69,28 @@ export function Navbar() {
             Browse
           </Link>
 
+          <Link
+            href="/reels"
+            className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+              pathname.startsWith('/reels')
+                ? 'bg-sand text-ink'
+                : 'text-inkMuted hover:bg-sand/60 hover:text-ink'
+            }`}
+          >
+            Reels
+          </Link>
+
+          <Link
+            href="/rewards"
+            className={`hidden rounded-md px-3 py-1.5 text-sm font-medium transition-colors sm:inline-block ${
+              pathname.startsWith('/rewards')
+                ? 'bg-sand text-ink'
+                : 'text-inkMuted hover:bg-sand/60 hover:text-ink'
+            }`}
+          >
+            Rewards
+          </Link>
+
           {isCreator && (
             <Link
               href="/creator"

@@ -9,6 +9,7 @@ import { OfferCampaign } from './models/OfferCampaign.js';
 import { PayoutRequest } from './models/PayoutRequest.js';
 import { AnalyticsEvent } from './models/AnalyticsEvent.js';
 import { AdvertiserAccount } from './models/AdvertiserAccount.js';
+import { ReelItem } from './models/ReelItem.js';
 
 // Public domain / sample creative-commons MP4s for instant MVP playback
 const SAMPLE_VIDEO_1 = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4';
@@ -329,6 +330,48 @@ export async function seedDatabaseIfEmpty() {
     { eventType: 'creator_enroll', userId: creator1._id, sessionId: 's-4', path: '/creator' },
     { eventType: 'video_view', userId: viewer._id, seriesId: s1._id, aspectRatio: '16:9', path: '/series/the-monsoon-postman' },
     { eventType: 'ad_unlock', userId: viewer._id, seriesId: s1._id, aspectRatio: '9:16', path: '/series/the-monsoon-postman' },
+  ]);
+
+  await ReelItem.create([
+    {
+      seriesId: s1._id,
+      creatorId: creator1._id,
+      title: 'The 1994 Letter With Today’s Date',
+      caption: 'He opened a 30-year-old brass box at Platform 2… Watch Ep 1 free!',
+      videoUrl: SAMPLE_VIDEO_1,
+      posterUrl: s1.coverUrl,
+      aspectRatio: '9:16',
+      viewsCount: 14200,
+      likesCount: 980,
+      sharesCount: 310,
+      commentsCount: 64,
+    },
+    {
+      seriesId: s2._id,
+      creatorId: creator1._id,
+      title: 'Why Did Someone Offer 2x For a Broken Clock?',
+      caption: 'Old Jaipur horology mystery. Made with Kling + Suno.',
+      videoUrl: SAMPLE_VIDEO_2,
+      posterUrl: s2.coverUrl,
+      aspectRatio: '9:16',
+      viewsCount: 9650,
+      likesCount: 640,
+      sharesCount: 195,
+      commentsCount: 41,
+    },
+    {
+      seriesId: s3._id,
+      creatorId: creator1._id,
+      title: 'Tea Estate Secrets in Darjeeling',
+      caption: 'Two estranged siblings, one century-old estate.',
+      videoUrl: SAMPLE_VIDEO_3,
+      posterUrl: s3.coverUrl,
+      aspectRatio: '9:16',
+      viewsCount: 6120,
+      likesCount: 420,
+      sharesCount: 112,
+      commentsCount: 28,
+    },
   ]);
 
   console.log('[seed] Seeded admin, creators, viewer, 4 webseries, 8 episodes, CMS, offers, payouts, and analytics.');
