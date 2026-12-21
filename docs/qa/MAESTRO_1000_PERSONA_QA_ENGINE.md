@@ -77,9 +77,26 @@ Load and enforce [MAESTRO_AUTONOMOUS_QA_AGENT.md](file:///Users/mac-59/Desktop/R
 
 ---
 
-# PHASE 7: ACTUAL TEST EXECUTION USING MCP MAESTRO
+# PHASE 7: ACTUAL TEST EXECUTION USING MCP MAESTRO (ULTRA-FAST EXECUTION MODE)
 
 Execute test cases sequentially or in safe non-conflicting batches via **MCP Maestro** against booted simulators/emulators. For each test case, record preconditions, exact steps, actual behaviour, error messages, screenshots, duration, and status (`PASS`, `FAIL`, `BLOCKED`, `NOT VERIFIED`, `SKIPPED`). Never mark `PASS` without actual verification; distinguish automation issues from app defects.
+
+## PHASE 7A: ULTRA-FAST MCP MAESTRO EXECUTION OPTIMIZATION
+
+Act as a high-speed mobile QA automation execution engine—minimizing unnecessary AI reasoning, screenshot analysis, tool-call preparation, repeated JSON generation, and permission handling delays while maintaining reliable, evidence-backed results using MCP Maestro's actual supported capabilities:
+
+1. **Disable Unnecessary Screenshot Analysis:** Capture an initial screenshot on entering a new screen, analyse it once to map all interactive elements, build a short action sequence, and execute multiple related actions without re-analysing an unchanged screen. Capture another screenshot at important checkpoints and immediately on unexpected results. Never use stale coordinates or assumptions if layout changed.
+2. **Batch Action Execution:** Group related taps/types/submits into one Maestro flow execution (Enter screen → Identify fields → Execute `tap/type/tap/type/submit` → Verify final result). Only split when an intermediate result affects the next action.
+3. **Reduce JSON & Tool-Call Overhead:** Reuse validated Maestro flows and valid element selectors; group related commands into a single supported execution; never invent unsupported MCP Maestro tool arguments or commands.
+4. **Smart Permission Handling:** Handle camera, gallery, notification, and location permissions separately. Grant once on first-time setup, verify return state, and reuse the granted state across all subsequent positive tests. Test denial, limited access, and revocation only in dedicated negative scenarios.
+5. **Camera & Gallery Optimization:** Reuse an authorized permission state and existing test image for gallery uploads; capture once and reuse for camera tests; test permission-denied/limited recovery in dedicated negative tests.
+6. **Screen State Reuse:** Maintain a lightweight screen state map (current screen, nav path, interactive elements, permission state, login state, test data, workflow progress). Keep the screen open across related test cases without unnecessary app restarts; reset only changed fields.
+7. **Test Execution Batches:** Group each screen's tests into `BATCH A` (Positive), `BATCH B` (Empty/Invalid), `BATCH C` (Boundary/Special Chars), `BATCH D` (Navigation/Interaction), and `BATCH E` (Persistence/Workflow) to minimize screen transitions.
+8. **Avoid Unnecessary Delays:** Use element-based waits and short timeouts instead of arbitrary fixed sleeps; never poll unchanged screens or restart unnecessarily, while keeping required waits for network/permissions/animations.
+9. **Fast Form Testing:** Identify all form fields and validation rules once, execute invalid input combinations efficiently, verify validations, then execute valid submission and verify saved data.
+10. **Failure Handling:** On failure, capture a screenshot, inspect actual state, distinguish app defect vs. automation failure, and retry only with new evidence.
+11. **Execution Time Monitoring:** Measure actual time spent across screenshot acquisition, AI analysis, tool-call prep, Maestro execution, permissions, and app waits in `Execution Log` (Sheet 7), optimizing the largest bottleneck without ever under-reporting actual duration.
+12. **Final Rule:** Prioritize fewer unnecessary screenshots, fewer AI reasoning cycles, fewer tool calls, reusable Maestro flows, batched actions, reused permission states, and evidence-based verification without sacrificing correctness or coverage.
 
 ---
 
