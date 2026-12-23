@@ -79,6 +79,16 @@ export default function CreatorStudioPage() {
   const [videoDims, setVideoDims] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoUrlFallback, setVideoUrlFallback] = useState('');
+  // Optional Paid Prompt Pack state
+  const [promptOpen, setPromptOpen] = useState(false);
+  const [promptTitle, setPromptTitle] = useState('');
+  const [promptPriceMinor, setPromptPriceMinor] = useState(4900);
+  const [promptPreview, setPromptPreview] = useState('');
+  const [promptFull, setPromptFull] = useState('');
+  const [promptNeg, setPromptNeg] = useState('');
+  const [promptSeed, setPromptSeed] = useState('');
+  const [promptCamera, setPromptCamera] = useState('');
+  const [promptAudio, setPromptAudio] = useState('');
 
   const loadCreatorData = useCallback(async () => {
     if (!token || !user || (user.role !== 'creator' && user.role !== 'admin')) return;
@@ -934,6 +944,143 @@ export default function CreatorStudioPage() {
               </button>
             </div>
           </form>
+
+          {/* Optional Paid Prompt Pack Publisher (80% Creator / 20% Platform) */}
+          <div className="lg:col-span-2 rounded-2xl border border-stoneBorder bg-white p-6">
+            <button
+              type="button"
+              onClick={() => setPromptOpen((p) => !p)}
+              className="flex w-full items-center justify-between text-left"
+            >
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-petrol">
+                  Optional • You Keep 80%
+                </span>
+                <h2 className="font-serif text-xl font-semibold text-ink">
+                  Sell Director’s Prompt Pack for Your Series
+                </h2>
+              </div>
+              <span className="rounded-lg border border-stoneBorder px-3 py-1 text-xs font-semibold text-ink">
+                {promptOpen ? 'Hide' : 'Configure Prompt Pack'}
+              </span>
+            </button>
+
+            {promptOpen && (
+              <form
+                className="mt-5 grid gap-4 border-t border-stoneBorder pt-5 sm:grid-cols-2"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!token || !selectedSeriesId) return;
+                  setError('');
+                  setMessage('');
+                  try {
+                    await apiFetch('/api/prompts', {
+                      method: 'POST',
+                      token,
+                      body: JSON.stringify({
+                        seriesId: selectedSeriesId,
+                        title: promptTitle,
+                        priceMinor: promptPriceMinor,
+                        previewText: promptPreview,
+                        fullPromptText: promptFull,
+                        negativePrompt: promptNeg,
+                        characterSeed: promptSeed,
+                        cameraSettings: promptCamera,
+                        audioCue: promptAudio,
+                        aiTools: enrollTools,
+                      }),
+                    });
+                    setMessage('Director’s Prompt Pack published! Viewers can unlock it in Behind the Prompt.');
+                    setPromptOpen(false);
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'Failed to save prompt pack');
+                  }
+                }}
+              >
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-ink">Pack Title</label>
+                  <input
+                    required
+                    value={promptTitle}
+                    onChange={(e) => setPromptTitle(e.target.value)}
+                    placeholder="e.g., Jaipur Clockwork Brass Lighting & Scene Prompts"
+                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-ink">Price (₹)</label>
+                  <select
+                    value={promptPriceMinor}
+                    onChange={(e) => setPromptPriceMinor(Number(e.target.value))}
+                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm"
+                  >
+                    <option value={0}>Free (₹0)</option>
+                    <option value={2900}>₹29</option>
+                    <option value={4900}>₹49 (Recommended)</option>
+                    <option value={9900}>₹99</option>
+                    <option value={19900}>₹199</option>
+                    <option value={49900}>₹499</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-ink">
+                    Public Preview Teaser (Shown before purchase)
+                  </label>
+                  <input
+                    required
+                    value={promptPreview}
+                    onChange={(e) => setPromptPreview(e.target.value)}
+                    placeholder="Includes 12 scene prompts, locked character seed & lighting setup..."
+                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-ink">
+                    Full Scene Prompt (40+ chars • Locked until purchased)
+                  </label>
+                  <textarea
+                    required
+                    rows={3}
+                    value={promptFull}
+                    onChange={(e) => setPromptFull(e.target.value)}
+                    placeholder="Macro cinematic shot inside an Old Jaipur workshop at golden hour..."
+                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 font-mono text-xs"
+                  />
+                </div>
+                <input
+                  value={promptNeg}
+                  onChange={(e) => setPromptNeg(e.target.value)}
+                  placeholder="Negative Prompt (15+ chars)"
+                  className="rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs"
+                />
+                <input
+                  value={promptSeed}
+                  onChange={(e) => setPromptSeed(e.target.value)}
+                  placeholder="Character Seed / Ref ID"
+                  className="rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs"
+                />
+                <input
+                  value={promptCamera}
+                  onChange={(e) => setPromptCamera(e.target.value)}
+                  placeholder="Camera / Lens Settings"
+                  className="rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs"
+                />
+                <input
+                  value={promptAudio}
+                  onChange={(e) => setPromptAudio(e.target.value)}
+                  placeholder="Audio / Voice Cue"
+                  className="rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs"
+                />
+                <button
+                  type="submit"
+                  disabled={!selectedSeriesId}
+                  className="sm:col-span-2 rounded-xl bg-terracotta py-2.5 text-sm font-semibold text-white hover:bg-terracottaHover"
+                >
+                  Save &amp; Attach Prompt Pack
+                </button>
+              </form>
+            )}
+          </div>
         </div>
       )}
     </div>

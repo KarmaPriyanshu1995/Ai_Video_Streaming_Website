@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -19,6 +19,27 @@ export function AccountScreen({ navigation }: { navigation: any }) {
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState('');
   const [policyModal, setPolicyModal] = useState<{ title: string; body: string } | null>(null);
+  const [purchasedPrompts, setPurchasedPrompts] = useState<
+    Array<{
+      _id: string;
+      promptPackId?: {
+        _id: string;
+        title: string;
+        fullPromptText?: string;
+        seriesId?: { slug?: string; title?: string };
+      };
+    }>
+  >([]);
+
+  useEffect(() => {
+    if (!token) {
+      setPurchasedPrompts([]);
+      return;
+    }
+    apiFetch<{ purchases: typeof purchasedPrompts }>('/api/prompts/my-purchases', { token })
+      .then((res) => setPurchasedPrompts(res.purchases || []))
+      .catch(() => {});
+  }, [token]);
 
   const signInDemo = async (demoEmail: string) => {
     try {
@@ -239,6 +260,39 @@ export function AccountScreen({ navigation }: { navigation: any }) {
           ) : (
             <Text style={[typography.body, { marginTop: 6 }]}>
               Episodes you unlock with ads or daily passes appear here.
+            </Text>
+          )}
+        </View>
+
+        {/* Purchased Prompt Packs */}
+        <View style={styles.sectionCard}>
+          <Text style={typography.h3}>
+            Purchased Prompt Packs ({purchasedPrompts.length})
+          </Text>
+          {purchasedPrompts.length > 0 ? (
+            purchasedPrompts.map((p) => (
+              <Pressable
+                key={p._id}
+                style={styles.cwRow}
+                onPress={() =>
+                  Alert.alert(
+                    p.promptPackId?.title || 'Prompt Pack',
+                    p.promptPackId?.fullPromptText || 'Unlocked prompt'
+                  )
+                }
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.cwTitle}>{p.promptPackId?.title || 'Prompt Pack'}</Text>
+                  <Text style={typography.caption}>
+                    {p.promptPackId?.seriesId?.title || 'Tap to view full prompt'}
+                  </Text>
+                </View>
+                <Ionicons name="document-text-outline" size={18} color={colors.petrol} />
+              </Pressable>
+            ))
+          ) : (
+            <Text style={[typography.body, { marginTop: 6 }]}>
+              Director’s Prompt Packs you unlock appear here.
             </Text>
           )}
         </View>

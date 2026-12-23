@@ -10,6 +10,7 @@ import { PayoutRequest } from './models/PayoutRequest.js';
 import { AnalyticsEvent } from './models/AnalyticsEvent.js';
 import { AdvertiserAccount } from './models/AdvertiserAccount.js';
 import { ReelItem } from './models/ReelItem.js';
+import { PromptPack } from './models/PromptPack.js';
 
 // Public domain / sample creative-commons MP4s for instant MVP playback
 const SAMPLE_VIDEO_1 = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4';
@@ -373,6 +374,23 @@ export async function seedDatabaseIfEmpty() {
       commentsCount: 28,
     },
   ]);
+
+  await PromptPack.create({
+    creatorId: creator1._id,
+    seriesId: s2._id,
+    title: 'Jaipur Clockwork — Complete Scene & Brass Lighting Prompt Pack',
+    aiTools: ['Kling', 'Suno', 'Midjourney'],
+    previewText:
+      'Includes 12 scene prompts, locked watchmaker character seed, warm amber brass lighting LUTs, and Suno ticking-score cues.',
+    fullPromptText:
+      'Macro cinematic shot inside a heritage Old Jaipur horology workshop at golden hour, intricate brass pocket-watch escapement gears spinning in shallow depth of field, warm amber dust motes, anamorphic 35mm lens, slow push-in dolly motion --ar 16:9 --stylize 250',
+    negativePrompt:
+      'modern neon, plastic textures, warped fingers, extra gears floating, oversaturated HDR, stock photo look',
+    characterSeed: 'horologist-aarav-seed-88412',
+    cameraSettings: '{"lens":"35mm Anamorphic","motion":"Slow Push-In","aspectRatio":"16:9"}',
+    audioCue: 'Ticking mechanical escapement at 92 BPM layered with soft sitar drone',
+    priceMinor: 4900, // ₹49
+  });
 
   console.log('[seed] Seeded admin, creators, viewer, 4 webseries, 8 episodes, CMS, offers, payouts, and analytics.');
   void admin;

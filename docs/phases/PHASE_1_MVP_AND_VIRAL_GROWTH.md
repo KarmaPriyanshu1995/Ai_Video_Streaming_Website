@@ -31,3 +31,28 @@
 
 ## 5. Unified Option A Authentication
 - **1 Login = 3 Capabilities:** Single account supports **Viewer**, **Creator Studio** (`isCreatorEnrolled`), and **Business Ad Manager** (`isAdvertiserEnrolled`) independently.
+
+---
+
+## 6. Creator AI Prompt Marketplace — "Director's Prompt Notes" (16-Agent R&D Spec)
+
+> **Design Principle (Genuine Cinema, Zero Ad-Spam Feel):** StoryLoom never looks like an ad marketplace. Browse, Reels, and Video Playback remain 100% uninterrupted cinema. Paid Prompt Packs live **exclusively** inside the existing collapsed **"Behind the Prompt & AI Stack ▼"** drawer (Series Detail) and a quiet `petrol` **"Director's Notes"** link (Reels), styled like MUBI/Criterion director notes.
+
+### 6.1 Revenue Model & Creator Pricing (`80% Creator / 20% Platform`)
+- **Creator-Set Pricing:** Creators attach an optional Prompt Pack when publishing a Series or Episode and choose `Free` or any price tier (`₹29`, `₹49`, `₹99`, `₹199`, `₹499`, `₹999` — `₹29` min prevents low-effort spam).
+- **80/20 Split:** **80%** goes to the Creator (`CreatorLedger` `sourceChannel: 'prompt_sale'`, 7-day hold + PAN/TDS KYC) and **20%** to StoryLoom as platform revenue.
+- **Dual-Rail Store-Compliant Checkout:**
+  - **Website (`apps/web`):** Direct INR checkout via existing **Razorpay** (`/api/payments/razorpay/*`, `purpose: 'prompt_pack'`).
+  - **Mobile (`apps/mobile`):** Unlock using **Promo Coins** (earned from Tier-3 Scratch Cards) in MVP / **Apple & Google IAP** (`StoreKit 2` / `Play Billing`) in Phase 2—never in-app Razorpay, ensuring 100% Apple 3.1.1 & Google Play compliance—plus **Restore Purchases** & **Purchased Prompts** in `AccountScreen`.
+
+### 6.2 Structured Prompt Pack Format & Anti-Leak Security
+- **5-Part Production Recipe (Quality Gate `>= 85/100`):** Creators fill **Scene Prompt** (`>=40` chars), **Negative Prompt** (`>=15` chars), **Character Seed / Reference**, **Camera & Lighting** (`16:9` / `9:16`), and **Audio / Voice Cue**—no 1-line filler allowed.
+- **Server-Side Redaction & Anti-Leak:**
+  - `PromptPack` + `PromptPurchase` (unique `{ buyerUserId, promptPackId }`).
+  - Public/preview `GET /api/prompts/series/:seriesId` strictly omits `fullPromptText` and `cameraSettings` unless the user has purchased the pack, is the creator, or `priceMinor === 0`.
+  - Buyer exports embed an invisible zero-width Unicode fingerprint (`userId`/`orderId`) to trace leaks, and digital refunds lock once `firstAccessedAt` is recorded.
+
+### 6.3 Cross-Platform Execution Plan (Web + Mobile + API)
+- **API (`apps/api`):** `PromptPack.js`, `PromptPurchase.js`, `routes/prompts.js` (`POST /api/prompts`, `GET /api/prompts/series/:seriesId`, `POST /api/prompts/:id/purchase`), and `PaymentOrder` `purpose: 'prompt_pack'`.
+- **Web (`apps/web`):** Collapsible *"Sell Prompt Pack (Optional)"* section in Creator Studio (`creator/page.tsx`) + *"Director's Prompt Notes"* unlock card in `series/[slug]/page.tsx` + SEO-safe preview metadata (never exposing paid prompt text to crawlers).
+- **Mobile (`apps/mobile`):** *"Attach Prompt Pack"* in `CreatorScreen.tsx`, *"Director's Prompt Notes"* card in `SeriesDetailScreen.tsx`, and *"Purchased Prompts"* library in `AccountScreen.tsx`.

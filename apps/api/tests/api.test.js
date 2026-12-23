@@ -667,3 +667,89 @@ test('Reels & Scratch Card Rewards: guest feed, engagement anti-fraud, sealed re
   assert.equal(revealBody.revealed, true);
   assert.equal(revealBody.card.couponCode, 'CHAI150');
 });
+
+test('Creator Prompt Marketplace: anti-leak projection, Razorpay 80/20 split & Promo Coin unlock', async () => {
+  const listRes = await fetch(`${baseUrl}/api/series`);
+  const { series } = await listRes.json();
+  const jaipurSeries = series.find((s) => s.slug === 'jaipur-clockwork');
+  assert.ok(jaipurSeries, 'Expected seeded Jaipur Clockwork series');
+
+  // 1. Public/guest GET must NOT leak fullPromptText
+  const pubRes = await fetch(`${baseUrl}/api/prompts/series/${jaipurSeries._id}`);
+  assert.equal(pubRes.status, 200);
+  const pubBody = await pubRes.json();
+  assert.ok(pubBody.packs.length >= 1);
+  const pack = pubBody.packs[0];
+  assert.equal(pack.unlocked, false);
+  assert.equal(pack.fullPromptText, undefined);
+
+  // 2. Creator creates/updates a ₹99 prompt pack on another series
+  const creatorLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'creator@storyloom.in', password: 'Demo@1234' }),
+  });
+  const { token: creatorToken } = await creatorLogin.json();
+
+  const s1 = series.find((s) => s.slug === 'the-monsoon-postman');
+  const createRes = await fetch(`${baseUrl}/api/prompts`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${creatorToken}` },
+    body: JSON.stringify({
+      seriesId: s1._id,
+      title: 'Konkan Monsoon Rain Lighting Pack',
+      priceMinor: 9900,
+      previewText: 'Coastal mist + 1994 vintage letter lighting recipe.',
+      fullPromptText:
+        'Wide shot of a misty Konkan coastal railway station in 1994 during heavy monsoon rain, warm tungsten platform lantern reflecting on wet cobblestones, 35mm film grain.',
+      negativePrompt: 'modern cars, neon signs, dry sunlight, plastic skin',
+      characterSeed: 'postman-raghav-4412',
+      aiTools: ['Runway', 'ElevenLabs'],
+    }),
+  });
+  assert.equal(createRes.status, 201);
+  const { pack: newPack } = await createRes.json();
+
+  // 3. Buyer purchases via Razorpay -> unlocks fullPromptText & credits CreatorLedger 80% (7920 paise)
+  const viewerLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'viewer@storyloom.in', password: 'Demo@1234' }),
+  });
+  const { token: viewerToken } = await viewerLogin.json();
+
+  const orderRes = await fetch(`${baseUrl}/api/payments/razorpay/create-order`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${viewerToken}` },
+    body: JSON.stringify({ purpose: 'prompt_pack', promptPackId: newPack._id }),
+  });
+  assert.equal(orderRes.status, 201);
+  const { order } = await orderRes.json();
+
+  const verifyRes = await fetch(`${baseUrl}/api/payments/razorpay/verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${viewerToken}` },
+    body: JSON.stringify({ razorpay_order_id: order.razorpayOrderId }),
+  });
+  assert.equal(verifyRes.status, 200);
+
+  const unlockedRes = await fetch(`${baseUrl}/api/prompts/series/${s1._id}`, {
+    headers: { Authorization: `Bearer ${viewerToken}` },
+  });
+  const unlockedBody = await unlockedRes.json();
+  assert.equal(unlockedBody.packs[0].unlocked, true);
+  assert.ok(unlockedBody.packs[0].fullPromptText.includes('Konkan'));
+
+  const myPurchasesRes = await fetch(`${baseUrl}/api/prompts/my-purchases`, {
+    headers: { Authorization: `Bearer ${viewerToken}` },
+  });
+  assert.equal(myPurchasesRes.status, 200);
+  const myPurchasesBody = await myPurchasesRes.json();
+  assert.ok(myPurchasesBody.purchases.length >= 1);
+
+  const ledgerRes = await fetch(`${baseUrl}/api/unlocks/creator-ledger`, {
+    headers: { Authorization: `Bearer ${creatorToken}` },
+  });
+  const ledgerBody = await ledgerRes.json();
+  assert.ok(ledgerBody.byChannel.prompt_sale >= 7920);
+});

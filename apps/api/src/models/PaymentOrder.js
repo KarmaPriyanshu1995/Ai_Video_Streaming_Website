@@ -10,7 +10,7 @@ const paymentOrderSchema = new mongoose.Schema(
     },
     purpose: {
       type: String,
-      enum: ['ad_wallet', 'coin_pack', 'weekend_pass', 'monthly_vip'],
+      enum: ['ad_wallet', 'coin_pack', 'weekend_pass', 'monthly_vip', 'prompt_pack'],
       required: true,
     },
     amountMinor: { type: Number, required: true, min: 100 }, // INR Paise
@@ -27,6 +27,7 @@ const paymentOrderSchema = new mongoose.Schema(
     meta: {
       businessName: { type: String, default: '' },
       city: { type: String, default: '' },
+      promptPackId: { type: String, default: '' },
     },
   },
   { timestamps: true }

@@ -3,6 +3,9 @@ import express from 'express';
 import { env } from '../config/env.js';
 import { PaymentOrder } from '../models/PaymentOrder.js';
 import { AdvertiserAccount } from '../models/AdvertiserAccount.js';
+import { PromptPack } from '../models/PromptPack.js';
+import { PromptPurchase } from '../models/PromptPurchase.js';
+import { CreatorLedger } from '../models/CreatorLedger.js';
 import { User } from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
 
@@ -31,14 +34,33 @@ router.post('/razorpay/create-order', requireAuth, async (req, res) => {
       amountMinor = 9900,
       businessName = '',
       city = '',
+      promptPackId = '',
     } = req.body || {};
 
-    const allowedPurposes = ['ad_wallet', 'coin_pack', 'weekend_pass', 'monthly_vip'];
+    const allowedPurposes = [
+      'ad_wallet',
+      'coin_pack',
+      'weekend_pass',
+      'monthly_vip',
+      'prompt_pack',
+    ];
     if (!allowedPurposes.includes(purpose)) {
       return res.status(400).json({ error: 'Invalid payment purpose' });
     }
 
-    const amt = Math.round(Number(amountMinor));
+    let finalAmt = Math.round(Number(amountMinor));
+    if (purpose === 'prompt_pack') {
+      if (!promptPackId) {
+        return res.status(400).json({ error: 'promptPackId is required' });
+      }
+      const pack = await PromptPack.findById(promptPackId).lean();
+      if (!pack || pack.status !== 'active' || pack.priceMinor < 2900) {
+        return res.status(404).json({ error: 'Paid prompt pack not found' });
+      }
+      finalAmt = pack.priceMinor;
+    }
+
+    const amt = finalAmt;
     if (!Number.isFinite(amt) || amt < 1000) {
       return res.status(400).json({ error: 'Minimum payment amount is ₹10' });
     }
@@ -91,7 +113,11 @@ router.post('/razorpay/create-order', requireAuth, async (req, res) => {
       razorpayOrderId,
       mode,
       status: 'created',
-      meta: { businessName: String(businessName || ''), city: String(city || '') },
+      meta: {
+        businessName: String(businessName || ''),
+        city: String(city || ''),
+        promptPackId: String(promptPackId || ''),
+      },
     });
 
     return res.status(201).json({
@@ -166,6 +192,53 @@ async function fulfillOrder(order, paymentId) {
       .select('-passwordHash')
       .lean();
     return { user };
+  }
+
+  if (order.purpose === 'prompt_pack' && order.meta?.promptPackId) {
+    const pack = await PromptPack.findById(order.meta.promptPackId).lean();
+    if (pack) {
+      await PromptPurchase.updateOne(
+        { buyerUserId: order.userId, promptPackId: pack._id },
+        {
+          $setOnInsert: {
+            buyerUserId: order.userId,
+            promptPackId: pack._id,
+            creatorId: pack.creatorId,
+            paymentMethod: 'razorpay',
+            paymentOrderId: order._id,
+            priceMinor: order.amountMinor,
+            status: 'completed',
+            firstAccessedAt: new Date(),
+          },
+        },
+        { upsert: true }
+      );
+      await PromptPack.updateOne({ _id: pack._id }, { $inc: { salesCount: 1 } });
+
+      // 80% Creator / 20% StoryLoom split
+      if (String(pack.creatorId) !== String(order.userId)) {
+        const creatorShare = Math.round(order.amountMinor * 0.8);
+        await CreatorLedger.updateOne(
+          { idempotencyKey: `prompt_rzp:${order._id}` },
+          {
+            $setOnInsert: {
+              entryGroupId: `grp_prompt_${order._id}`,
+              creatorId: pack.creatorId,
+              seriesId: pack.seriesId,
+              sourceChannel: 'prompt_sale',
+              direction: 'credit',
+              amountMinor: creatorShare,
+              status: 'pending',
+              availableAt: new Date(Date.now() + 7 * 86400000),
+              idempotencyKey: `prompt_rzp:${order._id}`,
+              note: `Prompt pack sale (${pack.title})`,
+            },
+          },
+          { upsert: true }
+        );
+      }
+      return { promptPackId: pack._id, unlocked: true };
+    }
   }
 
   return {};

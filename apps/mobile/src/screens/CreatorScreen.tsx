@@ -61,6 +61,12 @@ export function CreatorScreen({ navigation }: { navigation: any }) {
   const [videoAsset, setVideoAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [videoUrlFallback, setVideoUrlFallback] = useState('');
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  // Prompt Pack state
+  const [promptTitle, setPromptTitle] = useState('');
+  const [promptPriceMinor, setPromptPriceMinor] = useState(4900);
+  const [promptPreview, setPromptPreview] = useState('');
+  const [promptFull, setPromptFull] = useState('');
+  const [promptSeed, setPromptSeed] = useState('');
 
   const loadMine = async () => {
     if (!token || !user || (user.role !== 'creator' && user.role !== 'admin')) return;
@@ -588,6 +594,107 @@ export function CreatorScreen({ navigation }: { navigation: any }) {
 
               <Pressable style={styles.primaryBtn} onPress={handleUploadEpisode}>
                 <Text style={styles.primaryBtnText}>Upload Episode</Text>
+              </Pressable>
+            </View>
+
+            {/* Section 3: Sell Director's Prompt Pack */}
+            <View style={[styles.card, { marginTop: 14 }]}>
+              <Text style={typography.h3}>3. Sell Prompt Pack (Optional • 80% Share)</Text>
+              <TextInput
+                placeholder="Pack Title (e.g., Brass Workshop Prompts)"
+                placeholderTextColor={colors.inkLight}
+                value={promptTitle}
+                onChangeText={setPromptTitle}
+                style={styles.input}
+              />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>
+                {[
+                  { label: 'Free', val: 0 },
+                  { label: '₹29', val: 2900 },
+                  { label: '₹49', val: 4900 },
+                  { label: '₹99', val: 9900 },
+                  { label: '₹199', val: 19900 },
+                ].map((tier) => (
+                  <Pressable
+                    key={tier.val}
+                    onPress={() => setPromptPriceMinor(tier.val)}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      borderRadius: 8,
+                      borderWidth: 1,
+                      borderColor:
+                        promptPriceMinor === tier.val ? colors.petrol : colors.border,
+                      backgroundColor:
+                        promptPriceMinor === tier.val ? colors.petrol : colors.surface,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '700',
+                        color: promptPriceMinor === tier.val ? '#FFFFFF' : colors.ink,
+                      }}
+                    >
+                      {tier.label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+              <TextInput
+                placeholder="Public preview teaser..."
+                placeholderTextColor={colors.inkLight}
+                value={promptPreview}
+                onChangeText={setPromptPreview}
+                style={styles.input}
+              />
+              <TextInput
+                placeholder="Full Scene Prompt (40+ chars • locked until bought)"
+                placeholderTextColor={colors.inkLight}
+                value={promptFull}
+                onChangeText={setPromptFull}
+                multiline
+                style={[styles.input, { minHeight: 72 }]}
+              />
+              <TextInput
+                placeholder="Character Seed / Camera Settings"
+                placeholderTextColor={colors.inkLight}
+                value={promptSeed}
+                onChangeText={setPromptSeed}
+                style={styles.input}
+              />
+              <Pressable
+                style={[styles.primaryBtn, { backgroundColor: colors.petrol }]}
+                onPress={async () => {
+                  if (!token || !selectedSeriesId) {
+                    Alert.alert('Select a series first');
+                    return;
+                  }
+                  try {
+                    await apiFetch('/api/prompts', {
+                      method: 'POST',
+                      token,
+                      body: JSON.stringify({
+                        seriesId: selectedSeriesId,
+                        title: promptTitle,
+                        priceMinor: promptPriceMinor,
+                        previewText: promptPreview,
+                        fullPromptText: promptFull,
+                        characterSeed: promptSeed,
+                        aiTools: aiStack,
+                      }),
+                    });
+                    Alert.alert('Published!', 'Director’s Prompt Pack attached to your series.');
+                    setPromptTitle('');
+                    setPromptPreview('');
+                    setPromptFull('');
+                    setPromptSeed('');
+                  } catch (err) {
+                    Alert.alert('Error', err instanceof Error ? err.message : 'Failed to save');
+                  }
+                }}
+              >
+                <Text style={styles.primaryBtnText}>Save Prompt Pack</Text>
               </Pressable>
             </View>
           </View>

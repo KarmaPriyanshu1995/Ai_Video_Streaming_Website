@@ -42,6 +42,22 @@ export function SeriesDetailScreen({ route, navigation }: { route: any; navigati
   const [reportDetails, setReportDetails] = useState('');
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [showPromptNote, setShowPromptNote] = useState(false);
+  const [promptPacks, setPromptPacks] = useState<
+    Array<{
+      _id: string;
+      title: string;
+      aiTools: string[];
+      previewText: string;
+      priceMinor: number;
+      promoCoinsCost: number;
+      unlocked: boolean;
+      fullPromptText?: string;
+      negativePrompt?: string;
+      characterSeed?: string;
+      cameraSettings?: string;
+      audioCue?: string;
+    }>
+  >([]);
   const videoRef = useRef<Video | null>(null);
 
   useEffect(() => {
@@ -72,6 +88,9 @@ export function SeriesDetailScreen({ route, navigation }: { route: any; navigati
       setSelectedSeason((prev) => (seasonList.includes(prev) ? prev : seasonList[0]));
 
       navigation.setOptions({ title: res.series.title });
+      apiFetch<{ packs: typeof promptPacks }>(`/api/prompts/series/${res.series._id}`, { token })
+        .then((p) => setPromptPacks(p.packs || []))
+        .catch(() => setPromptPacks([]));
 
       setActiveEp((prev) => {
         if (prev) {
@@ -316,7 +335,7 @@ export function SeriesDetailScreen({ route, navigation }: { route: any; navigati
           </View>
         </View>
 
-        {series.behindThePrompt ? (
+        {series.behindThePrompt || promptPacks.length > 0 ? (
           <View style={{ marginTop: 10 }}>
             <Pressable onPress={() => setShowPromptNote((p) => !p)}>
               <Text style={{ fontSize: 12, fontWeight: '700', color: colors.petrol }}>
@@ -324,7 +343,88 @@ export function SeriesDetailScreen({ route, navigation }: { route: any; navigati
               </Text>
             </Pressable>
             {showPromptNote && (
-              <Text style={[typography.caption, { marginTop: 6 }]}>{series.behindThePrompt}</Text>
+              <View style={{ marginTop: 8, gap: 10 }}>
+                {series.behindThePrompt ? (
+                  <Text style={typography.caption}>{series.behindThePrompt}</Text>
+                ) : null}
+                {promptPacks.map((pack) => (
+                  <View
+                    key={pack._id}
+                    style={{
+                      backgroundColor: colors.sand,
+                      borderRadius: 12,
+                      padding: 12,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                    }}
+                  >
+                    <Text style={{ fontSize: 10, fontWeight: '700', color: colors.petrol }}>
+                      DIRECTOR’S PROMPT NOTES
+                    </Text>
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: colors.ink, marginTop: 2 }}>
+                      {pack.title}
+                    </Text>
+                    <Text style={[typography.caption, { marginTop: 4 }]}>{pack.previewText}</Text>
+
+                    {pack.unlocked && pack.fullPromptText ? (
+                      <View
+                        style={{
+                          marginTop: 8,
+                          backgroundColor: colors.surface,
+                          borderRadius: 8,
+                          padding: 10,
+                        }}
+                      >
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: colors.ink }}>
+                          Scene Prompt:
+                        </Text>
+                        <Text style={{ fontSize: 11, color: colors.inkMuted, marginTop: 2 }}>
+                          {pack.fullPromptText}
+                        </Text>
+                        {pack.characterSeed ? (
+                          <Text style={{ fontSize: 11, color: colors.inkMuted, marginTop: 4 }}>
+                            Seed: {pack.characterSeed}
+                          </Text>
+                        ) : null}
+                      </View>
+                    ) : (
+                      <Pressable
+                        onPress={() =>
+                          requireAuthAction(async (authToken) => {
+                            try {
+                              await apiFetch(`/api/prompts/${pack._id}/unlock-coins`, {
+                                method: 'POST',
+                                token: authToken,
+                              });
+                              await load();
+                              Alert.alert('Unlocked!', 'Director’s Prompt Pack is now unlocked.');
+                            } catch (err) {
+                              Alert.alert(
+                                'Promo Coins Needed',
+                                err instanceof Error ? err.message : 'Could not unlock'
+                              );
+                            }
+                          })
+                        }
+                        style={{
+                          marginTop: 10,
+                          backgroundColor: colors.petrol,
+                          paddingVertical: 9,
+                          paddingHorizontal: 12,
+                          borderRadius: 10,
+                          alignSelf: 'flex-start',
+                        }}
+                      >
+                        <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>
+                          {pack.priceMinor === 0
+                            ? 'Unlock Free'
+                            : `Unlock with ${pack.promoCoinsCost} Promo Coins`}
+                        </Text>
+                      </Pressable>
+                    )}
+                  </View>
+                ))}
+              </View>
             )}
           </View>
         ) : null}

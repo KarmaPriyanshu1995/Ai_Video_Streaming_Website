@@ -13,7 +13,15 @@ const creatorLedgerSchema = new mongoose.Schema(
     episodeId: { type: mongoose.Schema.Types.ObjectId, ref: 'Episode', default: null },
     sourceChannel: {
       type: String,
-      enum: ['ad_direct', 'ad_fallback', 'growth_pool', 'coin_unlock', 'pass_pool', 'tip'],
+      enum: [
+        'ad_direct',
+        'ad_fallback',
+        'growth_pool',
+        'coin_unlock',
+        'pass_pool',
+        'tip',
+        'prompt_sale',
+      ],
       required: true,
     },
     direction: { type: String, enum: ['credit', 'debit'], default: 'credit' },
