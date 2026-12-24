@@ -752,4 +752,20 @@ test('Creator Prompt Marketplace: anti-leak projection, Razorpay 80/20 split & P
   });
   const ledgerBody = await ledgerRes.json();
   assert.ok(ledgerBody.byChannel.prompt_sale >= 7920);
+
+  // 4. Verify Reels feed embeds redacted promptPack for guests and unlocked fullPromptText for buyer
+  const guestReelsRes = await fetch(`${baseUrl}/api/reels`);
+  const guestReels = await guestReelsRes.json();
+  const s1ReelGuest = guestReels.reels.find((r) => String(r.seriesId?._id) === String(s1._id));
+  assert.ok(s1ReelGuest?.promptPack);
+  assert.equal(s1ReelGuest.promptPack.unlocked, false);
+  assert.equal(s1ReelGuest.promptPack.fullPromptText, undefined);
+
+  const buyerReelsRes = await fetch(`${baseUrl}/api/reels`, {
+    headers: { Authorization: `Bearer ${viewerToken}` },
+  });
+  const buyerReels = await buyerReelsRes.json();
+  const s1ReelBuyer = buyerReels.reels.find((r) => String(r.seriesId?._id) === String(s1._id));
+  assert.equal(s1ReelBuyer.promptPack.unlocked, true);
+  assert.ok(s1ReelBuyer.promptPack.fullPromptText.includes('Konkan'));
 });

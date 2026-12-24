@@ -1,6 +1,8 @@
 import express from 'express';
 import { ReelItem } from '../models/ReelItem.js';
 import { ReelEngagement } from '../models/ReelEngagement.js';
+import { PromptPack } from '../models/PromptPack.js';
+import { PromptPurchase } from '../models/PromptPurchase.js';
 import { User } from '../models/User.js';
 import { optionalAuth, requireAuth } from '../middleware/auth.js';
 
@@ -18,20 +20,71 @@ router.get('/', optionalAuth, async (req, res) => {
       .lean();
 
     let likedSet = new Set();
+    let purchasedPackSet = new Set();
     if (req.user) {
-      const likes = await ReelEngagement.find({
-        userId: req.user._id,
-        action: 'like',
-      })
-        .select('reelId')
-        .lean();
+      const [likes, purchases] = await Promise.all([
+        ReelEngagement.find({
+          userId: req.user._id,
+          action: 'like',
+        })
+          .select('reelId')
+          .lean(),
+        PromptPurchase.find({
+          buyerUserId: req.user._id,
+          status: 'completed',
+        })
+          .select('promptPackId')
+          .lean(),
+      ]);
       likedSet = new Set(likes.map((l) => String(l.reelId)));
+      purchasedPackSet = new Set(purchases.map((p) => String(p.promptPackId)));
     }
 
-    const enriched = reels.map((r) => ({
-      ...r,
-      likedByMe: likedSet.has(String(r._id)),
-    }));
+    const seriesIds = reels.map((r) => r.seriesId?._id).filter(Boolean);
+    const activePacks = await PromptPack.find({
+      seriesId: { $in: seriesIds },
+      status: 'active',
+    }).lean();
+    const packBySeries = new Map();
+    for (const p of activePacks) {
+      if (!packBySeries.has(String(p.seriesId))) {
+        packBySeries.set(String(p.seriesId), p);
+      }
+    }
+
+    const enriched = reels.map((r) => {
+      const rawPack = r.seriesId?._id ? packBySeries.get(String(r.seriesId._id)) : null;
+      let promptPack = null;
+      if (rawPack) {
+        const isOwner = req.user && String(rawPack.creatorId) === String(req.user._id);
+        const isFree = rawPack.priceMinor === 0;
+        const unlocked = Boolean(isOwner || isFree || purchasedPackSet.has(String(rawPack._id)));
+        promptPack = {
+          _id: rawPack._id,
+          title: rawPack.title,
+          aiTools: rawPack.aiTools,
+          previewText: rawPack.previewText,
+          priceMinor: rawPack.priceMinor,
+          promoCoinsCost:
+            rawPack.priceMinor === 0 ? 0 : Math.max(10, Math.round(rawPack.priceMinor / 500)),
+          unlocked,
+          ...(unlocked
+            ? {
+                fullPromptText: rawPack.fullPromptText,
+                negativePrompt: rawPack.negativePrompt,
+                characterSeed: rawPack.characterSeed,
+                cameraSettings: rawPack.cameraSettings,
+                audioCue: rawPack.audioCue,
+              }
+            : {}),
+        };
+      }
+      return {
+        ...r,
+        likedByMe: likedSet.has(String(r._id)),
+        promptPack,
+      };
+    });
 
     return res.json({ reels: enriched });
   } catch {

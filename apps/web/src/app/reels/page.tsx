@@ -7,6 +7,19 @@ import { Gift, Heart, MessageCircle, Play, Share2, Sparkles } from 'lucide-react
 import { apiFetch, resolveMediaUrl } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 
+interface ReelPromptPack {
+  _id: string;
+  title: string;
+  aiTools: string[];
+  previewText: string;
+  priceMinor: number;
+  promoCoinsCost: number;
+  unlocked: boolean;
+  fullPromptText?: string;
+  characterSeed?: string;
+  cameraSettings?: string;
+}
+
 interface ReelItem {
   _id: string;
   title: string;
@@ -19,6 +32,7 @@ interface ReelItem {
   likedByMe?: boolean;
   seriesId?: { _id: string; title: string; slug: string; genre?: string };
   creatorId?: { _id: string; name: string; creatorChannelName?: string };
+  promptPack?: ReelPromptPack | null;
 }
 
 export default function ReelsPage() {
@@ -30,6 +44,8 @@ export default function ReelsPage() {
   const [toast, setToast] = useState('');
   const [commentReelId, setCommentReelId] = useState<string | null>(null);
   const [commentText, setCommentText] = useState('');
+  const [openPromptReelId, setOpenPromptReelId] = useState<string | null>(null);
+  const [buyingPromptId, setBuyingPromptId] = useState<string | null>(null);
   const [mountedAt] = useState(() => Date.now());
 
   useEffect(() => {
@@ -211,7 +227,107 @@ export default function ReelsPage() {
                     <Share2 className="h-3.5 w-3.5 text-terracotta" />
                     <span>{reel.sharesCount} • Share (+5 pts)</span>
                   </button>
+
+                  {reel.promptPack && (
+                    <button
+                      onClick={() =>
+                        setOpenPromptReelId((prev) => (prev === reel._id ? null : reel._id))
+                      }
+                      className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-petrol/30 bg-petrol/5 px-3 py-1.5 text-xs font-semibold text-petrol hover:bg-petrol/10"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>
+                        {reel.promptPack.unlocked
+                          ? 'View Director’s Prompt'
+                          : reel.promptPack.priceMinor === 0
+                            ? 'Director’s Prompt • Free'
+                            : `Director’s Prompt • ₹${(reel.promptPack.priceMinor / 100).toFixed(0)}`}
+                      </span>
+                    </button>
+                  )}
                 </div>
+
+                {openPromptReelId === reel._id && reel.promptPack && (
+                  <div className="mt-3 rounded-2xl border border-stoneBorder bg-alabaster p-4 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-petrol">
+                          Director’s Prompt Notes
+                        </span>
+                        <h3 className="font-serif text-base font-semibold text-ink">
+                          {reel.promptPack.title}
+                        </h3>
+                      </div>
+                      {!reel.promptPack.unlocked && (
+                        <button
+                          disabled={buyingPromptId === reel.promptPack._id}
+                          onClick={async () => {
+                            if (!token) {
+                              router.push('/auth?redirect=/reels');
+                              return;
+                            }
+                            const pack = reel.promptPack!;
+                            setBuyingPromptId(pack._id);
+                            try {
+                              if (pack.priceMinor === 0) {
+                                await apiFetch(`/api/prompts/${pack._id}/unlock-coins`, {
+                                  method: 'POST',
+                                  token,
+                                });
+                              } else {
+                                const { order } = await apiFetch<{
+                                  order: { razorpayOrderId: string };
+                                }>('/api/payments/razorpay/create-order', {
+                                  method: 'POST',
+                                  token,
+                                  body: JSON.stringify({
+                                    purpose: 'prompt_pack',
+                                    promptPackId: pack._id,
+                                    amountMinor: pack.priceMinor,
+                                  }),
+                                });
+                                await apiFetch('/api/payments/razorpay/verify', {
+                                  method: 'POST',
+                                  token,
+                                  body: JSON.stringify({
+                                    razorpay_order_id: order.razorpayOrderId,
+                                  }),
+                                });
+                              }
+                              const refreshed = await apiFetch<{ reels: ReelItem[] }>('/api/reels', {
+                                token,
+                              });
+                              setReels(refreshed.reels || []);
+                              setToast('Director’s Prompt unlocked! You can copy it below.');
+                            } catch (err) {
+                              setToast(err instanceof Error ? err.message : 'Purchase failed');
+                            } finally {
+                              setBuyingPromptId(null);
+                            }
+                          }}
+                          className="rounded-xl bg-petrol px-3.5 py-2 text-xs font-semibold text-white hover:bg-petrol/90 disabled:opacity-60"
+                        >
+                          {buyingPromptId === reel.promptPack._id
+                            ? 'Unlocking...'
+                            : reel.promptPack.priceMinor === 0
+                              ? 'Unlock Free'
+                              : `Buy Prompt • ₹${(reel.promptPack.priceMinor / 100).toFixed(0)}`}
+                        </button>
+                      )}
+                    </div>
+                    <p className="mt-1.5 text-inkMuted">{reel.promptPack.previewText}</p>
+                    {reel.promptPack.unlocked && reel.promptPack.fullPromptText && (
+                      <div className="mt-3 rounded-xl border border-stoneBorder bg-white p-3 font-mono text-[11px] text-ink">
+                        {reel.promptPack.fullPromptText}
+                        {reel.promptPack.characterSeed ? (
+                          <p className="mt-2 font-sans text-inkMuted">
+                            <strong>Seed:</strong> {reel.promptPack.characterSeed}
+                          </p>
+                        ) : null}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {commentReelId === reel._id && (
                   <div className="mt-3 flex gap-2">

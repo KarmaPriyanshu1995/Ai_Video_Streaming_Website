@@ -642,6 +642,17 @@ export function CreatorScreen({ navigation }: { navigation: any }) {
                 ))}
               </View>
               <TextInput
+                placeholder="Or enter custom ₹ price (0 or 29–999)"
+                placeholderTextColor={colors.inkLight}
+                keyboardType="numeric"
+                value={String(Math.round(promptPriceMinor / 100))}
+                onChangeText={(txt) => {
+                  const r = Math.max(0, Math.min(999, Number(txt.replace(/[^0-9]/g, '')) || 0));
+                  setPromptPriceMinor(r * 100);
+                }}
+                style={styles.input}
+              />
+              <TextInput
                 placeholder="Public preview teaser..."
                 placeholderTextColor={colors.inkLight}
                 value={promptPreview}

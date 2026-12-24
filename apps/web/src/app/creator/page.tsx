@@ -1008,19 +1008,37 @@ export default function CreatorStudioPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-ink">Price (₹)</label>
-                  <select
-                    value={promptPriceMinor}
-                    onChange={(e) => setPromptPriceMinor(Number(e.target.value))}
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm"
-                  >
-                    <option value={0}>Free (₹0)</option>
-                    <option value={2900}>₹29</option>
-                    <option value={4900}>₹49 (Recommended)</option>
-                    <option value={9900}>₹99</option>
-                    <option value={19900}>₹199</option>
-                    <option value={49900}>₹499</option>
-                  </select>
+                  <label className="mb-1 block text-xs font-semibold text-ink">
+                    Your Selling Price (₹0 Free or ₹29–₹999)
+                  </label>
+                  <div className="flex flex-wrap items-center gap-1.5 mb-2">
+                    {[0, 2900, 4900, 9900, 19900].map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        onClick={() => setPromptPriceMinor(v)}
+                        className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${
+                          promptPriceMinor === v
+                            ? 'border-petrol bg-petrol text-white'
+                            : 'border-stoneBorder bg-alabaster text-ink'
+                        }`}
+                      >
+                        {v === 0 ? 'Free' : `₹${v / 100}`}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="number"
+                    min={0}
+                    max={999}
+                    value={Math.round(promptPriceMinor / 100)}
+                    onChange={(e) => {
+                      const r = Math.max(0, Math.min(999, Number(e.target.value) || 0));
+                      setPromptPriceMinor(r * 100);
+                    }}
+                    placeholder="Custom ₹ (e.g., 79)"
+                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm"
+                  />
                 </div>
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold text-ink">

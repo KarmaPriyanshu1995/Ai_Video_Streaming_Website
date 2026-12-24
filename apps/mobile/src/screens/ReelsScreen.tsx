@@ -19,6 +19,18 @@ import { apiFetch, resolveMediaUrl } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { colors } from '../theme/tokens';
 
+interface ReelPromptPack {
+  _id: string;
+  title: string;
+  aiTools: string[];
+  previewText: string;
+  priceMinor: number;
+  promoCoinsCost: number;
+  unlocked: boolean;
+  fullPromptText?: string;
+  characterSeed?: string;
+}
+
 interface ReelItem {
   _id: string;
   title: string;
@@ -31,6 +43,7 @@ interface ReelItem {
   likedByMe?: boolean;
   seriesId?: { _id: string; title: string; slug: string; genre?: string };
   creatorId?: { _id: string; name: string; creatorChannelName?: string };
+  promptPack?: ReelPromptPack | null;
 }
 
 const SCREEN_H = Dimensions.get('window').height - 140;
@@ -44,6 +57,7 @@ export function ReelsScreen({ navigation }: { navigation: any }) {
   const [viewerPoints, setViewerPoints] = useState(0);
   const [commentReel, setCommentReel] = useState<ReelItem | null>(null);
   const [commentText, setCommentText] = useState('');
+  const [promptReel, setPromptReel] = useState<ReelItem | null>(null);
   const watchStartRef = useRef<number>(Date.now());
 
   const loadReels = useCallback(async () => {
@@ -175,17 +189,37 @@ export function ReelsScreen({ navigation }: { navigation: any }) {
                   {item.caption}
                 </Text>
 
-                {item.seriesId?.slug && (
-                  <Pressable
-                    style={styles.watchEpBtn}
-                    onPress={() =>
-                      navigation.navigate('SeriesDetail', { slug: item.seriesId!.slug })
-                    }
-                  >
-                    <Ionicons name="play" size={14} color="#FFFFFF" />
-                    <Text style={styles.watchEpText}>Watch Full Ep 1 Free</Text>
-                  </Pressable>
-                )}
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+                  {item.seriesId?.slug && (
+                    <Pressable
+                      style={[styles.watchEpBtn, { marginTop: 0 }]}
+                      onPress={() =>
+                        navigation.navigate('SeriesDetail', { slug: item.seriesId!.slug })
+                      }
+                    >
+                      <Ionicons name="play" size={14} color="#FFFFFF" />
+                      <Text style={styles.watchEpText}>Watch Full Ep 1 Free</Text>
+                    </Pressable>
+                  )}
+                  {item.promptPack && (
+                    <Pressable
+                      style={[
+                        styles.watchEpBtn,
+                        { marginTop: 0, backgroundColor: colors.petrol },
+                      ]}
+                      onPress={() => setPromptReel(item)}
+                    >
+                      <Ionicons name="sparkles" size={13} color="#FFFFFF" />
+                      <Text style={styles.watchEpText}>
+                        {item.promptPack.unlocked
+                          ? 'View Prompt'
+                          : item.promptPack.priceMinor === 0
+                            ? 'Free Prompt'
+                            : `Prompt • ${item.promptPack.promoCoinsCost} Coins`}
+                      </Text>
+                    </Pressable>
+                  )}
+                </View>
               </View>
 
               {/* Right Action Rail */}
@@ -241,6 +275,86 @@ export function ReelsScreen({ navigation }: { navigation: any }) {
               >
                 <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Post (+10 pts)</Text>
               </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Director's Prompt Sheet */}
+      <Modal
+        visible={Boolean(promptReel)}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setPromptReel(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalSheet}>
+            <Text style={{ fontSize: 11, fontWeight: '700', color: colors.petrol }}>
+              DIRECTOR’S PROMPT NOTES
+            </Text>
+            <Text style={[styles.modalTitle, { marginTop: 4 }]}>
+              {promptReel?.promptPack?.title}
+            </Text>
+            <Text style={{ marginTop: 6, fontSize: 13, color: colors.inkMuted }}>
+              {promptReel?.promptPack?.previewText}
+            </Text>
+
+            {promptReel?.promptPack?.unlocked && promptReel.promptPack.fullPromptText ? (
+              <View
+                style={{
+                  marginTop: 12,
+                  backgroundColor: colors.alabaster,
+                  borderRadius: 12,
+                  padding: 12,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                }}
+              >
+                <Text style={{ fontSize: 12, color: colors.ink }}>
+                  {promptReel.promptPack.fullPromptText}
+                </Text>
+                {promptReel.promptPack.characterSeed ? (
+                  <Text style={{ marginTop: 6, fontSize: 11, color: colors.inkMuted }}>
+                    Seed: {promptReel.promptPack.characterSeed}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+
+            <View style={styles.modalActions}>
+              <Pressable onPress={() => setPromptReel(null)} style={styles.cancelBtn}>
+                <Text style={{ color: colors.inkMuted, fontWeight: '600' }}>Close</Text>
+              </Pressable>
+              {promptReel?.promptPack && !promptReel.promptPack.unlocked && (
+                <Pressable
+                  style={styles.postBtn}
+                  onPress={() => {
+                    const pack = promptReel.promptPack!;
+                    requireAuthAction(async (authToken) => {
+                      try {
+                        await apiFetch(`/api/prompts/${pack._id}/unlock-coins`, {
+                          method: 'POST',
+                          token: authToken,
+                        });
+                        await loadReels();
+                        setPromptReel(null);
+                        Alert.alert('Unlocked!', 'Director’s Prompt Pack unlocked.');
+                      } catch (err) {
+                        Alert.alert(
+                          'Promo Coins Needed',
+                          err instanceof Error ? err.message : 'Earn coins in Reels & Rewards'
+                        );
+                      }
+                    });
+                  }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>
+                    {promptReel.promptPack.priceMinor === 0
+                      ? 'Unlock Free'
+                      : `Unlock (${promptReel.promptPack.promoCoinsCost} Coins)`}
+                  </Text>
+                </Pressable>
+              )}
             </View>
           </View>
         </View>
