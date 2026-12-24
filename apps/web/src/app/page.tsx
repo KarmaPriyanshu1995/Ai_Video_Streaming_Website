@@ -208,6 +208,70 @@ export default function HomePage() {
       {/* Interactive 3-Way Unlock Strip + 3s Live Preview */}
       <UnlockPreviewStrip />
 
+      {/* Daylight Editorial Cinema Bento Grid */}
+      <section className="mt-10 grid gap-4 md:grid-cols-12">
+        <Link
+          href="/browse"
+          className="group rounded-2xl border border-stoneBorder bg-white p-6 transition-transform duration-300 hover:-translate-y-0.5 md:col-span-7"
+        >
+          <span className="inline-block rounded-full bg-terracottaSoft px-2.5 py-0.5 text-[11px] font-semibold text-terracotta">
+            Zero-Login Episode 1
+          </span>
+          <h2 className="mt-3 font-serif text-2xl font-semibold tracking-tight text-ink">
+            Press play in 1 tap—no signup wall
+          </h2>
+          <p className="mt-1.5 text-sm text-inkMuted">
+            Every AI webseries opens with a free pilot episode in crisp 16:9 Cinema or 9:16
+            Vertical Micro-Drama format.
+          </p>
+        </Link>
+
+        <Link
+          href="/reels"
+          className="group rounded-2xl border border-stoneBorder bg-white p-6 transition-transform duration-300 hover:-translate-y-0.5 md:col-span-5"
+        >
+          <span className="inline-block rounded-full bg-amberSoft px-2.5 py-0.5 text-[11px] font-semibold text-amberReward">
+            Reels + Scratch Cards
+          </span>
+          <h2 className="mt-3 font-serif text-xl font-semibold tracking-tight text-ink">
+            Watch Reels, earn points &amp; scratch to win
+          </h2>
+          <p className="mt-1.5 text-sm text-inkMuted">
+            Like, share &amp; comment on AI trailers to unlock brand coupons and Promo Coins.
+          </p>
+        </Link>
+
+        <Link
+          href="/rewards"
+          className="group rounded-2xl border border-stoneBorder bg-sand p-6 transition-transform duration-300 hover:-translate-y-0.5 md:col-span-5"
+        >
+          <span className="inline-block rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-ink">
+            3-Way Flexible Unlock
+          </span>
+          <h2 className="mt-3 font-serif text-xl font-semibold tracking-tight text-ink">
+            Watch 1 ad, share with 1 friend, or use a pass
+          </h2>
+          <p className="mt-1.5 text-sm text-inkMuted">
+            No forced monthly subscriptions—unlock chapters your way.
+          </p>
+        </Link>
+
+        <Link
+          href="/creator"
+          className="group rounded-2xl border border-stoneBorder bg-white p-6 transition-transform duration-300 hover:-translate-y-0.5 md:col-span-7"
+        >
+          <span className="inline-block rounded-full bg-petrolSoft px-2.5 py-0.5 text-[11px] font-semibold text-petrol">
+            Filmmaker Prompt Store • 80% Share
+          </span>
+          <h2 className="mt-3 font-serif text-2xl font-semibold tracking-tight text-ink">
+            Sell your Director’s Prompt Notes alongside your series
+          </h2>
+          <p className="mt-1.5 text-sm text-inkMuted">
+            Set your own price (₹29–₹999) for scene prompts, character seeds &amp; camera recipes.
+          </p>
+        </Link>
+      </section>
+
       {/* Continue Watching Rail (for signed-in users) */}
       {user?.continueWatching && user.continueWatching.length > 0 && (
         <section className="mt-10">
