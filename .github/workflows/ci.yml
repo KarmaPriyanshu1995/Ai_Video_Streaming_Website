@@ -28,5 +28,11 @@ jobs:
           ./apps/admin/node_modules/.bin/tsc -p apps/admin/tsconfig.json --noEmit
           ./apps/mobile/node_modules/.bin/tsc -p apps/mobile/tsconfig.json --noEmit
 
+      - name: Build Web
+        run: npm --prefix apps/web run build
+
+      - name: Build Admin
+        run: npm --prefix apps/admin run build
+
       - name: Run API Integration Tests
         run: npm --prefix apps/api test

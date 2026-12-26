@@ -1,11 +1,20 @@
 import express from 'express';
 import rateLimit from 'express-rate-limit';
+import { z } from 'zod';
 import { ReelItem } from '../models/ReelItem.js';
 import { ReelEngagement } from '../models/ReelEngagement.js';
 import { PromptPack } from '../models/PromptPack.js';
 import { PromptPurchase } from '../models/PromptPurchase.js';
 import { User } from '../models/User.js';
 import { optionalAuth, requireAuth } from '../middleware/auth.js';
+
+const engageSchema = z.object({
+  action: z.enum(['like', 'share', 'comment']),
+  // Minimum 10 seconds watch time — 3s was trivially bypassed; this is still client-reported
+  // but raises the friction barrier meaningfully.
+  watchMs: z.number().int().min(10000, 'Watch at least 10 seconds before engaging'),
+  commentText: z.string().max(300).optional().default(''),
+});
 
 const router = express.Router();
 const DAILY_VIEWER_POINTS_CAP = 50;
@@ -115,17 +124,15 @@ router.post('/:id/view', viewRateLimit, async (req, res) => {
 
 // Protected engagement (Like / Share / Comment) -> awards capped Viewer Points
 router.post('/:id/engage', requireAuth, async (req, res) => {
+  let parsed;
   try {
-    const { action, watchMs = 0, commentText = '' } = req.body || {};
-    if (!['like', 'share', 'comment'].includes(action)) {
-      return res.status(400).json({ error: 'Invalid engagement action' });
-    }
+    parsed = engageSchema.parse(req.body);
+  } catch (err) {
+    return res.status(400).json({ error: err.errors?.[0]?.message || 'Invalid engagement input' });
+  }
 
-    if (Number(watchMs) < 3000) {
-      return res.status(400).json({
-        error: 'Watch at least 3 seconds of the Reel before earning engagement points.',
-      });
-    }
+  try {
+    const { action, watchMs, commentText } = parsed;
 
     const reel = await ReelItem.findById(req.params.id);
     if (!reel) {
@@ -133,7 +140,7 @@ router.post('/:id/engage', requireAuth, async (req, res) => {
     }
 
     if (action === 'comment') {
-      const clean = String(commentText || '').trim();
+      const clean = commentText.trim();
       if (clean.length < 15) {
         return res.status(400).json({
           error: 'Meaningful comments must be at least 15 characters to earn points.',

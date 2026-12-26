@@ -191,7 +191,8 @@ test('UGC content reporting and AdMob SSV deduplication work end-to-end', async 
   const reportsBody = await reportsRes.json();
   assert.ok(reportsBody.reports.length >= 1);
 
-  // AdMob SSV callback + replay protection
+  // AdMob SSV: must return 404 when ADMOB_SSV_ENABLED is false (default) — guards against
+  // fake reward-grant attacks before real ECDSA signature verification is wired.
   const viewerLogin = await fetch(`${baseUrl}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -203,15 +204,8 @@ test('UGC content reporting and AdMob SSV deduplication work end-to-end', async 
   const lockedEp = detail.episodes.find((e) => e.accessType !== 'free');
 
   const ssvUrl = `${baseUrl}/api/unlocks/admob-ssv?custom_data=${viewerUser.id}:${lockedEp._id}&transaction_id=tx-test-999`;
-  const firstSsv = await fetch(ssvUrl);
-  assert.equal(firstSsv.status, 200);
-  const firstBody = await firstSsv.json();
-  assert.equal(firstBody.ok, true);
-
-  const dupSsv = await fetch(ssvUrl);
-  assert.equal(dupSsv.status, 200);
-  const dupBody = await dupSsv.json();
-  assert.equal(dupBody.duplicate, true);
+  const ssvRes = await fetch(ssvUrl);
+  assert.equal(ssvRes.status, 404, 'SSV route must be disabled (404) when ADMOB_SSV_ENABLED=false');
 });
 
 test('UX parity: forgot/reset password OTP, profile update, bookmark toggle, and public studio', async () => {
@@ -565,11 +559,11 @@ test('Reels & Scratch Card Rewards: guest feed, engagement anti-fraud, sealed re
   });
   const { token: fanToken } = await regRes.json();
 
-  // Reject < 3s watch
+  // Reject < 10s watch (Zod schema enforces 10 000ms minimum)
   const fastLike = await fetch(`${baseUrl}/api/reels/${reels[0]._id}/engage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${fanToken}` },
-    body: JSON.stringify({ action: 'like', watchMs: 1200 }),
+    body: JSON.stringify({ action: 'like', watchMs: 4000 }),
   });
   assert.equal(fastLike.status, 400);
 
@@ -581,18 +575,19 @@ test('Reels & Scratch Card Rewards: guest feed, engagement anti-fraud, sealed re
   });
   assert.equal(shortComment.status, 400);
 
-  // Valid engagements across 3 seeded reels to accumulate >= 50 pts (like 2 + share 5 + comment 10 = 17/reel * 3 = 51 pts, capped at 50)
+  // Valid engagements across 3 seeded reels (watchMs >= 10 000ms) to accumulate >= 50 pts
+  // (like 2 + share 5 + comment 10 = 17/reel * 3 = 51 pts, capped at 50)
   for (const r of reels.slice(0, 3)) {
     const l = await fetch(`${baseUrl}/api/reels/${r._id}/engage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${fanToken}` },
-      body: JSON.stringify({ action: 'like', watchMs: 4000 }),
+      body: JSON.stringify({ action: 'like', watchMs: 12000 }),
     });
     assert.equal(l.status, 201);
     const s = await fetch(`${baseUrl}/api/reels/${r._id}/engage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${fanToken}` },
-      body: JSON.stringify({ action: 'share', watchMs: 4000 }),
+      body: JSON.stringify({ action: 'share', watchMs: 12000 }),
     });
     assert.equal(s.status, 201);
     const c = await fetch(`${baseUrl}/api/reels/${r._id}/engage`, {
@@ -600,7 +595,7 @@ test('Reels & Scratch Card Rewards: guest feed, engagement anti-fraud, sealed re
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${fanToken}` },
       body: JSON.stringify({
         action: 'comment',
-        watchMs: 4000,
+        watchMs: 12000,
         commentText: 'Amazing cliffhanger episode, waiting for part 2!',
       }),
     });
