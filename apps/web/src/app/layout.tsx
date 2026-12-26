@@ -16,7 +16,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
   return (
     <html lang="en">
-      <body className="min-h-screen bg-alabaster font-sans text-ink flex flex-col">
+      <body suppressHydrationWarning className="min-h-screen bg-alabaster font-sans text-ink flex flex-col">
         {adsenseClient ? (
           <Script
             async
