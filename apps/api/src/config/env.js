@@ -26,4 +26,6 @@ export const env = {
     .filter(Boolean),
   // Set ADMOB_SSV_ENABLED=true only after wiring real ECDSA key verification in the SSV route
   admobSsvEnabled: process.env.ADMOB_SSV_ENABLED === 'true',
+  sentryDsn: process.env.SENTRY_DSN || '',
+  logLevel: process.env.LOG_LEVEL || 'info',
 };

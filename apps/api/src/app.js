@@ -4,6 +4,8 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import mongoose from 'mongoose';
 import { env } from './config/env.js';
+import { logger, httpLogger } from './config/logger.js';
+import { sentryErrorHandler } from './config/sentry.js';
 import { UPLOADS_ROOT } from './middleware/upload.js';
 import authRoutes from './routes/auth.js';
 import seriesRoutes from './routes/series.js';
@@ -21,6 +23,7 @@ import publicRoutes from './routes/public.js';
 export function createApp() {
   const app = express();
 
+  app.use(httpLogger());
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: 'cross-origin' },
@@ -82,8 +85,9 @@ export function createApp() {
   app.use('/api/admin', adminRoutes);
   app.use('/api/public', publicRoutes);
 
+  app.use(sentryErrorHandler());
+
   app.use((err, _req, res, _next) => {
-    console.error('[api error]', err);
     if (err.code === 'LIMIT_FILE_SIZE') {
       return res.status(413).json({ error: 'Uploaded file exceeds maximum allowed size' });
     }
@@ -91,6 +95,9 @@ export function createApp() {
       return res.status(400).json({ error: 'Invalid resource ID' });
     }
     const status = err.status || 500;
+    if (status >= 500) {
+      logger.error({ err, status }, 'Unhandled API error');
+    }
     const message =
       env.isProd && status === 500 ? 'Internal server error' : err.message || 'Internal server error';
     return res.status(status).json({ error: message });
