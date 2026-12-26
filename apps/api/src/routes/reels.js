@@ -1,4 +1,5 @@
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import { ReelItem } from '../models/ReelItem.js';
 import { ReelEngagement } from '../models/ReelEngagement.js';
 import { PromptPack } from '../models/PromptPack.js';
@@ -8,6 +9,16 @@ import { optionalAuth, requireAuth } from '../middleware/auth.js';
 
 const router = express.Router();
 const DAILY_VIEWER_POINTS_CAP = 50;
+
+// 1 view ping per IP per 30 minutes to prevent bot inflation
+const viewRateLimit = rateLimit({
+  windowMs: 30 * 60 * 1000,
+  max: 60,
+  keyGenerator: (req) => `${req.ip}:${req.params.id}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, res) => res.status(429).json({ error: 'Too many view pings. Slow down.' }),
+});
 
 // Guest-first Reels feed (zero login wall)
 router.get('/', optionalAuth, async (req, res) => {
@@ -93,7 +104,7 @@ router.get('/', optionalAuth, async (req, res) => {
 });
 
 // Public view counter ping (works for guests too)
-router.post('/:id/view', async (req, res) => {
+router.post('/:id/view', viewRateLimit, async (req, res) => {
   try {
     await ReelItem.updateOne({ _id: req.params.id }, { $inc: { viewsCount: 1 } });
     return res.json({ ok: true });

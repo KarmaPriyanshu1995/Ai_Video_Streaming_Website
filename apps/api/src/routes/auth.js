@@ -70,7 +70,7 @@ const loginSchema = z.object({
 router.post('/login', async (req, res) => {
   try {
     const { email, password } = loginSchema.parse(req.body);
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email }).select('+passwordHash');
     if (!user || !user.isActive) {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
@@ -206,7 +206,7 @@ router.post('/reset-password', async (req, res) => {
         .json({ error: 'Email, 6-digit code, and password (min 6 chars) are required' });
     }
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email }).select('+passwordHash');
     if (
       !user ||
       !user.resetOtpCode ||
@@ -284,7 +284,21 @@ router.get('/me/export', requireAuth, async (req, res) => {
     const unlocks = await UnlockRecord.find({ userId: req.user._id }).lean();
     return res.json({
       exportedAt: new Date().toISOString(),
-      user: req.user,
+      user: {
+        id: req.user._id,
+        name: req.user.name,
+        email: req.user.email,
+        role: req.user.role,
+        creatorStatus: req.user.creatorStatus,
+        creatorChannelName: req.user.creatorChannelName,
+        creatorBio: req.user.creatorBio,
+        isCreatorEnrolled: req.user.isCreatorEnrolled,
+        coinBalance: req.user.coinBalance,
+        viewerPoints: req.user.viewerPoints,
+        bookmarks: req.user.bookmarks,
+        continueWatching: req.user.continueWatching,
+        createdAt: req.user.createdAt,
+      },
       unlocks,
     });
   } catch {

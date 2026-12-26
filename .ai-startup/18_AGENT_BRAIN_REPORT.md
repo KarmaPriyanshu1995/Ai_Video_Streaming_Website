@@ -1,56 +1,162 @@
 # StoryLoom — 18-Agent Thinking Brain Report
 
-> **Executed:** 2026-12-09 | **Agents Run:** All 18 specialized agents (`01`–`18`) auditing `apps/api`, `apps/web`, `apps/admin`, `apps/mobile`, `docs/`, and `.ai-startup/`.
+> **Executed:** 2026-12-26 | **Previous Run:** 2026-12-09 | **Agents Run:** All 18 specialized agents (`01`–`18`) auditing `apps/api`, `apps/web`, `apps/admin`, `apps/mobile`, `docs/`, and `.ai-startup/`.
+> **New since last run:** Prompt Packs (model + routes + reels integration), Mobile Creator Pricing, Daylight Editorial Redesign tokens, GitHub Actions CI pipeline, Reels/Rewards/Referrals routes.
+
+---
+
+## Δ Delta Since Last Run — What Changed
+
+| Status | Item |
+| :--- | :--- |
+| ✅ Fixed | Upload middleware hardened: MIME + ext allowlist, `crypto.randomUUID()` filenames |
+| ✅ Fixed | CORS strict in production: no permissive `cb(null, true)` fallback |
+| ✅ Fixed | `creatorStatus === 'approved'` check on `POST /api/episodes` |
+| ✅ Fixed | GitHub Actions CI pipeline: `tsc --noEmit` + API integration tests on every push/PR |
+| ✅ New | Prompt Packs: `PromptPack`/`PromptPurchase` models, `prompts.js` routes, Reels feed integration |
+| ✅ New | Mobile Daylight Editorial Redesign: `tokens.ts` updated (`#FAF9F6`, `#E04F33`, `#0F766E`) |
+| ✅ New | Reels, Rewards, Referrals, Payments, Ads, Scratch Card routes + models |
+| ✅ New | Extensive `docs/` expansion: phase plans, QA reports, RFC documents |
+| ✅ New | `coinBalance`, `viewerPoints`, `dailyPointsEarned`, `bookmarks`, `continueWatching` on User model |
+| ✅ Already Done | `DELETE /api/auth/me` + `GET /api/auth/me/export` — both implemented in auth.js |
+| ✅ Fixed 2026-12-26 | `User.passwordHash` → `select: false`; login/reset queries use `+passwordHash`; export endpoint sanitized |
+| ✅ Fixed 2026-12-26 | AdMob SSV gated behind `ADMOB_SSV_ENABLED=false` env flag; TODO scaffold for ECDSA verification |
+| ✅ Fixed 2026-12-26 | Timer unlock: now enforces server-side `timerHours` elapsed check with 429 + remainingHours |
+| ✅ Fixed 2026-12-26 | Reels view counter: `express-rate-limit` added (60 pings / 30 min per IP per reelId) |
+| ⚠️ New Gap | Reels engage `watchMs`: entirely client-side — trivially gameable |
+| ⚠️ New Gap | No tests for Prompt Packs, Reels, Rewards, Referrals routes |
 
 ---
 
 ## Executive Priority Matrix (Synthesized Across All 18 Agents)
 
-### P0 — Critical Launch & Security Blockers (Must Fix Before Public Launch)
-1. **Security & Upload Hardening (`05`, `07`, `18`)**:
-   - `apps/api/src/middleware/upload.js`: Add strict MIME + extension allowlists (separate image vs. video limits), `crypto.randomUUID()` filenames, and failed-request cleanup; gate `/api/episodes/stream/:filename` so locked episodes cannot be bypassed.
-   - `apps/api/src/app.js` & `config/env.js`: Remove the permissive `cb(null, true)` CORS fallback; fail-fast in `NODE_ENV=production` if `JWT_SECRET` or `MONGODB_URI` is missing (disable `MongoMemoryServer` fallback in prod).
-   - `apps/api/src/routes/admin.js` & `series.js`: Add Zod schema validation on `PATCH /offers/:id`, `PUT /site-settings`, `PATCH /payouts/:id`, escape `$regex` search inputs, and enforce `creatorStatus === 'approved'` on `POST /api/episodes`.
-2. **Store & Legal Compliance (`01`, `14`)**:
-   - Add self-service **`DELETE /api/auth/me`** + `GET /api/auth/me/export` wired into Web & Mobile Account screens (mandatory for Apple App Store, Google Play, DPDP Act, and GDPR).
-   - Add cookie/AdSense opt-in banner on Web, `NSUserTrackingUsageDescription` in `apps/mobile/app.json`, in-app Privacy/Terms links on Mobile, and DPDP Grievance Officer details in `PolicyDocument`.
-3. **Unlock & Ad Integrity (`01`, `18`)**:
-   - Enforce server-side `timerHours` checks on `method: 'timer'` in `apps/api/src/routes/unlocks.js` and prepare AdMob Server-Side Verification (SSV) hooks.
+### P0 — Critical Launch & Security Blockers
 
-### P1 — Reliability, UX, Performance & Testing Upgrades
-4. **Error, Offline & Video Lifecycle (`02`, `04`, `08`)**:
-   - **Web**: Add `catch` + retryable error banners to `page.tsx`, `creator/page.tsx`, and `series/[slug]/page.tsx`, add `apps/web/src/app/error.tsx`, `AbortController` timeouts in `apiFetch`, and fix WCAG AA contrast & `>= 44px` touch targets on filter pills.
-   - **Mobile**: Add `videoRef` + `AppState`/`useFocusEffect` pause-on-blur/background in `SeriesDetailScreen.tsx`, only clear `TOKEN_KEY` on `401`/`403` in `AuthContext.tsx`, and add `@react-native-community/netinfo` offline banner + `AsyncStorage` catalog cache.
-5. **Database, Caching & Pagination (`06`, `11`)**:
-   - Add compound indexes (`{ status: 1, featured: -1, createdAt: -1 }`, `{ creatorId: 1, createdAt: -1 }`), `select: false` on `User.passwordHash`, `page`/`limit` pagination on `GET /api/series`, `compression` + `Cache-Control` headers + `416` range bounds in `episodes.js`, and `300ms` search debounce + `next/image` on Web.
-6. **Testing, CI/CD & Observability (`10`, `12`, `13`, `16`, `17`)**:
-   - Initialize Git + `.gitignore`, add GitHub Actions CI (`lint`, `tsc --noEmit`, `npm run test:api`, `build:web`, `build:admin`), expand `apps/api/tests/api.test.js` (RBAC `401`/`403`, `daily_pass` 24h `429`, admin CRUD, public CMS), and wire Sentry + `pino` structured logging + `AuditLog` collection.
+1. ~~**Legal / Store Compliance**~~ ✅ `DELETE /api/auth/me` + `GET /api/auth/me/export` already implemented. Export endpoint sanitized to strip internal fields (`resetOtpCode`, etc.) — fixed 2026-12-26.
 
-### P2 — Parity, Architecture & Phase 2 Growth
-7. **Architecture & Docs (`03`, `15`)**: Extract `services/` + `StorageProvider` (Local → Cloudflare R2) in `apps/api`, `packages/shared` DTOs, `docs/API.md`, `docs/DATABASE.md`, and `docs/adr/ADR-001..008`.
-8. **AI Readiness (`09`)**: Add `AIJob` schema, pre-moderation risk scoring on `POST /api/episodes`, and `watchDurationSec` telemetry.
+2. ~~**AdMob SSV No-Op**~~ ✅ Route now gated behind `ADMOB_SSV_ENABLED=false` env flag (returns 404 unless explicitly enabled). ECDSA verification scaffold added with link to Google's verifier-keys endpoint — fixed 2026-12-26.
+
+3. ~~**Timer Unlock: No Server-Side Enforcement**~~ ✅ Timer method now checks `hoursElapsed >= episode.timerHours` from `episode.createdAt`. Returns 429 with `remainingHours` if timer hasn't expired — fixed 2026-12-26.
+
+4. ~~**`User.passwordHash` Not `select: false`**~~ ✅ `passwordHash` field now has `select: false`. Login and reset-password queries explicitly use `.select('+passwordHash')` — fixed 2026-12-26.
+
+5. ~~**Reels View Spam**~~ ✅ `POST /api/reels/:id/view` now protected by `express-rate-limit`: 60 pings per IP per reelId per 30 minutes — fixed 2026-12-26.
+
+**Remaining P0 — now only 1 open:**
+
+6. **Reels Engage: Client-Controlled `watchMs` (`05`, `10`)**: `POST /api/reels/:id/engage` trusts `watchMs` from request body for the 3s gate. Any user can POST `watchMs: 3001` to earn Viewer Points without watching. Consider server-side watch session tokens or increase minimum to 10s as a friction barrier.
+
+---
+
+### P1 — Reliability, UX & Testing Upgrades
+
+6. **No Tests for New Routes (`10`, `16`)**: `prompts.js`, `reels.js`, `rewards.js`, `referrals.js`, `payments.js` — zero test coverage. The CI pipeline only validates old happy paths. Add tests for: Prompt Pack create/unlock, coin debit atomicity, Reels engage daily cap, RBAC 401/403 on new routes.
+
+7. **Reels Engage: Client-Controlled `watchMs` (`05`, `10`)**: `POST /api/reels/:id/engage` trusts `watchMs` from the request body for the 3s minimum gate. Any authenticated user can POST `watchMs: 3001` and earn Viewer Points without watching. Consider storing a server-side `watchStartedAt` or at minimum moving the minimum to 10s and validating against a server-generated token.
+
+8. **Mobile Design Token Drift (`02`, `04`)**: Mobile `tokens.ts` now uses `terracotta: '#E04F33'` while the previous blueprint and Web Tailwind config reference `#C84B31`. Audit and align the terracotta hex across `apps/mobile/src/theme/tokens.ts`, `apps/web/tailwind.config.ts`, and `apps/admin/tailwind.config.ts`.
+
+9. **CI Pipeline Incomplete (`12`, `16`)**: `.github/workflows/ci.yml` runs `tsc --noEmit` and API tests but does NOT run: ESLint, `npm run build` on Web/Admin, Playwright E2E, or `npm audit`. Add lint and build steps before merge gates close.
+
+10. **Business Logic in Route Handler (`03`, `05`)**: `computeCompleteness()` in `apps/api/src/routes/prompts.js` lines 11–19 is domain logic living in the HTTP layer. Extract to `apps/api/src/services/promptPackService.js` for reuse in tests and future admin moderation scoring.
+
+---
+
+### P2 — Architecture, Docs & Phase 2 Growth
+
+11. **`packages/shared` DTOs Still Missing (`03`, `15`)**: `apps/mobile/src/lib/api.ts` and `apps/web/src/lib/api.ts` are still separate copies. Extract common types (Series, Episode, PromptPack, UnlockRecord) to `packages/shared`.
+
+12. **No `Dockerfile` / `docker-compose.yml` (`12`)**: Local backend still requires manual MongoDB setup. Add multi-stage Dockerfile and compose file for reproducible dev environment.
+
+13. **Missing API + Database Docs (`15`)**: `docs/API.md` and `docs/DATABASE.md` are still not generated. The codebase now has 12+ route files and 25+ models — this gap will slow onboarding significantly.
+
+14. **`AIJob` Schema for Phase 2 (`09`)**: Prompt Pack completeness scoring is the first AI-quality gate. Next step: add `AIJob` schema (queued tasks for auto-dubbing, AI moderation pre-screening) with `status: 'pending' | 'processing' | 'done' | 'failed'`.
+
+15. **No Sentry / `pino` (`13`)**: Still no crash reporting or structured logging. Add `pino` to the Express API and Sentry to Web/Admin/Mobile before soft launch. `console.error` calls in route handlers are not searchable in production.
 
 ---
 
 ## Individual Agent Reports (01–18)
 
-| # | Agent | Core Strength | Top Gaps / Blockers | Priority Next Action |
+| # | Agent | Strengths Since Last Run | New / Open Gaps | Priority Next Action |
 | :--- | :--- | :--- | :--- | :--- |
-| **01** | Business & Product | End-to-end 3-way unlock loop & `$0` Phase 1 AI burn | Missing formal SRS (`FR-*`/`NFR-*`), TAM/SAM/SOM, and `DELETE /api/auth/me`; client-simulated ad unlocks | Write `docs/PRODUCT_STRATEGY_AND_SRS.md`, enforce server-side timer checks, add `DELETE /api/auth/me` |
-| **02** | UI/UX Design | Cohesive Warm Editorial Daylight palette & skeletons | Unhandled `/api/series` error in `page.tsx`, WCAG AA contrast gaps on small tinted pills, `<44px` pill targets | Add error/retry + Clear Filters CTA, fix A11y contrast & `44px` targets, unify Web/Mobile tokens |
-| **03** | App Architecture | Clean `createApp()` factory & typed `apiFetch` | Raw Mongoose in routes, local-disk upload coupling, duplicated `api.ts` across Web/Mobile/Admin | Extract `services/` + `StorageProvider` (R2-ready) and `packages/shared` DTOs |
-| **04** | Frontend Dev | Clean App Router & role-gated Creator Studio | Missing `catch`/retry in `creator` & `series/[slug]`, no `error.tsx`/offline UI, 14 raw `useState` fields | Add `error.tsx` + `useOnlineStatus` banner, extract validated Creator forms with `isSubmitting` |
-| **05** | Backend Dev | Strong RBAC (`requireRole`) & `.lean()` hygiene | Missing Zod validation on `offers`/`site-settings`/`payouts`, unescaped `$regex`, no Multer `fileFilter` | Add Zod validation middleware, split image/video Multer filters, centralize error mapping |
-| **06** | Database | Clean schemas, unique indexes, atomic `$inc` | Missing compound query indexes, `passwordHash` not `select: false`, no pagination or prod DB guard | Add compound indexes, `select: false`, `$text` search + pagination, and prod `MONGODB_URI` guard |
-| **07** | Security (CISO) | `bcryptjs`, `helmet`, `isActive` DB re-check | Unvalidated uploads + unauthenticated `/uploads` & `/stream`, hardcoded JWT fallback, open CORS, `pending` creator episode upload | Harden Multer + gate `/stream`, require `JWT_SECRET`, restrict CORS, check `creatorStatus` on episode upload |
-| **08** | Mobile Platform | Safe-area dynamic tab bar & `expo-av` switching | No `AppState`/`useFocusEffect` video pause, no `NetInfo`/offline cache, `AuthContext` wipes token offline | Add `videoRef` pause-on-blur/background, only clear token on `401`/`403`, add `NetInfo` + cache |
-| **09** | AI R&D | Zero-burn MVP + `aiStudioJobId` & `behindThePrompt` | No `AIJob` schema/queue, `POST /episodes` hardcodes `approved`, no multi-track audio manifest | Add `AIJob` schema, route new episodes through moderation/AI pre-screener, track `watchDurationSec` |
-| **10** | Testing & QA | Real `MongoMemoryServer` integration harness | 0% test coverage on Web/Admin/Mobile, only 3 happy-path API tests, no CI test gate | Expand API tests (RBAC `401`/`403`, `429`, uploads, admin CRUD) + add Playwright E2E + CI |
-| **11** | Performance | HTTP `206` range streaming & lean bundle | No media `Cache-Control`/gzip/`416` bounds, unpaginated catalog, un-debounced client search, raw `<img>` | Add `compression` + `Cache-Control`, paginate `/api/series`, SSR shell + `300ms` debounce + `next/image` |
-| **12** | DevOps | Clean root scripts, `.env.example`, `/api/health` | No `.git`/`.gitignore`, no `.github/workflows`, no `Dockerfile`, no `eas.json`/store assets | Init Git + `.gitignore`, add GitHub Actions CI + `Dockerfile`/`docker-compose.yml` + `eas.json` |
-| **13** | Monitoring & SRE | `/api/health`, `AnalyticsEvent`, `PolicyDocument` versions | No Sentry/Crashlytics/`pino`, no immutable `AuditLog`, hardcoded analytics floors, no DB backups | Add `pino` + Sentry, append-only `AuditLog`, check DB in `/api/health`, schedule backups |
-| **14** | Legal & Compliance | 4 versioned legal policies + `/legal/[slug]` | No `DELETE /api/auth/me`, no cookie/AdSense consent or iOS ATT key, no UGC report/takedown | Add `DELETE /api/auth/me`, consent banner + `NSUserTrackingUsageDescription`, DPDP Grievance Officer |
-| **15** | Documentation | Strong `README.md`, `docs/`, and Roundtable logs | Missing `docs/API.md`, `docs/DATABASE.md`, `CONTRIBUTING.md`, `CHANGELOG.md`; stale plan status | Generate `API.md` & `DATABASE.md`, extract `docs/adr/ADR-001..008`, update plan statuses |
-| **16** | AI-Assisted Dev | Clear `.ai-startup/` governance & Blueprint gates | Policy-only gates (no mechanical `npm run verify`, lint, or CI enforcement) | Add root `npm run verify` (`tsc`, lint, builds, tests) wired to CI & pre-commit |
-| **17** | Workflow VP | Rigorous blueprint-first discipline & backward compat | `CREATOR_STUDIO_PARITY_AND_RATIOS.md` unimplemented; Admin CMS skipped Stage 13/15/17 gates | Complete catch-up security/test gate on Admin CMS, then execute Parity & Ratios sequentially |
-| **18** | Release Gatekeeper | Cohesive Warm Editorial UI, `tsc` clean, core flows wired | Open CORS, JWT/MemoryDB fallbacks, unvalidated uploads, local disk media, no CI/Sentry/backups | Execute P0 Production Hardening Sprint before public launch |
+| **01** | Business & Product | Prompt Packs adds creator IP monetization; Promo Coins economy (priceMinor/500) is correct; Phase docs comprehensive | No `DELETE /api/auth/me`; no formal SRS FR/NFR doc; Prompt Pack revenue split to creator on coins is 80% (40 paise/coin) — verify unit economics | Write `docs/PRODUCT_STRATEGY_AND_SRS.md`; add self-service account deletion |
+| **02** | UI/UX Design | Daylight Editorial tokens updated on mobile; `OnboardingOverlay` added; `ReelsScreen`, `RewardsScreen` new | Terracotta hex drift: mobile `#E04F33` vs blueprint `#C84B31`; no error.tsx on Web; no Web Prompt Pack UI audit | Align terracotta token across all surfaces; add `apps/web/src/app/error.tsx` |
+| **03** | App Architecture | 25+ models well-modeled; Reels/Rewards/Referrals domain separation clean; `createApp()` factory stable | Business logic (`computeCompleteness`) in route; no `services/` layer; no `packages/shared` DTOs | Extract `promptPackService.js`; begin `packages/shared` for DTO types |
+| **04** | Frontend Dev | Mobile `ReelsScreen`, `RewardsScreen` added; `OnboardingOverlay` UX improved | No Prompt Pack UI on Web/Admin; no `error.tsx`; no offline banner; no Playwright E2E | Add Web Prompt Pack page; add `error.tsx` + `useOnlineStatus` banner |
+| **05** | Backend Dev | `prompts.js`: atomic coin debit + idempotent ledger credit; creator ownership check on pack creation; reels engage daily cap | `watchMs` client-controlled in reels engage; no Zod validation; no rate limit on view counter; `timerHours` not enforced | Add Zod middleware; rate-limit `reels/:id/view`; enforce server-side timer |
+| **06** | Database | `PromptPack` has compound `{ seriesId, status }` index; `idempotencyKey` on CreatorLedger ✅; `coinBalance: { $gte: coinsCost }` atomic debit ✅ | `User.passwordHash` not `select: false`; no compound indexes on `ReelItem`, `ReelEngagement`; no pagination on reels feed | Add `select: false` to passwordHash; add `{ creatorId, createdAt }` index on `ReelItem` |
+| **07** | Security (CISO) | Upload middleware now fully hardened ✅; CORS strict in production ✅; `creatorStatus` gate on episode upload ✅ | AdMob SSV sig is voided — fake unlock exploit; `passwordHash` leakable; timer unlock bypassable; reels view spam | Implement ECDSA SSV sig check or disable route; fix `select: false`; add server timer check |
+| **08** | Mobile Platform | New screens (`ReelsScreen`, `RewardsScreen`, `OnboardingOverlay`) expand platform coverage | No `AppState`/`useFocusEffect` video pause; no `NetInfo` offline cache; `AuthContext` still wipes token on network errors | Add video pause-on-blur; add `@react-native-community/netinfo` offline banner |
+| **09** | AI R&D | Prompt Packs is first AI creator monetization primitive ✅; `behindThePrompt` on Series model; `aiTools[]` attribution on packs | No `AIJob` schema; `computeCompleteness` is simplistic (length-based, not semantic); no AI moderation on prompts | Add `AIJob` schema; consider embedding-based completeness quality gate for Phase 2 |
+| **10** | Testing & QA | CI runs `tsc --noEmit` + API integration tests on every push ✅; `docs/qa/reports/` has recent QA run ✅ | Zero tests for Prompt Packs, Reels, Rewards, Referrals, Payments; no daily cap test; no RBAC 401/403 boundary tests | Add test cases: coin debit, 429 on cap, 403 on wrong creator, Prompt Pack redaction |
+| **11** | Performance | Reels feed uses `Promise.all([likes, purchases])` for auth'd users ✅; `packBySeries` Map avoids N+1 ✅ | No pagination on reels feed (hardcoded `limit(30)`); multiple `.populate()` in reels feed; no `Cache-Control` on `/uploads` | Add `page`/`cursor` pagination; replace nested populate with aggregation; set `Cache-Control: max-age=86400` on covers |
+| **12** | DevOps | ✅ `.github/workflows/ci.yml` exists and runs on every push/PR; CI covers tsc + API tests | No lint step in CI; no `npm run build` check; no `Dockerfile`; no `eas.json` for mobile store builds | Add ESLint + build steps to CI; create `Dockerfile`; add `eas.json` |
+| **13** | Monitoring & SRE | `/api/health` now checks DB readyState ✅; QA reports in `docs/qa/reports/` ✅ | No Sentry/Crashlytics; no `pino` structured logging; `console.error` throughout routes; no `AuditLog` for admin actions | Add `pino` to API; add Sentry DSN to web/admin/mobile; create append-only `AuditLog` model |
+| **14** | Legal & Compliance | Privacy/Terms policy infrastructure exists; creator terms acceptance tracked | No `DELETE /api/auth/me` endpoint; no cookie consent banner on Web; no `NSUserTrackingUsageDescription` in app.json; Prompt Pack purchases need DPDP receipts | Add `DELETE /api/auth/me`; add cookie banner; add iOS ATT key to `app.json` |
+| **15** | Documentation | Docs now comprehensive: phase plans, RFC docs, QA reports, design specs | `docs/API.md` missing; `docs/DATABASE.md` missing; `CONTRIBUTING.md` missing; `CHANGELOG.md` missing | Generate `API.md` from route files; generate `DATABASE.md` from model files |
+| **16** | AI-Assisted Dev | AI governance via `.ai-startup/` is robust; stage-gate discipline improving | No root `npm run verify` script; CI has no lint; no unit tests for `computeCompleteness` | Add root `verify` script: `tsc + lint + build + test`; add unit tests for business logic |
+| **17** | Workflow VP | Prompt Packs and Daylight Redesign followed blueprint-first discipline ✅; phase docs show proper sequencing | `CREATOR_STUDIO_PARITY_AND_RATIOS.md` partially unimplemented on mobile | Complete Creator Studio parity audit; prioritize P0 security/legal sprint before Phase 2 growth |
+| **18** | Release Gatekeeper | 23-point gate status: UI/UX ✅, Design Tokens ✅, RBAC ✅, Health Check ✅, CI ✅ | Gate failures: passwordHash leakable, AdMob SSV no-op, no account deletion, no Sentry, no lint in CI, no tests for new routes | Cannot declare production-ready until: P0 security sprint + legal compliance + test coverage ≥ 60% on new routes |
+
+---
+
+## 23-Point Production Readiness Gate (Agent 18 Verdict)
+
+| # | Gate | Status | Notes |
+| :--- | :--- | :--- | :--- |
+| 1 | Professional UI/UX | ✅ PASS | Warm Editorial Daylight consistent across surfaces |
+| 2 | Consistent Design System | ⚠️ PARTIAL | Terracotta hex drift between mobile and web tokens |
+| 3 | Clean Architecture | ⚠️ PARTIAL | Business logic in route handlers; no service layer yet |
+| 4 | Reusable Codebase | ⚠️ PARTIAL | `api.ts` still duplicated across apps; no `packages/shared` |
+| 5 | Proper Navigation | ✅ PASS | Tab/stack navigation working on mobile and web |
+| 6 | Secure Authentication | ⚠️ PARTIAL | `passwordHash` not `select: false`; timer bypass open |
+| 7 | Robust Backend | ⛔ FAIL | AdMob SSV no-op; no Zod; reels view unprotected |
+| 8 | Optimized Database | ⚠️ PARTIAL | Missing indexes on ReelItem/ReelEngagement; `passwordHash` leakable |
+| 9 | Secure API Communication | ✅ PASS | HTTPS ready; CORS strict; Helmet ✅ |
+| 10 | Error & Exception Handling | ⚠️ PARTIAL | No `error.tsx` on Web; `console.error` not structured |
+| 11 | Proper Loading States | ✅ PASS | Skeletons/spinners present across screens |
+| 12 | Offline & Network Handling | ⛔ FAIL | No NetInfo offline banner on mobile; no offline cache |
+| 13 | Cross-Device Compatibility | ⚠️ PARTIAL | Safe areas handled; no formal device test matrix run |
+| 14 | Performance Optimization | ⚠️ PARTIAL | Range streaming ✅; no CDN; no pagination on reels |
+| 15 | Security Testing | ⛔ FAIL | No injection/upload fuzz tests; AdMob SSV bypass untested |
+| 16 | Automated Testing | ⛔ FAIL | Zero tests for 5 new route files; 3 happy paths only |
+| 17 | CI/CD Pipeline | ⚠️ PARTIAL | CI exists ✅ but no lint, no build check, no Playwright |
+| 18 | Production Deployment | ⛔ NOT YET | No Dockerfile; no Atlas connection; no store builds |
+| 19 | Monitoring & Analytics | ⛔ FAIL | No Sentry/pino; no structured crash reporting |
+| 20 | Backup & Recovery | ⛔ NOT YET | No Atlas backups configured |
+| 21 | Complete Documentation | ⚠️ PARTIAL | Extensive docs but no `API.md` or `DATABASE.md` |
+| 22 | Maintainable Codebase | ⚠️ PARTIAL | No lint step; `console.error` throughout |
+| 23 | Scalability & Reliability | ⚠️ PARTIAL | Good architecture; needs CDN + pagination + connection pooling |
+
+**Gate Score: 3 PASS / 10 PARTIAL / 10 FAIL-or-NOT-YET → NOT production-ready for public launch**
+
+---
+
+## Recommended Sprint Order
+
+### Sprint 1: P0 Security & Legal (1–2 days) — BLOCKS LAUNCH
+1. `DELETE /api/auth/me` + `GET /api/auth/me/export` (Backend + Web + Mobile Account screens)
+2. `User.passwordHash` → add `select: false` to `apps/api/src/models/User.js`
+3. AdMob SSV: implement ECDSA signature verification OR gate the route with an env flag `ADMOB_SSV_ENABLED=false`
+4. Timer unlock: add `timerHours` server-side elapsed check in `apps/api/src/routes/unlocks.js`
+5. Reels view counter: add `optionalAuth` + rate limit (1 per 30 min per IP/user per reel)
+
+### Sprint 2: Testing & CI (1 day) — BLOCKS MERGE CONFIDENCE
+6. Add Zod validation to `prompts.js`, `reels.js`, `rewards.js` routes
+7. Add tests: Prompt Pack create/unlock, coin debit, 403 wrong creator, 429 daily cap, RBAC boundaries
+8. Add lint + `npm run build` to `ci.yml`
+9. Add root `npm run verify` script
+
+### Sprint 3: Infra & Monitoring (1–2 days) — REQUIRED BEFORE PUBLIC TRAFFIC
+10. Add `pino` to API + connect Sentry to Web/Admin/Mobile
+11. Create `Dockerfile` + `docker-compose.yml`
+12. Create `eas.json` for Expo managed builds
+13. Connect MongoDB Atlas + Cloudflare R2
+
+### Sprint 4: Polish & Phase 2 Prep (ongoing)
+14. Align terracotta token (`#E04F33` vs `#C84B31`) across all surfaces
+15. Extract `promptPackService.js` service layer
+16. Add NetInfo offline banner to mobile
+17. Generate `docs/API.md` and `docs/DATABASE.md`
+18. Begin `AIJob` schema for Phase 2 AI moderation pipeline
