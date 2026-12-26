@@ -455,12 +455,20 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Local Business & Brand Advertising Band */}
-      <section className="mt-6 rounded-2xl border border-stoneBorder bg-alabaster p-8 sm:p-10">
+      {/* Local Business & Brand Advertising Band — Phase 2 */}
+      <section className="mt-6 rounded-2xl border border-stoneBorder/60 bg-gradient-to-br from-terracotta/5 via-alabaster to-alabaster p-8 sm:p-10">
         <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
           <div className="max-w-xl">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-sand px-3 py-1 text-xs font-semibold text-terracotta">
-              For Local Businesses &amp; Brands
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-sand px-3 py-1 text-xs font-semibold text-terracotta">
+                For Local Businesses &amp; Brands
+              </div>
+              <span className="rounded-full bg-terracotta/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-terracotta">
+                Phase 2
+              </span>
+              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                Coming Soon
+              </span>
             </div>
             <h2 className="mt-3 font-serif text-2xl font-semibold text-ink sm:text-3xl">
               Show your shop ad to 10,000 people for just ₹99
@@ -470,13 +478,12 @@ export default function HomePage() {
               on StoryLoom Web &amp; App—no agency needed.
             </p>
           </div>
-          <Link
-            href="/ads"
-            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-terracotta px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-terracottaHover"
-          >
-            Open Ad Manager
-            <ArrowRight className="h-4 w-4" />
-          </Link>
+          <div className="flex shrink-0 flex-col items-end gap-2">
+            <span className="rounded-xl border border-stoneBorder bg-white px-5 py-3 text-sm font-semibold text-inkMuted">
+              Notify me when live →
+            </span>
+            <p className="text-[11px] text-inkLight">Launching with Meta Ads integration</p>
+          </div>
         </div>
       </section>
     </div>
