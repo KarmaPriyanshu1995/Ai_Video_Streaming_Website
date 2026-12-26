@@ -53,7 +53,7 @@ export default function CreatorStudioPage() {
   const [enrollChannel, setEnrollChannel] = useState('');
   const [enrollGenre, setEnrollGenre] = useState('Drama');
   const [enrollTools, setEnrollTools] = useState<string[]>(['Runway', 'ElevenLabs']);
-  const [enrollAccepted, setEnrollAccepted] = useState(true);
+  const [enrollAccepted, setEnrollAccepted] = useState(false);
 
   // Create Series Form
   const [title, setTitle] = useState('');

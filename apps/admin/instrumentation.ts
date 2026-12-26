@@ -8,6 +8,7 @@ export async function register() {
 
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     try {
+      // @ts-expect-error optional peer dependency — install @sentry/nextjs to activate
       const Sentry = await import('@sentry/nextjs');
       Sentry.init({
         dsn,
@@ -15,7 +16,7 @@ export async function register() {
         tracesSampleRate: 0.0,
       });
     } catch {
-      console.warn('[sentry] @sentry/nextjs not installed — run: npm install --prefix apps/admin @sentry/nextjs');
+      // Sentry not installed — silent fallback
     }
   }
 }
