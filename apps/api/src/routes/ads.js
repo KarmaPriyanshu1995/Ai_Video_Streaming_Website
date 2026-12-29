@@ -9,7 +9,6 @@ import { uploadAdCreative } from '../middleware/upload.js';
 
 const router = express.Router();
 
-const MIN_TOPUP_MINOR = 9900; // ₹99 minimum top-up for small businesses
 const MIN_DAILY_BUDGET_MINOR = 4900; // ₹49/day minimum daily budget
 
 // Get or auto-initialize advertiser account for current user
@@ -28,45 +27,6 @@ router.get('/account', requireAuth, async (req, res) => {
     return res.json({ account });
   } catch {
     return res.status(500).json({ error: 'Failed to load advertiser account' });
-  }
-});
-
-// Top up advertiser wallet (minimum ₹99 = 9900 paise)
-router.post('/wallet/topup', requireAuth, async (req, res) => {
-  try {
-    const amountMinor = Math.round(Number(req.body?.amountMinor || 0));
-    const businessName = String(req.body?.businessName || '').trim();
-    const city = String(req.body?.city || '').trim();
-
-    if (!Number.isFinite(amountMinor) || amountMinor < MIN_TOPUP_MINOR) {
-      return res.status(400).json({ error: 'Minimum wallet top-up is ₹99 (9900 paise).' });
-    }
-
-    const setOnInsert = { ownerUserId: req.user._id };
-    const setFields = {};
-    if (businessName) {
-      setFields.businessName = businessName;
-    } else {
-      setOnInsert.businessName =
-        req.user.creatorChannelName || `${req.user.name}'s Business`;
-    }
-    if (city) setFields.city = city;
-
-    const update = {
-      $inc: { walletBalanceMinor: amountMinor, totalDepositedMinor: amountMinor },
-      $setOnInsert: setOnInsert,
-      ...(Object.keys(setFields).length > 0 ? { $set: setFields } : {}),
-    };
-
-    const account = await AdvertiserAccount.findOneAndUpdate(
-      { ownerUserId: req.user._id },
-      update,
-      { upsert: true, new: true }
-    ).lean();
-
-    return res.json({ account });
-  } catch {
-    return res.status(500).json({ error: 'Wallet top-up failed' });
   }
 });
 

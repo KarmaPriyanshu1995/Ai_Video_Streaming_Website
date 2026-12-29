@@ -171,10 +171,13 @@ async function adminFetch<T>(path: string, token: string, opts: RequestInit = {}
   return data as T;
 }
 
+// Demo accounts exist only in local development.
+const IS_DEV = process.env.NODE_ENV !== 'production';
+
 export default function AdminDashboardPage() {
   const [token, setToken] = useState<string | null>(null);
-  const [email, setEmail] = useState('admin@storyloom.in');
-  const [password, setPassword] = useState('Demo@1234');
+  const [email, setEmail] = useState(IS_DEV ? 'admin@storyloom.in' : '');
+  const [password, setPassword] = useState(IS_DEV ? 'Demo@1234' : '');
   const [authError, setAuthError] = useState('');
 
   const [tab, setTab] = useState<AdminTab>('analytics');

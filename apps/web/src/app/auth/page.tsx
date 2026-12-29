@@ -366,28 +366,30 @@ export default function AuthPage() {
           )}
         </form>
 
-        {/* Instant MVP Demo Buttons */}
-        <div className="mt-6 border-t border-stoneBorder pt-5">
-          <p className="text-xs font-semibold uppercase tracking-wider text-inkLight">
-            Quick Demo Access
-          </p>
-          <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => quickDemoLogin('viewer@storyloom.in')}
-              className="rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-xs font-semibold text-ink hover:bg-sand"
-            >
-              Demo Viewer
-            </button>
-            <button
-              type="button"
-              onClick={() => quickDemoLogin('creator@storyloom.in')}
-              className="rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-xs font-semibold text-petrol hover:bg-sand"
-            >
-              Demo Creator
-            </button>
+        {/* Demo accounts exist only in local development */}
+        {process.env.NODE_ENV !== 'production' && (
+          <div className="mt-6 border-t border-stoneBorder pt-5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-inkLight">
+              Quick Demo Access
+            </p>
+            <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => quickDemoLogin('viewer@storyloom.in')}
+                className="rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-xs font-semibold text-ink hover:bg-sand"
+              >
+                Demo Viewer
+              </button>
+              <button
+                type="button"
+                onClick={() => quickDemoLogin('creator@storyloom.in')}
+                className="rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-xs font-semibold text-petrol hover:bg-sand"
+              >
+                Demo Creator
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

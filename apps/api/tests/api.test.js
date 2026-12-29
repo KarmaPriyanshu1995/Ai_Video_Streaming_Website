@@ -4,9 +4,42 @@ import http from 'node:http';
 import { connectDatabase, disconnectDatabase } from '../src/config/db.js';
 import { createApp } from '../src/app.js';
 import { seedDatabaseIfEmpty } from '../src/seed.js';
+import { disableDemoAccountsInProduction, ensureOwnerAdmin } from '../src/setup.js';
+import { env } from '../src/config/env.js';
+import { User } from '../src/models/User.js';
+import { PolicyDocument } from '../src/models/PolicyDocument.js';
+import { PaymentOrder } from '../src/models/PaymentOrder.js';
+import { AdvertiserAccount } from '../src/models/AdvertiserAccount.js';
 
 let server;
 let baseUrl;
+
+function postJson(path, body, token) {
+  return fetch(`${baseUrl}${path}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+async function register(email, password = 'Password@123') {
+  const res = await postJson('/api/auth/register', { name: 'Safety Tester', email, password });
+  assert.equal(res.status, 201);
+  return (await res.json()).token;
+}
+
+async function withEnv(overrides, fn) {
+  const saved = { ...env };
+  Object.assign(env, overrides);
+  try {
+    await fn();
+  } finally {
+    Object.assign(env, saved);
+  }
+}
 
 test.before(async () => {
   await connectDatabase();
@@ -388,20 +421,31 @@ test('Micro-Business Ad Manager: ₹99 topup, ₹49/day campaign, admin approval
   assert.equal(bizRes.status, 201);
   const { token: bizToken } = await bizRes.json();
 
+  // The old route that added credit without a payment is gone
+  const freeTopup = await postJson('/api/ads/wallet/topup', { amountMinor: 9900 }, bizToken);
+  assert.equal(freeTopup.status, 404);
+
   // Reject top-up below ₹99
-  const badTopup = await fetch(`${baseUrl}/api/ads/wallet/topup`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bizToken}` },
-    body: JSON.stringify({ amountMinor: 5000 }),
-  });
+  const badTopup = await postJson(
+    '/api/payments/razorpay/create-order',
+    { purpose: 'ad_wallet', amountMinor: 5000 },
+    bizToken
+  );
   assert.equal(badTopup.status, 400);
 
-  // Valid ₹99 top-up
-  const goodTopup = await fetch(`${baseUrl}/api/ads/wallet/topup`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bizToken}` },
-    body: JSON.stringify({ amountMinor: 9900, businessName: 'Jaipur Chai House', city: 'Jaipur' }),
-  });
+  // Valid ₹99 top-up through a (demo) payment order
+  const orderRes = await postJson(
+    '/api/payments/razorpay/create-order',
+    { purpose: 'ad_wallet', amountMinor: 9900, businessName: 'Jaipur Chai House', city: 'Jaipur' },
+    bizToken
+  );
+  assert.equal(orderRes.status, 201);
+  const { order } = await orderRes.json();
+  const goodTopup = await postJson(
+    '/api/payments/razorpay/verify',
+    { razorpay_order_id: order.razorpayOrderId },
+    bizToken
+  );
   assert.equal(goodTopup.status, 200);
 
   // Create ₹49/day local campaign
@@ -768,4 +812,114 @@ test('Creator Prompt Marketplace: anti-leak projection, Razorpay 80/20 split & P
   const s1ReelBuyer = buyerReels.reels.find((r) => String(r.seriesId?._id) === String(s1._id));
   assert.equal(s1ReelBuyer.promptPack.unlocked, true);
   assert.ok(s1ReelBuyer.promptPack.fullPromptText.includes('Konkan'));
+});
+
+test('locked episodes never expose their video link, unlocked ones do', async () => {
+  const token = await register('locks@storyloom.in');
+  const load = async (authToken) => {
+    const res = await fetch(`${baseUrl}/api/series/the-monsoon-postman`, {
+      headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+    });
+    assert.equal(res.status, 200);
+    return (await res.json()).episodes;
+  };
+
+  for (const episodes of [await load(), await load(token)]) {
+    assert.ok(episodes.some((ep) => ep.isUnlocked));
+    assert.ok(episodes.some((ep) => !ep.isUnlocked));
+    for (const ep of episodes) {
+      assert.equal('videoUrl' in ep, ep.isUnlocked);
+      assert.equal('videoFilename' in ep, ep.isUnlocked);
+      assert.ok(ep.title);
+    }
+  }
+
+  const locked = (await load(token)).find((ep) => !ep.isUnlocked);
+  const unlockRes = await postJson(`/api/unlocks/${locked._id}/unlock`, { method: 'daily_pass' }, token);
+  assert.equal(unlockRes.status, 201);
+  const after = (await load(token)).find((ep) => ep._id === locked._id);
+  assert.equal(after.isUnlocked, true);
+  assert.ok(after.videoUrl);
+
+  // Another viewer still can't see it
+  assert.equal('videoUrl' in (await load()).find((ep) => ep._id === locked._id), false);
+
+  // The creator who owns the series sees every link
+  const loginRes = await postJson('/api/auth/login', {
+    email: 'creator@storyloom.in',
+    password: 'Demo@1234',
+  });
+  const { token: ownerToken } = await loginRes.json();
+  assert.ok((await load(ownerToken)).every((ep) => ep.videoUrl));
+});
+
+test('production refuses credit without a real payment', async () => {
+  const token = await register('freecredit@storyloom.in');
+  const orderBody = { purpose: 'ad_wallet', amountMinor: 9900 };
+  const demoRes = await postJson('/api/payments/razorpay/create-order', orderBody, token);
+  const { order } = await demoRes.json();
+  const verifyBody = { razorpay_order_id: order.razorpayOrderId };
+
+  await withEnv({ isProd: true, razorpayKeyId: '', razorpayKeySecret: '' }, async () => {
+    const created = await postJson('/api/payments/razorpay/create-order', orderBody, token);
+    assert.equal(created.status, 503);
+    assert.equal((await postJson('/api/payments/razorpay/verify', verifyBody, token)).status, 503);
+  });
+
+  await withEnv({ isProd: true, razorpayWebhookSecret: '' }, async () => {
+    const forged = await postJson('/api/payments/razorpay/webhook', {
+      event: 'payment.captured',
+      payload: { payment: { entity: { id: 'pay_fake', order_id: order.razorpayOrderId } } },
+    });
+    assert.equal(forged.status, 503);
+  });
+
+  const stored = await PaymentOrder.findOne({ razorpayOrderId: order.razorpayOrderId }).lean();
+  assert.equal(stored.status, 'created');
+  const user = await User.findOne({ email: 'freecredit@storyloom.in' }).lean();
+  assert.equal(await AdvertiserAccount.countDocuments({ ownerUserId: user._id }), 0);
+});
+
+test('owner admin is created only from safe settings and never by promoting an account', async () => {
+  const admins = () => User.countDocuments({ role: 'admin' });
+  const start = await admins();
+  const strong = 'a-long-owner-password';
+
+  await withEnv({ adminEmail: 'owner@example.com', adminPassword: 'short' }, ensureOwnerAdmin);
+  await withEnv({ adminEmail: 'not-an-email', adminPassword: strong }, ensureOwnerAdmin);
+  assert.equal(await admins(), start);
+
+  await register('squatter@example.com');
+  await withEnv({ adminEmail: 'squatter@example.com', adminPassword: strong }, ensureOwnerAdmin);
+  assert.equal(await admins(), start);
+
+  await withEnv({ adminEmail: 'owner@example.com', adminPassword: strong }, ensureOwnerAdmin);
+  assert.equal(await admins(), start + 1);
+  // A restart with a different password must not change the account
+  await withEnv({ adminEmail: 'owner@example.com', adminPassword: `${strong}-2` }, ensureOwnerAdmin);
+  const login = await postJson('/api/auth/login', { email: 'owner@example.com', password: strong });
+  assert.equal(login.status, 200);
+  assert.equal((await login.json()).user.role, 'admin');
+});
+
+// Keep this test last: it switches off the demo accounts and then empties the users.
+test('production has no working demo accounts and gets no demo data', async () => {
+  const demoAdmin = { email: 'admin@storyloom.in', password: 'Demo@1234' };
+  const { token } = await (await postJson('/api/auth/login', demoAdmin)).json();
+
+  await disableDemoAccountsInProduction();
+  assert.equal((await postJson('/api/auth/login', demoAdmin)).status, 200);
+
+  await withEnv({ isProd: true }, disableDemoAccountsInProduction);
+  assert.equal((await postJson('/api/auth/login', demoAdmin)).status, 401);
+  const stats = await fetch(`${baseUrl}/api/admin/stats`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  assert.equal(stats.status, 401);
+
+  await User.deleteMany({});
+  await PolicyDocument.deleteMany({});
+  await withEnv({ isProd: true }, seedDatabaseIfEmpty);
+  assert.equal(await User.countDocuments(), 0);
+  assert.equal(await PolicyDocument.countDocuments(), 4);
 });

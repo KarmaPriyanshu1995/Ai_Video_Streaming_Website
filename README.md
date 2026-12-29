@@ -43,13 +43,24 @@ npm run dev:mobile
 
 ---
 
-## Demo Accounts (Pre-seeded)
+## Demo Accounts (local development only)
+Created only when `NODE_ENV` is not `production`. In production, any of these accounts that still uses the password below is disabled when the API starts.
+
 | Role | Email | Password |
 | :--- | :--- | :--- |
 | **Viewer** | `viewer@storyloom.in` | `Demo@1234` |
 | **Creator (Approved)** | `creator@storyloom.in` | `Demo@1234` |
 | **Creator (Pending)** | `neha@storyloom.in` | `Demo@1234` |
 | **Admin** | `admin@storyloom.in` | `Demo@1234` |
+
+---
+
+## First Admin in Production
+1. In the API's environment (Render → `storyloom-api` → Environment), set `ADMIN_EMAIL` to an email that has no account on the site yet, and `ADMIN_PASSWORD` to a new password of at least 12 characters.
+2. Restart the API. It creates the admin account and logs `[setup] Admin account created`.
+3. Sign in to the admin panel, then remove `ADMIN_PASSWORD` from the environment.
+
+Payments are refused in production until `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are set.
 
 ---
 

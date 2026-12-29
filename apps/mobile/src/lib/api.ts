@@ -85,7 +85,8 @@ export interface EpisodeItem {
   episodeNumber: number;
   title: string;
   description: string;
-  videoUrl: string;
+  /** Missing while the episode is locked. */
+  videoUrl?: string;
   aspectRatio?: AspectRatio;
   accessType: 'free' | 'ad_locked' | 'timer_locked';
   timerHours: number;

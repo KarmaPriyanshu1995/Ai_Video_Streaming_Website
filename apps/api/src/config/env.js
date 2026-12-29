@@ -12,6 +12,8 @@ export const env = {
   port: Number(process.env.PORT || 5001),
   publicApiUrl: process.env.PUBLIC_API_URL || '',
   jwtSecret: process.env.JWT_SECRET || 'storyloom_dev_secret_change_in_production',
+  adminEmail: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
+  adminPassword: process.env.ADMIN_PASSWORD || '',
   mongoUri: process.env.MONGODB_URI || '',
   razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',

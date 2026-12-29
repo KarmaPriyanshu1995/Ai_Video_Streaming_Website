@@ -180,14 +180,15 @@ router.get('/:idOrSlug', optionalAuth, async (req, res) => {
       unlockedIds = new Set(unlocks.map((u) => u.episodeId.toString()));
     }
 
-    const enrichedEpisodes = episodes.map((ep) => ({
-      ...ep,
-      isUnlocked:
-        ep.accessType === 'free' ||
-        isOwner ||
-        isAdmin ||
-        unlockedIds.has(ep._id.toString()),
-    }));
+    const enrichedEpisodes = episodes.map((ep) => {
+      const isUnlocked = Boolean(
+        ep.accessType === 'free' || isOwner || isAdmin || unlockedIds.has(ep._id.toString())
+      );
+      if (isUnlocked) return { ...ep, isUnlocked };
+      // The filename alone is enough to build the stream URL, so drop both.
+      const { videoUrl: _videoUrl, videoFilename: _videoFilename, ...locked } = ep;
+      return { ...locked, isUnlocked };
+    });
 
     return res.json({ series, episodes: enrichedEpisodes, seasons });
   } catch {

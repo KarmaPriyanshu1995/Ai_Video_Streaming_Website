@@ -15,6 +15,13 @@ function isRazorpayLive() {
   return Boolean(env.razorpayKeyId && env.razorpayKeySecret);
 }
 
+// Demo orders are marked paid without any money moving, so production must refuse them.
+function paymentsAvailable() {
+  return isRazorpayLive() || !env.isProd;
+}
+
+const PAYMENTS_OFF = { error: 'Payments are not available yet. Please try again later.' };
+
 // Public config so Web knows whether live Razorpay Checkout or Demo Checkout is active
 router.get('/config', (_req, res) => {
   return res.json({
@@ -22,13 +29,15 @@ router.get('/config', (_req, res) => {
     liveConfigured: isRazorpayLive(),
     keyId: env.razorpayKeyId || '',
     currency: 'INR',
-    mode: isRazorpayLive() ? 'live' : 'demo',
+    mode: isRazorpayLive() ? 'live' : env.isProd ? 'unavailable' : 'demo',
   });
 });
 
 // Create a Razorpay order (or Demo order if keys are not configured yet)
 router.post('/razorpay/create-order', requireAuth, async (req, res) => {
   try {
+    if (!paymentsAvailable()) return res.status(503).json(PAYMENTS_OFF);
+
     const {
       purpose = 'ad_wallet',
       amountMinor = 9900,
@@ -265,6 +274,10 @@ router.post('/razorpay/verify', requireAuth, async (req, res) => {
       return res.status(404).json({ error: 'Payment order not found' });
     }
 
+    if (order.mode !== 'live' && env.isProd) {
+      return res.status(503).json(PAYMENTS_OFF);
+    }
+
     if (order.mode === 'live') {
       const expected = crypto
         .createHmac('sha256', env.razorpayKeySecret)
@@ -288,6 +301,10 @@ router.post('/razorpay/verify', requireAuth, async (req, res) => {
 // Razorpay server-to-server webhook
 router.post('/razorpay/webhook', async (req, res) => {
   try {
+    // Without the secret anyone could post a fake "payment captured" event.
+    if (!env.razorpayWebhookSecret && env.isProd) {
+      return res.status(503).json({ error: 'Webhook is not configured' });
+    }
     if (env.razorpayWebhookSecret) {
       const sig = req.headers['x-razorpay-signature'];
       const expected = crypto

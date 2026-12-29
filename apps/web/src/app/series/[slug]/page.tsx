@@ -400,6 +400,8 @@ export default function SeriesDetailPage() {
                                       });
                                     }
                                     await loadSeries();
+                                  } catch (err) {
+                                    window.alert(err instanceof Error ? err.message : 'Could not unlock the prompt pack');
                                   } finally {
                                     setUnlockingPackId(null);
                                   }
