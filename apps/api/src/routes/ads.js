@@ -6,6 +6,7 @@ import { CreatorLedger } from '../models/CreatorLedger.js';
 import { User } from '../models/User.js';
 import { optionalAuth, requireAuth } from '../middleware/auth.js';
 import { uploadAdCreative } from '../middleware/upload.js';
+import { cleanStagedFile, persistUpload } from '../storage.js';
 
 const router = express.Router();
 
@@ -43,9 +44,14 @@ router.get('/campaigns', requireAuth, async (req, res) => {
 });
 
 // Upload image or video creative for a campaign (JPG/PNG/WebP or MP4/MOV/WebM up to 50MB)
-router.post('/upload-creative', requireAuth, uploadAdCreative.single('file'), (req, res) => {
+router.post('/upload-creative', requireAuth, uploadAdCreative.single('file'), cleanStagedFile, async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: 'Please select an image or video file' });
+  }
+  try {
+    await persistUpload(req.file, 'ads');
+  } catch (err) {
+    return res.status(err.status || 500).json({ error: err.message || 'Upload failed' });
   }
   const mediaType = req.file.mimetype.startsWith('video/') ? 'video' : 'image';
   return res.status(201).json({

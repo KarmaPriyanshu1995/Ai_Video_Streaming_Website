@@ -5,6 +5,8 @@ import rateLimit from 'express-rate-limit';
 import mongoose from 'mongoose';
 import { env } from './config/env.js';
 import { UPLOADS_ROOT } from './middleware/upload.js';
+import { SAMPLES_ROOT } from './sampleVideos.js';
+import { isRemoteStorage, signedMediaUrl } from './storage.js';
 import authRoutes from './routes/auth.js';
 import seriesRoutes from './routes/series.js';
 import episodeRoutes from './routes/episodes.js';
@@ -57,7 +59,20 @@ export function createApp() {
     })
   );
 
+  app.use('/samples', express.static(SAMPLES_ROOT, { maxAge: '7d' }));
   app.use('/uploads', express.static(UPLOADS_ROOT, { maxAge: '7d' }));
+
+  // Not on local disk, so look in R2. Covers and ad creatives are public. Videos are left
+  // out on purpose: the episode routes give their links only to viewers who may watch.
+  app.get('/uploads/:folder(covers|ads)/:filename', async (req, res, next) => {
+    if (!isRemoteStorage()) return next();
+    try {
+      const url = await signedMediaUrl(req.params.folder, req.params.filename);
+      return res.set('Cache-Control', 'public, max-age=3600').redirect(302, url);
+    } catch (err) {
+      return next(err);
+    }
+  });
 
   app.get('/api/health', (_req, res) => {
     const dbReady = mongoose.connection.readyState === 1;

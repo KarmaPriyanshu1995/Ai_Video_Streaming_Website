@@ -6,6 +6,7 @@ import { ContentReport } from '../models/ContentReport.js';
 import { User } from '../models/User.js';
 import { optionalAuth, requireAuth, requireRole } from '../middleware/auth.js';
 import { uploadCover } from '../middleware/upload.js';
+import { cleanStagedFile, discardUpload, persistUpload, withPlayableVideo } from '../storage.js';
 
 const router = express.Router();
 
@@ -180,15 +181,15 @@ router.get('/:idOrSlug', optionalAuth, async (req, res) => {
       unlockedIds = new Set(unlocks.map((u) => u.episodeId.toString()));
     }
 
-    const enrichedEpisodes = episodes.map((ep) => {
+    const enrichedEpisodes = await Promise.all(episodes.map(async (ep) => {
       const isUnlocked = Boolean(
         ep.accessType === 'free' || isOwner || isAdmin || unlockedIds.has(ep._id.toString())
       );
-      if (isUnlocked) return { ...ep, isUnlocked };
+      if (isUnlocked) return { ...(await withPlayableVideo(ep)), isUnlocked };
       // The filename alone is enough to build the stream URL, so drop both.
       const { videoUrl: _videoUrl, videoFilename: _videoFilename, ...locked } = ep;
       return { ...locked, isUnlocked };
-    });
+    }));
 
     return res.json({ series, episodes: enrichedEpisodes, seasons });
   } catch {
@@ -202,6 +203,7 @@ router.post(
   requireAuth,
   requireRole('creator', 'admin'),
   uploadCover.single('cover'),
+  cleanStagedFile,
   async (req, res) => {
     try {
       if (req.user.role === 'creator' && req.user.creatorStatus !== 'approved') {
@@ -239,6 +241,7 @@ router.post(
         : finalRatio;
 
       const uploadedCover = req.file ? `/uploads/covers/${req.file.filename}` : coverUrl || '';
+      if (req.file) await persistUpload(req.file, 'covers');
       const series = await Series.create({
         title: String(title).trim(),
         slug: makeSlug(String(title)),
@@ -254,11 +257,14 @@ router.post(
         tags: typeof tags === 'string' ? tags.split(',').map((t) => t.trim()).filter(Boolean) : [],
         creatorId: req.user._id,
         status: req.user.role === 'admin' ? 'approved' : 'pending',
+      }).catch(async (err) => {
+        if (req.file) await discardUpload(req.file, 'covers');
+        throw err;
       });
 
       return res.status(201).json({ series });
     } catch (err) {
-      return res.status(500).json({ error: err.message || 'Failed to create series' });
+      return res.status(err.status || 500).json({ error: err.message || 'Failed to create series' });
     }
   }
 );

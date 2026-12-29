@@ -13,6 +13,7 @@ import { AnalyticsEvent } from '../models/AnalyticsEvent.js';
 import { ContentReport } from '../models/ContentReport.js';
 import { AdCampaign } from '../models/AdCampaign.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { withPlayableVideo } from '../storage.js';
 
 const router = express.Router();
 
@@ -272,7 +273,7 @@ router.get('/series/:id/episodes', async (req, res) => {
     const episodes = await Episode.find({ seriesId: req.params.id })
       .sort({ episodeNumber: 1 })
       .lean();
-    return res.json({ episodes });
+    return res.json({ episodes: await Promise.all(episodes.map(withPlayableVideo)) });
   } catch {
     return res.status(500).json({ error: 'Failed to load episodes' });
   }

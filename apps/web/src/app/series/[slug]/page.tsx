@@ -154,7 +154,11 @@ export default function SeriesDetailPage() {
                       Video failed to load
                     </p>
                     <button
-                      onClick={() => setVideoError(false)}
+                      onClick={() => {
+                        // Video links expire, so fetch a fresh one before trying again.
+                        setVideoError(false);
+                        loadSeries();
+                      }}
                       className="mt-4 rounded-xl bg-terracotta px-4 py-2 text-xs font-semibold text-white"
                     >
                       Retry Playback

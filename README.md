@@ -75,4 +75,15 @@ Payments are refused in production until `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SEC
 ## Phase 2 Ready Architecture
 - `UnlockRecord.method` already includes `paid_coin` for future Razorpay / Stripe / In-App Purchase integration.
 - `Series.aiStudioJobId` is reserved for your upcoming in-house AI Video Studio pipeline.
-- `apps/api/src/middleware/upload.js` can be swapped from local disk streaming (`/api/episodes/stream/:filename`) to Cloudflare R2 / AWS S3 without changing frontend contracts.
+
+---
+
+## Upload Storage
+Episode videos, series covers and ad creatives go to a private Cloudflare R2 bucket. Viewers who may watch an episode get a temporary link that plays straight from R2 and stops working after 6 to 12 hours.
+
+1. In the Cloudflare dashboard open **Storage & databases → R2** and finish its checkout. The free tier covers 10 GB; usage past it is billed.
+2. Create a bucket and leave public access off.
+3. Create an R2 API token with **Object Read & Write** on that bucket only.
+4. In the API's environment (Render → `storyloom-api` → Environment) set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET`, then restart.
+
+Until all four are set, production refuses uploads, because the server's own disk is wiped on every deploy. In local development they can stay empty: files are saved in `apps/api/uploads`.

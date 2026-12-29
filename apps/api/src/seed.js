@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { env } from './config/env.js';
+import { SAMPLE_VIDEO_1, SAMPLE_VIDEO_2, SAMPLE_VIDEO_3 } from './sampleVideos.js';
 import { DEMO_PASSWORD, ensureSiteDefaults } from './setup.js';
 import { User } from './models/User.js';
 import { Series } from './models/Series.js';
@@ -12,9 +13,6 @@ import { ReelItem } from './models/ReelItem.js';
 import { PromptPack } from './models/PromptPack.js';
 
 // Public domain / sample creative-commons MP4s for instant MVP playback
-const SAMPLE_VIDEO_1 = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4';
-const SAMPLE_VIDEO_2 = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4';
-const SAMPLE_VIDEO_3 = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4';
 
 // Demo accounts share a password that is printed in the public README, so they
 // must never be created in production. See setup.js for the first real admin.

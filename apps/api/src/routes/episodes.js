@@ -7,6 +7,7 @@ import { UnlockRecord } from '../models/UnlockRecord.js';
 import { User } from '../models/User.js';
 import { optionalAuth, requireAuth, requireRole } from '../middleware/auth.js';
 import { uploadVideo, VIDEOS_DIR } from '../middleware/upload.js';
+import { cleanStagedFile, discardUpload, persistUpload, withPlayableVideo } from '../storage.js';
 
 const router = express.Router();
 
@@ -16,6 +17,7 @@ router.post(
   requireAuth,
   requireRole('creator', 'admin'),
   uploadVideo.single('video'),
+  cleanStagedFile,
   async (req, res) => {
     try {
       if (req.user.role === 'creator' && req.user.creatorStatus !== 'approved') {
@@ -64,6 +66,7 @@ router.post(
         ? aspectRatio
         : series.aspectRatio || '16:9';
 
+      if (req.file) await persistUpload(req.file, 'videos');
       const episode = await Episode.create({
         seriesId: series._id,
         seasonNumber: Number(seasonNumber || 1),
@@ -79,19 +82,22 @@ router.post(
         accessType: accessType || (Number(episodeNumber) === 1 ? 'free' : 'ad_locked'),
         timerHours: Number(timerHours || 2),
         status: 'approved',
+      }).catch(async (err) => {
+        if (req.file) await discardUpload(req.file, 'videos');
+        throw err;
       });
 
-      return res.status(201).json({ episode });
+      return res.status(201).json({ episode: await withPlayableVideo(episode.toObject()) });
     } catch (err) {
       if (err?.code === 11000) {
         return res.status(409).json({ error: 'Episode number already exists in this series' });
       }
-      return res.status(500).json({ error: err.message || 'Failed to upload episode' });
+      return res.status(err.status || 500).json({ error: err.message || 'Failed to upload episode' });
     }
   }
 );
 
-// HTTP Range streaming for local uploaded videos
+// HTTP Range streaming for videos on local disk (development without R2)
 router.get('/stream/:filename', async (req, res) => {
   try {
     const safeName = path.basename(req.params.filename);
@@ -199,7 +205,7 @@ router.get('/:id/watch', optionalAuth, async (req, res) => {
       );
     }
 
-    return res.json({ episode, unlocked: true });
+    return res.json({ episode: await withPlayableVideo(episode), unlocked: true });
   } catch {
     return res.status(500).json({ error: 'Failed to load episode' });
   }

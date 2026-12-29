@@ -153,8 +153,10 @@ export function SeriesDetailScreen({ route, navigation }: { route: any; navigati
               <Pressable
                 style={styles.unlockBtn}
                 onPress={() => {
+                  // Video links expire, so fetch a fresh one before trying again.
                   setVideoError(false);
                   setIsBuffering(true);
+                  load();
                 }}
               >
                 <Text style={styles.unlockBtnText}>Retry Playback</Text>
