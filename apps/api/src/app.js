@@ -23,6 +23,10 @@ import publicRoutes from './routes/public.js';
 export function createApp() {
   const app = express();
 
+  // The host's proxy sits in front of the API. Without this every visitor shares one
+  // IP address, and so one rate limit.
+  app.set('trust proxy', 1);
+
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: 'cross-origin' },
@@ -48,7 +52,15 @@ export function createApp() {
       credentials: true,
     })
   );
-  app.use(express.json({ limit: '5mb' }));
+  app.use(
+    express.json({
+      limit: '5mb',
+      // Razorpay signs the exact bytes it sends, so keep them for its webhook.
+      verify: (req, _res, buf) => {
+        if (req.originalUrl.startsWith('/api/payments/razorpay/webhook')) req.rawBody = buf;
+      },
+    })
+  );
   app.use(
     '/api',
     rateLimit({
@@ -60,9 +72,8 @@ export function createApp() {
   );
 
   app.use('/samples', express.static(SAMPLES_ROOT, { maxAge: '7d' }));
-  app.use('/uploads', express.static(UPLOADS_ROOT, { maxAge: '7d' }));
-
-  // Not on local disk, so look in R2. Covers and ad creatives are public. Videos are left
+  // R2 goes first: a new upload also sits on local disk for a moment, and reading that
+  // copy while it is being deleted would fail. Covers and ad creatives are public. Videos are left
   // out on purpose: the episode routes give their links only to viewers who may watch.
   app.get('/uploads/:folder(covers|ads)/:filename', async (req, res, next) => {
     if (!isRemoteStorage()) return next();
@@ -73,6 +84,8 @@ export function createApp() {
       return next(err);
     }
   });
+
+  app.use('/uploads', express.static(UPLOADS_ROOT, { maxAge: '7d' }));
 
   app.get('/api/health', (_req, res) => {
     const dbReady = mongoose.connection.readyState === 1;

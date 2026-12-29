@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import http from 'node:http';
 import { connectDatabase, disconnectDatabase } from '../src/config/db.js';
 import { createApp } from '../src/app.js';
@@ -922,4 +923,49 @@ test('production has no working demo accounts and gets no demo data', async () =
   await withEnv({ isProd: true }, seedDatabaseIfEmpty);
   assert.equal(await User.countDocuments(), 0);
   assert.equal(await PolicyDocument.countDocuments(), 4);
+});
+
+test('Razorpay: raw-body webhook signature, one credit per payment, fixed pass prices, no test keys in production', async () => {
+  const token = await register('webhook@storyloom.in');
+  const user = await User.findOne({ email: 'webhook@storyloom.in' }).lean();
+
+  const passRes = await postJson(
+    '/api/payments/razorpay/create-order',
+    { purpose: 'monthly_vip', amountMinor: 1000 },
+    token
+  );
+  assert.equal((await passRes.json()).order.amountMinor, 14900);
+
+  await PaymentOrder.create({
+    userId: user._id,
+    purpose: 'coin_pack',
+    amountMinor: 5000,
+    coinsToGrant: 100,
+    razorpayOrderId: 'order_webhook_test',
+    mode: 'live',
+  });
+  const secret = 'webhook_test_secret';
+  // Spacing that JSON.stringify would not reproduce.
+  const body =
+    '{ "event": "payment.captured",  "payload": {"payment": {"entity": {"id": "pay_1", "order_id": "order_webhook_test"}}} }';
+  const send = (signature) =>
+    fetch(`${baseUrl}/api/payments/razorpay/webhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': signature },
+      body,
+    });
+  const before = user.coinBalance || 0;
+  await withEnv({ razorpayWebhookSecret: secret }, async () => {
+    assert.equal((await send('wrong')).status, 401);
+    const good = crypto.createHmac('sha256', secret).update(body).digest('hex');
+    const results = await Promise.all([send(good), send(good), send(good)]);
+    assert.ok(results.every((r) => r.status === 200));
+  });
+  const after = await User.findById(user._id).lean();
+  assert.equal(after.coinBalance - before, 100);
+
+  await withEnv({ isProd: true, razorpayKeyId: 'rzp_test_x', razorpayKeySecret: 'y' }, async () => {
+    const res = await postJson('/api/payments/razorpay/create-order', { purpose: 'ad_wallet' }, token);
+    assert.equal(res.status, 503);
+  });
 });

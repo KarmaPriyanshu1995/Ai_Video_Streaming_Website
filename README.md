@@ -55,12 +55,35 @@ Created only when `NODE_ENV` is not `production`. In production, any of these ac
 
 ---
 
+## Deployment
+| Part | Host | Root directory | Settings |
+| :--- | :--- | :--- | :--- |
+| Website | Vercel | `apps/web` | `NEXT_PUBLIC_API_URL` |
+| Admin panel | Vercel (second project) | `apps/admin` | `NEXT_PUBLIC_API_URL` |
+| API | Railway | `apps/api` | See below. Health check path: `/api/health` |
+| Database | MongoDB Atlas | | Its connection string goes in `MONGODB_URI` |
+| Uploads | Cloudflare R2 | | See Upload Storage |
+
+Set these on the API service, in Railway only and never in the repository:
+- `NODE_ENV=production`. Without it the API creates demo accounts and accepts demo payments.
+- `JWT_SECRET`: a new random value of 64 characters.
+- `MONGODB_URI`, including the database name (`/storyloom`).
+- `CLIENT_ORIGIN`: the exact website and admin addresses, comma-separated, with no trailing slash.
+- `MONGOMS_DISABLE_POSTINSTALL=1`, which skips downloading a test database during the build.
+- `ADMIN_EMAIL` and `ADMIN_PASSWORD` (see First Admin), the `R2_` values and the `RAZORPAY_` values.
+
+`NEXT_PUBLIC_API_URL` is read at build time, so redeploy the website and admin panel after changing it.
+
+For Razorpay, add a webhook for `payment.captured` that points to `<API address>/api/payments/razorpay/webhook`, and put its secret in `RAZORPAY_WEBHOOK_SECRET`. Production refuses `rzp_test_` keys, because test payments would give real credit for free. Use test keys in local development.
+
+---
+
 ## First Admin in Production
-1. In the API's environment (Render → `storyloom-api` → Environment), set `ADMIN_EMAIL` to an email that has no account on the site yet, and `ADMIN_PASSWORD` to a new password of at least 12 characters.
+1. In the API's environment (Railway → API service → Variables), set `ADMIN_EMAIL` to an email that has no account on the site yet, and `ADMIN_PASSWORD` to a new password of at least 12 characters.
 2. Restart the API. It creates the admin account and logs `[setup] Admin account created`.
 3. Sign in to the admin panel, then remove `ADMIN_PASSWORD` from the environment.
 
-Payments are refused in production until `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are set.
+Payments are refused in production until live `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` values are set.
 
 ---
 
@@ -84,6 +107,6 @@ Episode videos, series covers and ad creatives go to a private Cloudflare R2 buc
 1. In the Cloudflare dashboard open **Storage & databases → R2** and finish its checkout. The free tier covers 10 GB; usage past it is billed.
 2. Create a bucket and leave public access off.
 3. Create an R2 API token with **Object Read & Write** on that bucket only.
-4. In the API's environment (Render → `storyloom-api` → Environment) set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET`, then restart.
+4. In the API's environment (Railway → API service → Variables) set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET`, then restart.
 
 Until all four are set, production refuses uploads, because the server's own disk is wiped on every deploy. In local development they can stay empty: files are saved in `apps/api/uploads`.

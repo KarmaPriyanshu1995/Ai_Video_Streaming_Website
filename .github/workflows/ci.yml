@@ -30,3 +30,8 @@ jobs:
 
       - name: Run API Integration Tests
         run: npm --prefix apps/api test
+
+      - name: Build Web and Admin
+        run: |
+          npm --prefix apps/web run build
+          npm --prefix apps/admin run build
