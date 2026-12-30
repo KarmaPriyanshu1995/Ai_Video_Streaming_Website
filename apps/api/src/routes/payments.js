@@ -6,10 +6,19 @@ import { AdvertiserAccount } from '../models/AdvertiserAccount.js';
 import { PromptPack } from '../models/PromptPack.js';
 import { PromptPurchase } from '../models/PromptPurchase.js';
 import { CreatorLedger } from '../models/CreatorLedger.js';
-import { User } from '../models/User.js';
+import { PRIVATE_USER_FIELDS, User } from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
+import { CircuitBreaker } from '../lib/breaker.js';
+import { idempotent } from '../middleware/idempotency.js';
+import { fail } from '../lib/fail.js';
 
 const router = express.Router();
+const razorpay = new CircuitBreaker('Payment service', { isFailure: (err) => !(err.status < 500) });
+
+const sameText = (a, b) => {
+  const [x, y] = [Buffer.from(String(a)), Buffer.from(String(b))];
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+};
 
 function isRazorpayLive() {
   return Boolean(env.razorpayKeyId && env.razorpayKeySecret);
@@ -37,7 +46,7 @@ router.get('/config', (_req, res) => {
 });
 
 // Create a Razorpay order (or Demo order if keys are not configured yet)
-router.post('/razorpay/create-order', requireAuth, async (req, res) => {
+router.post('/razorpay/create-order', requireAuth, idempotent, async (req, res) => {
   try {
     if (!paymentsAvailable()) return res.status(503).json(PAYMENTS_OFF);
 
@@ -100,28 +109,38 @@ router.post('/razorpay/create-order', requireAuth, async (req, res) => {
 
     if (isRazorpayLive()) {
       const auth = Buffer.from(`${env.razorpayKeyId}:${env.razorpayKeySecret}`).toString('base64');
-      const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Basic ${auth}`,
-        },
-        body: JSON.stringify({
-          amount: amt,
-          currency: 'INR',
-          receipt: `sl_${Date.now()}`,
-          notes: {
-            userId: String(req.user._id),
-            purpose,
+      const rzpBody = await razorpay.run(async () => {
+        const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Basic ${auth}`,
           },
-        }),
-      });
-      const rzpBody = await rzpRes.json();
-      if (!rzpRes.ok || !rzpBody.id) {
-        return res.status(502).json({
-          error: rzpBody?.error?.description || 'Failed to create Razorpay order',
+          body: JSON.stringify({
+            amount: amt,
+            currency: 'INR',
+            receipt: `sl_${Date.now()}`,
+            notes: {
+              userId: String(req.user._id),
+              purpose,
+            },
+          }),
+          signal: AbortSignal.timeout(10000),
+        }).catch((err) => {
+          req.log.error({ err }, 'Razorpay did not answer');
+          throw Object.assign(new Error('The payment service did not answer. Please try again.'), {
+            status: 504,
+          });
         });
-      }
+        const body = await rzpRes.json().catch(() => ({}));
+        if (!rzpRes.ok || !body.id) {
+          const message = body?.error?.description || 'Failed to create Razorpay order';
+          // Our own bad request is not an outage, so it must not trip the breaker.
+          const status = rzpRes.status >= 400 && rzpRes.status < 500 ? 400 : 502;
+          throw Object.assign(new Error(message), { status });
+        }
+        return body;
+      });
       razorpayOrderId = rzpBody.id;
       mode = 'live';
     }
@@ -154,8 +173,7 @@ router.post('/razorpay/create-order', requireAuth, async (req, res) => {
       },
     });
   } catch (err) {
-    console.error('[payments create-order]', err);
-    return res.status(500).json({ error: 'Could not initialize payment order' });
+    return fail(res, err, 'Could not initialize payment order');
   }
 });
 
@@ -202,7 +220,7 @@ async function fulfillOrder(order, paymentId) {
       { $inc: { coinBalance: order.coinsToGrant || 20 } },
       { new: true }
     )
-      .select('-passwordHash')
+      .select(PRIVATE_USER_FIELDS)
       .lean();
     return { user };
   }
@@ -215,7 +233,7 @@ async function fulfillOrder(order, paymentId) {
       { $set: { activePassType: order.purpose, activePassExpiresAt: expiresAt } },
       { new: true }
     )
-      .select('-passwordHash')
+      .select(PRIVATE_USER_FIELDS)
       .lean();
     return { user };
   }
@@ -300,7 +318,7 @@ router.post('/razorpay/verify', requireAuth, async (req, res) => {
         .createHmac('sha256', env.razorpayKeySecret)
         .update(`${razorpay_order_id}|${razorpay_payment_id}`)
         .digest('hex');
-      if (!razorpay_signature || expected !== razorpay_signature) {
+      if (!razorpay_signature || !sameText(expected, razorpay_signature)) {
         await PaymentOrder.updateOne(
           { _id: order._id, status: 'created' },
           { $set: { status: 'failed' } }
@@ -312,8 +330,7 @@ router.post('/razorpay/verify', requireAuth, async (req, res) => {
     const fulfillment = await fulfillOrder(order, razorpay_payment_id);
     return res.json({ ok: true, order, ...fulfillment });
   } catch (err) {
-    console.error('[payments verify]', err);
-    return res.status(500).json({ error: 'Payment verification failed' });
+    return fail(res, err, 'Payment verification failed');
   }
 });
 
@@ -330,7 +347,7 @@ router.post('/razorpay/webhook', async (req, res) => {
         .createHmac('sha256', env.razorpayWebhookSecret)
         .update(req.rawBody || '')
         .digest('hex');
-      if (sig !== expected) {
+      if (!sameText(sig || '', expected)) {
         return res.status(401).json({ error: 'Invalid webhook signature' });
       }
     }
@@ -344,8 +361,8 @@ router.post('/razorpay/webhook', async (req, res) => {
       }
     }
     return res.json({ ok: true });
-  } catch {
-    return res.status(500).json({ error: 'Webhook processing failed' });
+  } catch (err) {
+    return fail(res, err, 'Webhook processing failed');
   }
 });
 

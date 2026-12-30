@@ -4,7 +4,10 @@ import { ReelEngagement } from '../models/ReelEngagement.js';
 import { PromptPack } from '../models/PromptPack.js';
 import { PromptPurchase } from '../models/PromptPurchase.js';
 import { User } from '../models/User.js';
+import { pageInfo, readPage } from '../lib/paging.js';
 import { optionalAuth, requireAuth } from '../middleware/auth.js';
+import { cached } from '../lib/cache.js';
+import { fail } from '../lib/fail.js';
 
 const router = express.Router();
 const DAILY_VIEWER_POINTS_CAP = 50;
@@ -12,12 +15,22 @@ const DAILY_VIEWER_POINTS_CAP = 50;
 // Guest-first Reels feed (zero login wall)
 router.get('/', optionalAuth, async (req, res) => {
   try {
-    const reels = await ReelItem.find({ status: 'approved' })
-      .populate('seriesId', 'title slug genre coverUrl aspectRatio')
-      .populate('creatorId', 'name creatorChannelName')
-      .sort({ createdAt: -1 })
-      .limit(30)
-      .lean();
+    const paging = readPage(req.query, { limit: 30, max: 50 });
+    // Only the public part is cached; likes and bought prompts are looked up per person.
+    const { reels, total } = await cached('reels', `${paging.page}:${paging.limit}`, 15, async () => {
+      const filter = { status: 'approved' };
+      const [items, count] = await Promise.all([
+        ReelItem.find(filter)
+          .populate('seriesId', 'title slug genre coverUrl aspectRatio')
+          .populate('creatorId', 'name creatorChannelName')
+          .sort({ createdAt: -1, _id: -1 })
+          .skip(paging.skip)
+          .limit(paging.limit)
+          .lean(),
+        ReelItem.countDocuments(filter),
+      ]);
+      return { reels: items, total: count };
+    });
 
     let likedSet = new Set();
     let purchasedPackSet = new Set();
@@ -26,6 +39,7 @@ router.get('/', optionalAuth, async (req, res) => {
         ReelEngagement.find({
           userId: req.user._id,
           action: 'like',
+          reelId: { $in: reels.map((r) => r._id) },
         })
           .select('reelId')
           .lean(),
@@ -78,9 +92,9 @@ router.get('/', optionalAuth, async (req, res) => {
       };
     });
 
-    return res.json({ reels: enriched });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load reels' });
+    return res.json({ reels: enriched, pagination: pageInfo(paging, total) });
+  } catch (err) {
+    return fail(res, err, 'Failed to load reels');
   }
 });
 
@@ -89,8 +103,8 @@ router.post('/:id/view', async (req, res) => {
   try {
     await ReelItem.updateOne({ _id: req.params.id }, { $inc: { viewsCount: 1 } });
     return res.json({ ok: true });
-  } catch {
-    return res.status(500).json({ error: 'Failed to track reel view' });
+  } catch (err) {
+    return fail(res, err, 'Failed to track reel view');
   }
 });
 
@@ -192,8 +206,7 @@ router.post('/:id/engage', requireAuth, async (req, res) => {
       dailyCap: DAILY_VIEWER_POINTS_CAP,
     });
   } catch (err) {
-    console.error('[reels engage]', err);
-    return res.status(500).json({ error: 'Failed to record engagement' });
+    return fail(res, err, 'Failed to record engagement');
   }
 });
 

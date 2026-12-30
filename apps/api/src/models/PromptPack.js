@@ -41,6 +41,7 @@ const promptPackSchema = new mongoose.Schema(
 );
 
 promptPackSchema.index({ seriesId: 1, status: 1 });
+promptPackSchema.index({ status: 1, salesCount: -1, createdAt: -1 });
 promptPackSchema.index(
   { episodeId: 1 },
   { unique: true, partialFilterExpression: { status: 'active' } }

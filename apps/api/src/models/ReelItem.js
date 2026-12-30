@@ -20,4 +20,6 @@ const reelItemSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+reelItemSchema.index({ status: 1, createdAt: -1 });
+
 export const ReelItem = mongoose.model('ReelItem', reelItemSchema);

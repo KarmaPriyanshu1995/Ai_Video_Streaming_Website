@@ -6,6 +6,7 @@ import { UnlockRecord } from '../models/UnlockRecord.js';
 import { ReferralAttribution } from '../models/ReferralAttribution.js';
 import { CreatorLedger } from '../models/CreatorLedger.js';
 import { optionalAuth, requireAuth } from '../middleware/auth.js';
+import { fail } from '../lib/fail.js';
 
 const router = express.Router();
 const DAILY_SHARE_UNLOCK_CAP = 2;
@@ -91,8 +92,7 @@ router.post('/create-share', requireAuth, async (req, res) => {
       expiresAt,
     });
   } catch (err) {
-    console.error('[referrals create-share]', err);
-    return res.status(500).json({ error: 'Failed to create share link' });
+    return fail(res, err, 'Failed to create share link');
   }
 });
 
@@ -191,8 +191,7 @@ router.post('/verify-click', optionalAuth, async (req, res) => {
 
     return res.json({ verified: true, unlockedForSharer: true });
   } catch (err) {
-    console.error('[referrals verify-click]', err);
-    return res.status(500).json({ error: 'Failed to verify referral link' });
+    return fail(res, err, 'Failed to verify referral link');
   }
 });
 
@@ -211,8 +210,8 @@ router.get('/status/:shareToken', requireAuth, async (req, res) => {
       verified: ref.status === 'verified',
       verifiedAt: ref.verifiedAt,
     });
-  } catch {
-    return res.status(500).json({ error: 'Failed to check share status' });
+  } catch (err) {
+    return fail(res, err, 'Failed to check share status');
   }
 });
 

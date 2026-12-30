@@ -3,6 +3,8 @@ import mongoose from 'mongoose';
 import { CreatorLedger } from '../models/CreatorLedger.js';
 import { PayoutRequest } from '../models/PayoutRequest.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { idempotent } from '../middleware/idempotency.js';
+import { fail } from '../lib/fail.js';
 
 const router = express.Router();
 
@@ -62,12 +64,11 @@ router.get('/', requireAuth, requireRole('creator', 'admin'), async (req, res) =
       payouts: payouts.map(publicPayout),
     });
   } catch (err) {
-    console.error('[earnings]', err);
-    return res.status(500).json({ error: 'Failed to load earnings' });
+    return fail(res, err, 'Failed to load earnings');
   }
 });
 
-router.post('/payouts', requireAuth, requireRole('creator', 'admin'), async (req, res) => {
+router.post('/payouts', requireAuth, requireRole('creator', 'admin'), idempotent, async (req, res) => {
   const upiId = String(req.body?.upiId || '').trim();
   if (!UPI_ID.test(upiId)) {
     return res.status(400).json({ error: 'Enter a valid UPI ID, such as name@bank.' });
@@ -101,9 +102,8 @@ router.post('/payouts', requireAuth, requireRole('creator', 'admin'), async (req
     });
     return res.status(201).json({ payout: publicPayout(payout) });
   } catch (err) {
-    console.error('[earnings payout]', err);
-    await release().catch((e) => console.error('[earnings payout release]', e));
-    return res.status(500).json({ error: 'Could not request the payout' });
+    await release().catch((e) => req.log.error({ err: e }, 'could not release a payout'));
+    return fail(res, err, 'Could not request the payout');
   }
 });
 

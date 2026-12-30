@@ -1,5 +1,6 @@
-import bcrypt from 'bcryptjs';
 import { env } from './config/env.js';
+import { hashPassword } from './lib/passwords.js';
+import { logger } from './lib/logger.js';
 import { SAMPLE_VIDEO_1, SAMPLE_VIDEO_2, SAMPLE_VIDEO_3 } from './sampleVideos.js';
 import { DEMO_PASSWORD, ensureSiteDefaults } from './setup.js';
 import { User } from './models/User.js';
@@ -23,7 +24,7 @@ export async function seedDatabaseIfEmpty() {
   const existingUsers = await User.countDocuments();
   if (existingUsers > 0) return;
 
-  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
+  const passwordHash = await hashPassword(DEMO_PASSWORD);
 
   const [admin, creator1, creator2, viewer, advertiser] = await User.create([
     {
@@ -337,7 +338,7 @@ export async function seedDatabaseIfEmpty() {
     priceMinor: 4900, // ₹49
   });
 
-  console.log('[seed] Seeded admin, creators, viewer, 4 webseries, 8 episodes, offers, payouts, and analytics.');
+  logger.info('Seeded admin, creators, viewer, 4 webseries, 8 episodes, offers, payouts, and analytics.');
   void admin;
   void viewer;
 }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import sharp from 'sharp';
 import { connectDatabase, disconnectDatabase } from '../src/config/db.js';
 import { env } from '../src/config/env.js';
 import { createApp } from '../src/app.js';
@@ -14,6 +15,11 @@ import { ReelItem } from '../src/models/ReelItem.js';
 import { Series } from '../src/models/Series.js';
 
 const VIDEO = Buffer.from('not a real video, but enough bytes to follow around');
+const PICTURE = await sharp({
+  create: { width: 1600, height: 900, channels: 3, background: '#884422' },
+})
+  .png()
+  .toBuffer();
 const R2 = {
   r2AccountId: 'test-account',
   r2AccessKeyId: 'test-key',
@@ -184,7 +190,7 @@ test('uploaded videos go to R2 and only viewers who may watch get a working link
 test('covers and ad creatives are stored in R2 and load from their usual address', async () => {
   await withR2(async () => {
     const form = new FormData();
-    form.append('file', new Blob([VIDEO], { type: 'image/png' }), 'ad.png');
+    form.append('file', new Blob([PICTURE], { type: 'image/png' }), 'ad.png');
     const res = await fetch(`${baseUrl}/api/ads/upload-creative`, {
       method: 'POST',
       headers: auth(creatorToken),
@@ -195,13 +201,24 @@ test('covers and ad creatives are stored in R2 and load from their usual address
     assert.ok(bucket.has(mediaUrl.replace('/uploads/', '')));
     const shown = await fetch(baseUrl + mediaUrl);
     assert.equal(shown.status, 200);
-    assert.equal(shown.headers.get('content-type'), 'image/png');
+    assert.equal(shown.headers.get('content-type'), 'image/webp');
+    const small = await sharp(bucket.get(mediaUrl.replace('/uploads/', '').replace('.v2.webp', '-640.v2.webp')).body).metadata();
+    assert.deepEqual([small.format, small.width], ['webp', 640]);
+
+    const bad = new FormData();
+    bad.append('file', new Blob([VIDEO], { type: 'image/png' }), 'fake.png');
+    const refused = await fetch(`${baseUrl}/api/ads/upload-creative`, {
+      method: 'POST',
+      headers: auth(creatorToken),
+      body: bad,
+    });
+    assert.equal(refused.status, 400);
 
     const cover = new FormData();
     for (const [k, v] of Object.entries({ title: 'Cover test', synopsis: 'x', genre: 'Drama' })) {
       cover.append(k, v);
     }
-    cover.append('cover', new Blob([VIDEO], { type: 'image/jpeg' }), 'cover.jpg');
+    cover.append('cover', new Blob([PICTURE], { type: 'image/jpeg' }), 'cover.jpg');
     const seriesRes = await fetch(`${baseUrl}/api/series`, {
       method: 'POST',
       headers: auth(creatorToken),
