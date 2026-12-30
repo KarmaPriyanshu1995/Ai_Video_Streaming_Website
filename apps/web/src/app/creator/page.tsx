@@ -1380,7 +1380,7 @@ export default function CreatorStudioPage() {
                   <AspectRatioSelector value={moviePartAspect} onChange={setMoviePartAspect} label="Part Aspect Ratio" />
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-inkMuted">Upload Video (MP4)</label>
-                    <input type="file" accept="video/mp4,video/*"
+                    <input key={uploads} type="file" accept="video/mp4,video/*"
                       onChange={(e) => setMoviePartVideoFile(e.target.files?.[0] || null)}
                       className="w-full text-xs text-inkMuted" />
                     <p className="mt-1 text-[11px] text-inkLight">Or paste a direct MP4 URL:</p>
@@ -1447,7 +1447,7 @@ export default function CreatorStudioPage() {
                     <AspectRatioSelector value={shortAspectRatio} onChange={setShortAspectRatio} label="Aspect Ratio" />
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-inkMuted">Upload Short Video</label>
-                      <input type="file" accept="video/mp4,video/*"
+                      <input key={uploads} type="file" accept="video/mp4,video/*"
                         onChange={(e) => setShortVideoFile(e.target.files?.[0] || null)}
                         className="w-full text-xs text-inkMuted" />
                       <p className="mt-1 text-[11px] text-inkLight">Or paste a direct MP4 URL:</p>
@@ -1547,7 +1547,7 @@ export default function CreatorStudioPage() {
                       </div>
                       <div>
                         <label className="mb-1 block text-xs font-semibold text-inkMuted">Upload Video</label>
-                        <input type="file" accept="video/mp4,video/*"
+                        <input key={uploads} type="file" accept="video/mp4,video/*"
                           onChange={(e) => setReelInSeriesVideoFile(e.target.files?.[0] || null)}
                           className="w-full text-xs text-inkMuted" />
                         <p className="mt-1 text-[11px] text-inkLight">Or paste a direct MP4 URL:</p>
