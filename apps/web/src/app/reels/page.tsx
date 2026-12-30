@@ -14,7 +14,6 @@ interface ReelPromptPack {
   aiTools: string[];
   previewText: string;
   priceMinor: number;
-  promoCoinsCost: number;
   unlocked: boolean;
   fullPromptText?: string;
   characterSeed?: string;

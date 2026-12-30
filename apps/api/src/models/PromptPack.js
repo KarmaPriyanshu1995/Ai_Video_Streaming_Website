@@ -11,7 +11,7 @@ const promptPackSchema = new mongoose.Schema(
     seriesId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Series',
-      required: true,
+      default: null, // A pack can be sold without a series
       index: true,
     },
     episodeId: { type: mongoose.Schema.Types.ObjectId, ref: 'Episode', default: null },

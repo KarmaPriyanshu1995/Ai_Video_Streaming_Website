@@ -49,7 +49,6 @@ export function SeriesDetailScreen({ route, navigation }: { route: any; navigati
       aiTools: string[];
       previewText: string;
       priceMinor: number;
-      promoCoinsCost: number;
       unlocked: boolean;
       fullPromptText?: string;
       negativePrompt?: string;
@@ -389,6 +388,10 @@ export function SeriesDetailScreen({ route, navigation }: { route: any; navigati
                           </Text>
                         ) : null}
                       </View>
+                    ) : pack.priceMinor > 0 ? (
+                      <Text style={[typography.caption, { marginTop: 10 }]}>
+                        ₹{pack.priceMinor / 100} • Not available in the app yet
+                      </Text>
                     ) : (
                       <Pressable
                         onPress={() =>
@@ -402,7 +405,7 @@ export function SeriesDetailScreen({ route, navigation }: { route: any; navigati
                               Alert.alert('Unlocked!', 'Director’s Prompt Pack is now unlocked.');
                             } catch (err) {
                               Alert.alert(
-                                'Promo Coins Needed',
+                                'Could not unlock',
                                 err instanceof Error ? err.message : 'Could not unlock'
                               );
                             }
@@ -418,9 +421,7 @@ export function SeriesDetailScreen({ route, navigation }: { route: any; navigati
                         }}
                       >
                         <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>
-                          {pack.priceMinor === 0
-                            ? 'Unlock Free'
-                            : `Unlock with ${pack.promoCoinsCost} Promo Coins`}
+                          Unlock Free
                         </Text>
                       </Pressable>
                     )}

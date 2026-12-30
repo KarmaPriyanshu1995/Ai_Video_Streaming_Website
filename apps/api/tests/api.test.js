@@ -898,6 +898,54 @@ test('prompt selling: store, one purchase per buyer, earnings, payout request an
   assert.equal(done.availableMinor + done.requestedMinor, 0);
 });
 
+test('prompt packs sell without a series, never overwrite each other, and ignore coins', async () => {
+  const { token: creator } = await (
+    await postJson('/api/auth/login', { email: 'creator@storyloom.in', password: 'Demo@1234' })
+  ).json();
+  const buyer = await register('packbuyer@storyloom.in');
+  const other = await register('packother@storyloom.in');
+  const publish = async (title, priceMinor) => {
+    const res = await postJson(
+      '/api/prompts',
+      {
+        title,
+        priceMinor,
+        previewText: 'Preview only',
+        fullPromptText: `Full text of ${title}, long enough to count as a scene prompt.`,
+        negativePrompt: 'neon, plastic skin, modern cars',
+      },
+      creator
+    );
+    assert.equal(res.status, 201);
+    return (await res.json()).pack;
+  };
+  const one = await publish('Solo Pack One', 4900);
+  const two = await publish('Solo Pack Two', 0);
+  assert.notEqual(one._id, two._id);
+
+  await User.updateOne({ email: 'packbuyer@storyloom.in' }, { $set: { coinBalance: 500 } });
+  assert.equal((await postJson(`/api/prompts/${one._id}/unlock-coins`, {}, buyer)).status, 402);
+  assert.equal((await postJson(`/api/prompts/${two._id}/unlock-coins`, {}, buyer)).status, 201);
+  assert.equal((await User.findOne({ email: 'packbuyer@storyloom.in' })).coinBalance, 500);
+
+  const order = { purpose: 'prompt_pack', promptPackId: one._id };
+  const { order: placed } = await (
+    await postJson('/api/payments/razorpay/create-order', order, buyer)
+  ).json();
+  await postJson('/api/payments/razorpay/verify', { razorpay_order_id: placed.razorpayOrderId }, buyer);
+
+  // Taking a pack off sale hides it from the store, but the buyer keeps it.
+  assert.equal((await postJson(`/api/prompts/${one._id}/archive`, {}, other)).status, 403);
+  assert.equal((await postJson(`/api/prompts/${one._id}/archive`, {}, creator)).status, 200);
+  const store = await (await fetch(`${baseUrl}/api/prompts`)).text();
+  assert.ok(!store.includes('Solo Pack One'));
+  assert.ok(store.includes('Solo Pack Two'));
+  const mine = await (
+    await fetch(`${baseUrl}/api/prompts/my-purchases`, { headers: { Authorization: `Bearer ${buyer}` } })
+  ).text();
+  assert.ok(mine.includes('Full text of Solo Pack One'));
+});
+
 test('locked episodes never expose their video link, unlocked ones do', async () => {
   const token = await register('locks@storyloom.in');
   const load = async (authToken) => {

@@ -2,8 +2,6 @@ import express from 'express';
 import { PromptPack } from '../models/PromptPack.js';
 import { PromptPurchase } from '../models/PromptPurchase.js';
 import { Series } from '../models/Series.js';
-import { User } from '../models/User.js';
-import { CreatorLedger } from '../models/CreatorLedger.js';
 import { optionalAuth, requireAuth, requireRole } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -18,11 +16,12 @@ function computeCompleteness({ fullPromptText, negativePrompt, characterSeed, ca
   return score;
 }
 
-// Creator: attach or update a Paid/Free Prompt Pack on their Series
+// Creator: publish a new Paid/Free Prompt Pack, on its own or attached to one of their Series.
+// Always adds a pack, so what earlier buyers paid for never changes.
 router.post('/', requireAuth, requireRole('creator', 'admin'), async (req, res) => {
   try {
     const {
-      seriesId,
+      seriesId = null,
       episodeId = null,
       title,
       aiTools = [],
@@ -35,17 +34,20 @@ router.post('/', requireAuth, requireRole('creator', 'admin'), async (req, res) 
       priceMinor = 4900,
     } = req.body || {};
 
-    if (!seriesId || !title || !previewText || !fullPromptText) {
+    if (req.user.role === 'creator' && req.user.creatorStatus !== 'approved') {
+      return res.status(403).json({ error: 'Your creator account must be approved before you can sell prompts.' });
+    }
+    if (!title || !previewText || !fullPromptText) {
       return res.status(400).json({
-        error: 'seriesId, title, previewText, and fullPromptText are required.',
+        error: 'title, previewText, and fullPromptText are required.',
       });
     }
 
-    const series = await Series.findById(seriesId).lean();
-    if (!series) {
+    const series = seriesId ? await Series.findById(seriesId).lean() : null;
+    if (seriesId && !series) {
       return res.status(404).json({ error: 'Series not found' });
     }
-    if (req.user.role !== 'admin' && String(series.creatorId) !== String(req.user._id)) {
+    if (series && req.user.role !== 'admin' && String(series.creatorId) !== String(req.user._id)) {
       return res.status(403).json({ error: 'You can only attach prompt packs to your own series' });
     }
 
@@ -70,26 +72,22 @@ router.post('/', requireAuth, requireRole('creator', 'admin'), async (req, res) 
       });
     }
 
-    const pack = await PromptPack.findOneAndUpdate(
-      { seriesId: series._id, creatorId: series.creatorId, status: 'active' },
-      {
-        $set: {
-          episodeId: episodeId || null,
-          title: String(title).trim().slice(0, 120),
-          aiTools: Array.isArray(aiTools)
-            ? aiTools.map((t) => String(t).trim()).filter(Boolean)
-            : [],
-          previewText: String(previewText).trim().slice(0, 300),
-          fullPromptText: String(fullPromptText).trim(),
-          negativePrompt: String(negativePrompt || '').trim(),
-          characterSeed: String(characterSeed || '').trim(),
-          cameraSettings: String(cameraSettings || '').trim(),
-          audioCue: String(audioCue || '').trim(),
-          priceMinor: price,
-        },
-      },
-      { upsert: true, new: true }
-    ).lean();
+    const pack = await PromptPack.create({
+      seriesId: series?._id || null,
+      creatorId: series?.creatorId || req.user._id,
+      episodeId: series ? episodeId || null : null,
+      title: String(title).trim().slice(0, 120),
+      aiTools: Array.isArray(aiTools)
+        ? aiTools.map((t) => String(t).trim()).filter(Boolean)
+        : [],
+      previewText: String(previewText).trim().slice(0, 300),
+      fullPromptText: String(fullPromptText).trim(),
+      negativePrompt: String(negativePrompt || '').trim(),
+      characterSeed: String(characterSeed || '').trim(),
+      cameraSettings: String(cameraSettings || '').trim(),
+      audioCue: String(audioCue || '').trim(),
+      priceMinor: price,
+    });
 
     return res.status(201).json({ pack, completeness });
   } catch (err) {
@@ -105,16 +103,28 @@ router.get('/', async (_req, res) => {
       .select('title aiTools previewText priceMinor salesCount seriesId creatorId')
       .populate({
         path: 'seriesId',
-        match: { status: 'approved' },
-        select: 'title slug coverUrl genre',
+        select: 'title slug coverUrl genre status',
       })
       .populate('creatorId', 'name creatorChannelName')
       .sort({ salesCount: -1, createdAt: -1 })
       .limit(100)
       .lean();
-    return res.json({ packs: packs.filter((p) => p.seriesId) });
+    return res.json({ packs: packs.filter((p) => !p.seriesId || p.seriesId.status === 'approved') });
   } catch {
     return res.status(500).json({ error: 'Failed to load the prompt store' });
+  }
+});
+
+// Creator (own packs) or admin: take a pack off sale. Buyers keep what they bought.
+router.post('/:id/archive', requireAuth, requireRole('creator', 'admin'), async (req, res) => {
+  try {
+    const filter = { _id: req.params.id };
+    if (req.user.role !== 'admin') filter.creatorId = req.user._id;
+    const pack = await PromptPack.findOneAndUpdate(filter, { $set: { status: 'archived' } }).lean();
+    if (!pack) return res.status(404).json({ error: 'Prompt pack not found' });
+    return res.json({ ok: true });
+  } catch {
+    return res.status(500).json({ error: 'Could not remove the prompt pack' });
   }
 });
 
@@ -157,7 +167,6 @@ router.get('/series/:seriesId', optionalAuth, async (req, res) => {
         aiTools: p.aiTools,
         previewText: p.previewText,
         priceMinor: p.priceMinor,
-        promoCoinsCost: p.priceMinor === 0 ? 0 : Math.max(10, Math.round(p.priceMinor / 500)),
         salesCount: p.salesCount,
         unlocked,
       };
@@ -201,7 +210,7 @@ router.get('/my-purchases', requireAuth, async (req, res) => {
   }
 });
 
-// Mobile / Free unlock: unlock Prompt Pack with Promo Coins (or Free if priceMinor === 0)
+// Claim a free pack. The path keeps its old name because the web and mobile apps call it.
 router.post('/:id/unlock-coins', requireAuth, async (req, res) => {
   try {
     const pack = await PromptPack.findById(req.params.id).lean();
@@ -218,55 +227,22 @@ router.post('/:id/unlock-coins', requireAuth, async (req, res) => {
       return res.json({ unlocked: true, alreadyUnlocked: true, pack });
     }
 
-    const coinsCost = pack.priceMinor === 0 ? 0 : Math.max(10, Math.round(pack.priceMinor / 500));
-    if (coinsCost > 0) {
-      const debited = await User.findOneAndUpdate(
-        { _id: req.user._id, coinBalance: { $gte: coinsCost } },
-        { $inc: { coinBalance: -coinsCost } },
-        { new: true }
-      );
-      if (!debited) {
-        return res.status(402).json({
-          error: `You need ${coinsCost} Promo Coins to unlock this pack. Earn coins from Scratch Cards in Reels & Rewards!`,
-        });
-      }
+    // Coins are given away free, so a coin sale would leave the creator with nothing to withdraw.
+    if (pack.priceMinor !== 0) {
+      return res.status(402).json({ error: 'This prompt pack can only be bought with a payment.' });
     }
 
     const purchase = await PromptPurchase.create({
       buyerUserId: req.user._id,
       promptPackId: pack._id,
       creatorId: pack.creatorId,
-      paymentMethod: coinsCost === 0 ? 'free' : 'promo_coins',
+      paymentMethod: 'free',
       priceMinor: 0,
-      coinsSpent: coinsCost,
       status: 'completed',
       firstAccessedAt: new Date(),
     });
 
     await PromptPack.updateOne({ _id: pack._id }, { $inc: { salesCount: 1 } });
-
-    // Credit CreatorLedger if Promo Coins were used (80% of coin value = coinsCost * 40 paise)
-    if (coinsCost > 0 && String(pack.creatorId) !== String(req.user._id)) {
-      const creatorShare = coinsCost * 40;
-      await CreatorLedger.updateOne(
-        { idempotencyKey: `prompt_coin:${purchase._id}` },
-        {
-          $setOnInsert: {
-            entryGroupId: `grp_prompt_${purchase._id}`,
-            creatorId: pack.creatorId,
-            seriesId: pack.seriesId,
-            sourceChannel: 'prompt_sale',
-            direction: 'credit',
-            amountMinor: creatorShare,
-            status: 'pending',
-            availableAt: new Date(Date.now() + 7 * 86400000),
-            idempotencyKey: `prompt_coin:${purchase._id}`,
-            note: `Prompt pack unlock (${pack.title})`,
-          },
-        },
-        { upsert: true }
-      );
-    }
 
     return res.status(201).json({ unlocked: true, purchase, pack });
   } catch (err) {

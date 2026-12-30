@@ -14,7 +14,7 @@ interface StorePack {
   previewText: string;
   priceMinor: number;
   salesCount: number;
-  seriesId: { title: string; slug: string; coverUrl?: string; genre?: string };
+  seriesId: { title: string; slug: string; coverUrl?: string; genre?: string } | null;
   creatorId?: { _id: string; name: string; creatorChannelName?: string };
 }
 
@@ -88,6 +88,17 @@ export default function PromptStorePage() {
     }
   };
 
+  const remove = async (pack: StorePack) => {
+    setNotice('');
+    try {
+      await apiFetch(`/api/prompts/${pack._id}/archive`, { method: 'POST', token });
+      await load();
+      setNotice('Removed from the store. People who bought it can still see it.');
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : 'Could not remove the prompt');
+    }
+  };
+
   const tabClass = (active: boolean) =>
     `rounded-full px-4 py-1.5 text-sm font-medium ${
       active ? 'bg-ink text-white' : 'border border-stoneBorder bg-white text-inkMuted hover:bg-sand'
@@ -97,7 +108,7 @@ export default function PromptStorePage() {
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <h1 className="font-serif text-3xl font-semibold text-ink sm:text-4xl">Prompt Store</h1>
       <p className="mt-2 text-sm text-inkMuted">
-        Buy the exact prompts behind AI series. Creators keep 80% of every sale.
+        Buy the exact prompts AI creators use. Creators keep 80% of every sale.
       </p>
       <div className="mt-6 flex gap-2">
         <button type="button" onClick={() => setTab('store')} className={tabClass(tab === 'store')}>
@@ -126,7 +137,7 @@ export default function PromptStorePage() {
                 className="flex flex-col overflow-hidden rounded-2xl border border-stoneBorder bg-white"
               >
                 <div className="aspect-[16/9] bg-sand">
-                  {pack.seriesId.coverUrl && (
+                  {pack.seriesId?.coverUrl && (
                     <img
                       src={resolveMediaUrl(pack.seriesId.coverUrl)}
                       alt=""
@@ -137,10 +148,18 @@ export default function PromptStorePage() {
                 <div className="flex flex-1 flex-col p-5">
                   <h2 className="font-serif text-lg font-semibold text-ink">{pack.title}</h2>
                   <p className="mt-1 text-xs text-inkLight">
-                    {pack.creatorId?.creatorChannelName || pack.creatorId?.name} •{' '}
-                    <Link href={`/series/${pack.seriesId.slug}`} className="text-petrol hover:underline">
-                      {pack.seriesId.title}
-                    </Link>
+                    {pack.creatorId?.creatorChannelName || pack.creatorId?.name}
+                    {pack.seriesId && (
+                      <>
+                        {' • '}
+                        <Link
+                          href={`/series/${pack.seriesId.slug}`}
+                          className="text-petrol hover:underline"
+                        >
+                          {pack.seriesId.title}
+                        </Link>
+                      </>
+                    )}
                   </p>
                   <p className="mt-2 flex-1 text-sm text-inkMuted">{pack.previewText}</p>
                   {pack.aiTools.length > 0 && (
@@ -170,6 +189,15 @@ export default function PromptStorePage() {
                         : pack.priceMinor === 0
                           ? 'Get free'
                           : `Buy • ₹${(pack.priceMinor / 100).toFixed(0)}`}
+                    </button>
+                  )}
+                  {user && (user.role === 'admin' || pack.creatorId?._id === user.id) && (
+                    <button
+                      type="button"
+                      onClick={() => remove(pack)}
+                      className="mt-2 text-xs font-medium text-red-700 hover:underline"
+                    >
+                      Remove from store
                     </button>
                   )}
                 </div>

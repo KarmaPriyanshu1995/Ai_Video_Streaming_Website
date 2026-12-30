@@ -65,8 +65,6 @@ router.get('/', optionalAuth, async (req, res) => {
           aiTools: rawPack.aiTools,
           previewText: rawPack.previewText,
           priceMinor: rawPack.priceMinor,
-          promoCoinsCost:
-            rawPack.priceMinor === 0 ? 0 : Math.max(10, Math.round(rawPack.priceMinor / 500)),
           unlocked,
           ...(unlocked
             ? {
