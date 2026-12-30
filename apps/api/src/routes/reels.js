@@ -3,10 +3,12 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { ReelItem } from '../models/ReelItem.js';
 import { ReelEngagement } from '../models/ReelEngagement.js';
+import { Series } from '../models/Series.js';
 import { PromptPack } from '../models/PromptPack.js';
 import { PromptPurchase } from '../models/PromptPurchase.js';
 import { User } from '../models/User.js';
-import { optionalAuth, requireAuth } from '../middleware/auth.js';
+import { optionalAuth, requireAuth, requireRole } from '../middleware/auth.js';
+import { uploadVideo } from '../middleware/upload.js';
 
 const engageSchema = z.object({
   action: z.enum(['like', 'share', 'comment']),
@@ -28,6 +30,79 @@ const viewRateLimit = rateLimit({
   legacyHeaders: false,
   handler: (_req, res) => res.status(429).json({ error: 'Too many view pings. Slow down.' }),
 });
+
+// Creator: upload a standalone short / reel
+router.post(
+  '/',
+  requireAuth,
+  requireRole('creator', 'admin'),
+  uploadVideo.single('video'),
+  async (req, res) => {
+    try {
+      if (req.user.role === 'creator' && req.user.creatorStatus !== 'approved') {
+        return res.status(403).json({
+          error: 'Your creator account is pending admin approval before uploading shorts.',
+        });
+      }
+
+      const { title, caption = '', aspectRatio = '9:16', videoUrl: videoUrlBody, seriesId: seriesIdBody } = req.body;
+      if (!title?.trim()) {
+        return res.status(400).json({ error: 'Title is required' });
+      }
+
+      const finalVideoUrl = req.file
+        ? `/uploads/videos/${req.file.filename}`
+        : videoUrlBody?.trim() || '';
+      if (!finalVideoUrl) {
+        return res.status(400).json({ error: 'Video file or videoUrl is required' });
+      }
+
+      let targetSeriesId;
+
+      if (seriesIdBody?.trim()) {
+        // Upload to an existing reel series
+        const existing = await Series.findOne({ _id: seriesIdBody, creatorId: req.user._id }).lean();
+        if (!existing) return res.status(404).json({ error: 'Reel collection not found or not yours' });
+        targetSeriesId = existing._id;
+      } else {
+        // Find or create the creator's dedicated Shorts series
+        let shortsSeries = await Series.findOne({ creatorId: req.user._id, tags: 'short' }).lean();
+        if (!shortsSeries) {
+          const channelName = req.user.creatorChannelName || req.user.name || 'Creator';
+          const baseSlug = `${channelName}-shorts-${req.user._id}`.toLowerCase().replace(/[^a-z0-9-]/g, '-');
+          shortsSeries = await Series.create({
+            title: `${channelName} Shorts`,
+            slug: baseSlug,
+            synopsis: 'Short-form vertical reels',
+            genre: 'Drama',
+            language: 'Hindi / English',
+            aspectRatio: '9:16',
+            posterRatio: '9:16',
+            creatorId: req.user._id,
+            status: 'approved',
+            tags: ['short'],
+          });
+        }
+        targetSeriesId = shortsSeries._id;
+      }
+
+      const reel = await ReelItem.create({
+        seriesId: targetSeriesId,
+        creatorId: req.user._id,
+        title: title.trim(),
+        caption: caption.trim(),
+        videoUrl: finalVideoUrl,
+        aspectRatio,
+        status: 'approved',
+      });
+
+      return res.status(201).json({ reel });
+    } catch (err) {
+      console.error('[reels create]', err);
+      return res.status(500).json({ error: 'Failed to upload short' });
+    }
+  }
+);
 
 // Guest-first Reels feed (zero login wall)
 router.get('/', optionalAuth, async (req, res) => {
