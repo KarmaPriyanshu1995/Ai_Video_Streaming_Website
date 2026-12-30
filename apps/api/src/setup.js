@@ -1,5 +1,6 @@
-import bcrypt from 'bcryptjs';
 import { env } from './config/env.js';
+import { logger } from './lib/logger.js';
+import { checkPassword, hashPassword } from './lib/passwords.js';
 import { User } from './models/User.js';
 import { AdConfig } from './models/AdConfig.js';
 import { SiteSettings } from './models/SiteSettings.js';
@@ -17,9 +18,22 @@ const MIN_ADMIN_PASSWORD_LENGTH = 12;
 
 // Settings and legal pages that every environment needs, demo data or not.
 export async function ensureSiteDefaults() {
+  await Promise.all([AdConfig.init(), SiteSettings.init(), PolicyDocument.init()]);
+  await createSiteDefaults();
+}
+
+// Safe when two instances start together: the second one finds the first one's document.
+async function insertIfMissing(Model, filter, doc) {
+  try {
+    await Model.updateOne(filter, { $setOnInsert: doc }, { upsert: true, setDefaultsOnInsert: true });
+  } catch (err) {
+    if (err?.code !== 11000) throw err;
+  }
+}
+
+async function createSiteDefaults() {
   if ((await AdConfig.countDocuments()) === 0) {
-    await AdConfig.create({
-      key: 'global',
+    await insertIfMissing(AdConfig, { key: 'global' }, {
       adsensePublisherId: '',
       adsenseBannerSlotId: '',
       adsenseRewardedSlotId: '',
@@ -33,8 +47,7 @@ export async function ensureSiteDefaults() {
   }
 
   if ((await SiteSettings.countDocuments()) === 0) {
-    await SiteSettings.create({
-      key: 'global',
+    await insertIfMissing(SiteSettings, { key: 'global' }, {
       announcementEnabled: true,
       announcementText: 'Launch Season: Watch Pilot Episodes Free & Unlock Chapters Your Way.',
       announcementLink: '/browse',
@@ -54,7 +67,7 @@ export async function ensureSiteDefaults() {
   }
 
   if ((await PolicyDocument.countDocuments()) === 0) {
-    await PolicyDocument.create([
+    const policies = [
       {
         slug: 'privacy',
         title: 'Privacy Policy (DPDP Act & GDPR)',
@@ -83,7 +96,8 @@ export async function ensureSiteDefaults() {
           '# Cookie & Refund Policy\n\nStoryLoom uses essential session storage and Google AdSense cookies where enabled. MVP episode unlocks are free via ads and daily passes.',
         version: 1,
       },
-    ]);
+    ];
+    await Promise.all(policies.map((p) => insertIfMissing(PolicyDocument, { slug: p.slug }, p)));
   }
 }
 
@@ -93,9 +107,9 @@ export async function disableDemoAccountsInProduction() {
   if (!env.isProd) return;
   const accounts = await User.find({ email: { $in: DEMO_EMAILS }, isActive: true });
   for (const account of accounts) {
-    if (await bcrypt.compare(DEMO_PASSWORD, account.passwordHash)) {
+    if ((await checkPassword(DEMO_PASSWORD, account.passwordHash)).ok) {
       await User.updateOne({ _id: account._id }, { $set: { isActive: false } });
-      console.warn(`[setup] Disabled ${account.email}: it still used the public demo password.`);
+      logger.warn(`Disabled ${account.email}: it still used the public demo password.`);
     }
   }
 }
@@ -107,28 +121,28 @@ export async function ensureOwnerAdmin() {
   const { adminEmail, adminPassword } = env;
   if (!adminEmail && !adminPassword) {
     if (env.isProd && !(await User.exists({ role: 'admin', isActive: true }))) {
-      console.warn('[setup] No admin account yet. Set ADMIN_EMAIL and ADMIN_PASSWORD, then restart.');
+      logger.warn('No admin account yet. Set ADMIN_EMAIL and ADMIN_PASSWORD, then restart.');
     }
     return;
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail)) {
-    console.error('[setup] Admin not created: ADMIN_EMAIL is not a valid email address.');
+    logger.error('Admin not created: ADMIN_EMAIL is not a valid email address.');
     return;
   }
 
   const existing = await User.findOne({ email: adminEmail });
   if (existing) {
     if (existing.role !== 'admin' || !existing.isActive) {
-      console.error(
-        '[setup] Admin not created: ADMIN_EMAIL already belongs to another or disabled account. Use a different email.'
+      logger.error(
+        'Admin not created: ADMIN_EMAIL already belongs to another or disabled account. Use a different email.'
       );
     }
     return;
   }
 
   if (adminPassword.length < MIN_ADMIN_PASSWORD_LENGTH) {
-    console.error(
-      `[setup] Admin not created: ADMIN_PASSWORD must be at least ${MIN_ADMIN_PASSWORD_LENGTH} characters.`
+    logger.error(
+      `Admin not created: ADMIN_PASSWORD must be at least ${MIN_ADMIN_PASSWORD_LENGTH} characters.`
     );
     return;
   }
@@ -136,10 +150,12 @@ export async function ensureOwnerAdmin() {
   await User.create({
     name: 'Platform Admin',
     email: adminEmail,
-    passwordHash: await bcrypt.hash(adminPassword, 10),
+    passwordHash: await hashPassword(adminPassword),
     role: 'admin',
     isCreatorEnrolled: true,
     creatorStatus: 'approved',
+  }).catch((err) => {
+    if (err?.code !== 11000) throw err; // another instance just created it
   });
-  console.log('[setup] Admin account created. ADMIN_PASSWORD can now be removed from the environment.');
+  logger.info('Admin account created. ADMIN_PASSWORD can now be removed from the environment.');
 }

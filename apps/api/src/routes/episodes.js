@@ -6,17 +6,20 @@ import { Series } from '../models/Series.js';
 import { PromptPack } from '../models/PromptPack.js';
 import { UnlockRecord } from '../models/UnlockRecord.js';
 import { User } from '../models/User.js';
-import { optionalAuth, requireAuthOrPublishKey, requireRole } from '../middleware/auth.js';
+import { optionalAuth, requireRole, requireUploadAuthOrPublishKey } from '../middleware/auth.js';
 import { uploadVideo, VIDEOS_DIR } from '../middleware/upload.js';
 import { cleanStagedFile, discardUpload, persistUpload, withPlayableVideo } from '../storage.js';
 import { readPromptFields, savePromptForEpisode } from '../promptPacks.js';
+import { enqueue } from '../jobs/queue.js';
+import { invalidate } from '../lib/cache.js';
+import { fail } from '../lib/fail.js';
 
 const router = express.Router();
 
 // Creator: upload an episode to a series
 router.post(
   '/',
-  requireAuthOrPublishKey,
+  requireUploadAuthOrPublishKey,
   requireRole('creator', 'admin'),
   uploadVideo.single('video'),
   cleanStagedFile,
@@ -122,12 +125,20 @@ router.post(
         throw err;
       }
 
+      await invalidate('series', 'prompts', 'reels');
+      if (req.file) {
+        // The video already plays; this only adds a poster and a faster start.
+        await enqueue('video.prepare', { episodeId: String(episode._id) }).catch((err) =>
+          req.log.error({ err }, 'could not queue the video')
+        );
+      }
+
       return res.status(201).json({ episode: await withPlayableVideo(episode.toObject()) });
     } catch (err) {
       if (err?.code === 11000) {
         return res.status(409).json({ error: 'Episode number already exists in this series' });
       }
-      return res.status(err.status || 500).json({ error: err.message || 'Failed to upload episode' });
+      return fail(res, err, 'Failed to upload episode');
     }
   }
 );
@@ -171,8 +182,8 @@ router.get('/stream/:filename', async (req, res) => {
       });
       fs.createReadStream(filePath).pipe(res);
     }
-  } catch {
-    return res.status(500).json({ error: 'Streaming failed' });
+  } catch (err) {
+    return fail(res, err, 'Streaming failed');
   }
 });
 
@@ -210,8 +221,10 @@ router.get('/:id/watch', optionalAuth, async (req, res) => {
       });
     }
 
-    await Episode.updateOne({ _id: episode._id }, { $inc: { views: 1 } });
-    await Series.updateOne({ _id: series._id }, { $inc: { totalViews: 1 } });
+    await Promise.all([
+      Episode.updateOne({ _id: episode._id }, { $inc: { views: 1 } }),
+      Series.updateOne({ _id: series._id }, { $inc: { totalViews: 1 } }),
+    ]);
 
     if (req.user) {
       await User.updateOne(
@@ -241,8 +254,8 @@ router.get('/:id/watch', optionalAuth, async (req, res) => {
     }
 
     return res.json({ episode: await withPlayableVideo(episode), unlocked: true });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load episode' });
+  } catch (err) {
+    return fail(res, err, 'Failed to load episode');
   }
 });
 

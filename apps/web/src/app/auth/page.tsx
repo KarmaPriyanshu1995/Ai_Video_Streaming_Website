@@ -28,14 +28,17 @@ export default function AuthPage() {
   const strength =
     password.length >= 10 && /[A-Z]/.test(password) && /\d/.test(password)
       ? 'Strong'
-      : password.length >= 6
+      : password.length >= 8
         ? 'Fair'
         : 'Weak';
 
   const finishAuth = async (token: string, user: UserType) => {
     const returnTo = await setSession(token, user);
-    if (returnTo) {
-      router.push(returnTo);
+    // Only paths on this site, never another address.
+    const asked = new URLSearchParams(window.location.search).get('redirect') || '';
+    const wanted = /^\/(?![\/\\])/.test(asked) ? asked : null;
+    if (returnTo || wanted) {
+      router.push(returnTo || wanted!);
     } else {
       router.push(user.role === 'creator' ? '/creator' : '/');
     }
@@ -277,6 +280,8 @@ export default function AuthPage() {
                 <input
                   type={showPass ? 'text' : 'password'}
                   required
+                  minLength={mode === 'login' ? undefined : 8}
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
@@ -284,6 +289,7 @@ export default function AuthPage() {
                 />
                 <button
                   type="button"
+                  aria-label={showPass ? 'Hide password' : 'Show password'}
                   onClick={() => setShowPass((s) => !s)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-inkMuted"
                 >
@@ -308,7 +314,7 @@ export default function AuthPage() {
                   className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2.5 text-sm"
                 />
                 <p className="mt-1 text-[11px] font-semibold text-petrol">
-                  Password Strength: {strength}
+                  {password.length < 8 ? 'At least 8 characters' : `Password Strength: ${strength}`}
                 </p>
               </div>
               {mode === 'register' && (

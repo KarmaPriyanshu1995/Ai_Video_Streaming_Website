@@ -4,7 +4,10 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Coins, ExternalLink, Gift, Sparkles, Ticket } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import { useIdempotencyKey } from '@/lib/hooks';
 import { useAuth } from '@/context/AuthContext';
+import { EmptyState, LoadError } from '@/components/EmptyState';
+import { LoadingRegion, Skeleton } from '@/components/Skeleton';
 
 interface ScratchCardItem {
   _id: string;
@@ -20,18 +23,22 @@ interface ScratchCardItem {
 }
 
 export default function RewardsScratchPage() {
-  const { user, token } = useAuth();
+  const { user, token, loading: authLoading } = useAuth();
+  const redeemKey = useIdempotencyKey();
+  const [redeeming, setRedeeming] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [viewerPoints, setViewerPoints] = useState(0);
   const [coinBalance, setCoinBalance] = useState(0);
   const [costPts, setCostPts] = useState(50);
   const [cards, setCards] = useState<ScratchCardItem[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
   const loadWallet = useCallback(async () => {
     if (!token) return;
     setLoading(true);
+    setLoadError('');
     try {
       const res = await apiFetch<{
         viewerPoints: number;
@@ -43,8 +50,8 @@ export default function RewardsScratchPage() {
       setCoinBalance(res.coinBalance);
       setCostPts(res.scratchCardCostPts || 50);
       setCards(res.scratchCards || []);
-    } catch {
-      // ignore
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Could not load your rewards');
     } finally {
       setLoading(false);
     }
@@ -55,19 +62,32 @@ export default function RewardsScratchPage() {
   }, [loadWallet]);
 
   const handleRedeem = async () => {
-    if (!token) return;
+    if (!token || redeeming) return;
     setError('');
     setMessage('');
+    setRedeeming(true);
+    // Take the points off at once; they come back if the server refuses.
+    setViewerPoints((p) => p - costPts);
     try {
       const res = await apiFetch<{ viewerPoints: number; card: ScratchCardItem }>(
         '/api/rewards/scratch-cards/redeem',
-        { method: 'POST', token, body: JSON.stringify({}) }
+        {
+          method: 'POST',
+          token,
+          idempotencyKey: redeemKey.keyFor('redeem'),
+          body: JSON.stringify({}),
+        }
       );
+      redeemKey.settle();
       setViewerPoints(res.viewerPoints);
       setCards((prev) => [res.card, ...prev]);
       setMessage('New Scratch Card unlocked! Tap it below to scratch & reveal.');
     } catch (err) {
+      redeemKey.settleUnlessUnanswered(err);
+      setViewerPoints((p) => p + costPts);
       setError(err instanceof Error ? err.message : 'Could not redeem points');
+    } finally {
+      setRedeeming(false);
     }
   };
 
@@ -103,7 +123,25 @@ export default function RewardsScratchPage() {
         </p>
       </section>
 
-      {!user ? (
+      {authLoading || (token && loading) ? (
+        <LoadingRegion label="Loading your rewards" className="mt-6">
+          <div className="grid gap-4 sm:grid-cols-3">
+            {[1, 2, 3].map((n) => (
+              <Skeleton key={n} className="h-28 rounded-2xl" />
+            ))}
+          </div>
+          <Skeleton className="mt-8 h-8 w-56" />
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3].map((n) => (
+              <Skeleton key={n} className="h-48 rounded-2xl" />
+            ))}
+          </div>
+        </LoadingRegion>
+      ) : user && loadError ? (
+        <div className="mt-6">
+          <LoadError message={loadError} onRetry={loadWallet} />
+        </div>
+      ) : !user ? (
         <div className="mt-6 rounded-2xl border border-stoneBorder bg-white p-8 text-center">
           <h2 className="font-serif text-xl font-semibold text-ink">
             Sign in to view your Points &amp; Scratch Cards
@@ -147,7 +185,7 @@ export default function RewardsScratchPage() {
               </p>
               <button
                 onClick={handleRedeem}
-                disabled={loading || viewerPoints < costPts}
+                disabled={redeeming || viewerPoints < costPts}
                 className="mt-3 rounded-xl bg-terracotta px-4 py-2.5 text-xs font-semibold text-white hover:bg-terracottaHover disabled:opacity-50"
               >
                 {viewerPoints >= costPts
@@ -161,12 +199,13 @@ export default function RewardsScratchPage() {
           <section className="mt-8">
             <h2 className="font-serif text-2xl font-semibold text-ink">My Scratch Cards</h2>
             {cards.length === 0 ? (
-              <div className="mt-4 rounded-2xl border border-stoneBorder bg-white p-8 text-center text-sm text-inkMuted">
-                No scratch cards yet. Watch &amp; engage in{' '}
-                <Link href="/reels" className="font-semibold text-terracotta underline">
-                  Reels
-                </Link>{' '}
-                to earn {costPts} pts!
+              <div className="mt-4">
+                <EmptyState
+                  icon={Ticket}
+                  title="No scratch cards yet"
+                  text={`Like, share and comment on Reels. ${costPts} points get you a card.`}
+                  action={{ label: 'Go to Reels', href: '/reels' }}
+                />
               </div>
             ) : (
               <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

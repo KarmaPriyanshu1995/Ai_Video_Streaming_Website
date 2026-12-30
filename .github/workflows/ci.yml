@@ -6,18 +6,47 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
-  verify:
+  api:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/api/package-lock.json
+      - run: npm --prefix apps/api ci
+      - name: Run API integration tests
+        env:
+          # Only the two-server test uses Redis; the others check the setup without it.
+          CLUSTER_REDIS_URL: redis://127.0.0.1:6379
+        run: npm --prefix apps/api test
+      - name: Known security holes in what the API runs on
+        run: npm --prefix apps/api audit --omit=dev --audit-level=high
+
+  apps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/*/package-lock.json
 
       - name: Install dependencies
         run: |
-          npm --prefix apps/api ci
           npm --prefix apps/web ci
           npm --prefix apps/admin ci
           npm --prefix apps/mobile ci
@@ -28,10 +57,10 @@ jobs:
           ./apps/admin/node_modules/.bin/tsc -p apps/admin/tsconfig.json --noEmit
           ./apps/mobile/node_modules/.bin/tsc -p apps/mobile/tsconfig.json --noEmit
 
-      - name: Run API Integration Tests
-        run: npm --prefix apps/api test
-
       - name: Build Web and Admin
         run: |
           npm --prefix apps/web run build
           npm --prefix apps/admin run build
+
+      - name: No secret keys in the code or in what browsers download
+        run: node scripts/check-secrets.mjs

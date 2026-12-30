@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import { LoadingRegion, Skeleton } from '@/components/Skeleton';
 
 interface PolicyData {
   slug: string;
@@ -29,7 +30,12 @@ export default function LegalPolicyPage() {
   if (loading) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-12">
-        <div className="h-64 animate-pulse rounded-2xl border border-stoneBorder bg-white" />
+        <LoadingRegion label="Loading" className="rounded-2xl border border-stoneBorder bg-white p-6 sm:p-10">
+          <Skeleton className="h-9 w-2/3" />
+          <Skeleton className="mt-8 h-4 w-full" />
+          <Skeleton className="mt-3 h-4 w-full" />
+          <Skeleton className="mt-3 h-4 w-3/4" />
+        </LoadingRegion>
       </div>
     );
   }

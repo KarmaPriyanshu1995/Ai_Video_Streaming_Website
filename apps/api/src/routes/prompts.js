@@ -4,8 +4,12 @@ import { Episode } from '../models/Episode.js';
 import { PromptPack } from '../models/PromptPack.js';
 import { PromptPurchase } from '../models/PromptPurchase.js';
 import { Series } from '../models/Series.js';
+import { User } from '../models/User.js';
 import { readPromptFields, savePromptForEpisode } from '../promptPacks.js';
+import { pageInfo, readPage } from '../lib/paging.js';
 import { optionalAuth, requireAuth, requireRole } from '../middleware/auth.js';
+import { cached, invalidate } from '../lib/cache.js';
+import { fail } from '../lib/fail.js';
 
 const router = express.Router();
 
@@ -30,30 +34,73 @@ router.post('/', requireAuth, requireRole('creator', 'admin'), async (req, res) 
     }
 
     const pack = await savePromptForEpisode(series, episode, fields);
+    await invalidate('prompts');
     return res.status(201).json({ pack });
   } catch (err) {
     if (err?.code === 11000) {
       return res.status(409).json({ error: 'This prompt was just updated. Please try again.' });
     }
-    console.error('[prompts create]', err);
-    return res.status(500).json({ error: 'Failed to save the prompt' });
+    return fail(res, err, 'Failed to save the prompt');
   }
 });
 
 // Public: the prompt store. Never includes the paid prompt itself.
-router.get('/', async (_req, res) => {
+router.get('/', async (req, res) => {
   try {
-    const packs = await PromptPack.find({ status: 'active' })
-      .select('title aiTools previewText priceMinor salesCount seriesId episodeId creatorId')
-      .populate('seriesId', 'title slug coverUrl genre status')
-      .populate('episodeId', 'title seasonNumber episodeNumber')
-      .populate('creatorId', 'name creatorChannelName')
-      .sort({ salesCount: -1, createdAt: -1 })
-      .limit(100)
-      .lean();
-    return res.json({ packs: packs.filter((p) => p.episodeId && p.seriesId?.status === 'approved') });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load the prompt store' });
+    const paging = readPage(req.query, { limit: 24, max: 100 });
+    const result = await cached('prompts', `${paging.page}:${paging.limit}`, 60, async () => {
+      // Approval is checked in the query, so every page is full and the total is right.
+      const [found] = await PromptPack.aggregate([
+        { $match: { status: 'active' } },
+        { $sort: { salesCount: -1, createdAt: -1, _id: -1 } },
+        {
+          $lookup: {
+            from: Series.collection.name,
+            localField: 'seriesId',
+            foreignField: '_id',
+            pipeline: [
+              { $match: { status: 'approved' } },
+              { $project: { title: 1, slug: 1, coverUrl: 1, genre: 1, status: 1 } },
+            ],
+            as: 'seriesId',
+          },
+        },
+        { $unwind: '$seriesId' },
+        {
+          $lookup: {
+            from: Episode.collection.name,
+            localField: 'episodeId',
+            foreignField: '_id',
+            pipeline: [{ $project: { title: 1, seasonNumber: 1, episodeNumber: 1, thumbnailUrl: 1 } }],
+            as: 'episodeId',
+          },
+        },
+        { $unwind: '$episodeId' },
+        {
+          $project: {
+            title: 1,
+            aiTools: 1,
+            previewText: 1,
+            priceMinor: 1,
+            salesCount: 1,
+            seriesId: 1,
+            episodeId: 1,
+            creatorId: 1,
+          },
+        },
+        {
+          $facet: {
+            packs: [{ $skip: paging.skip }, { $limit: paging.limit }],
+            total: [{ $count: 'n' }],
+          },
+        },
+      ]);
+      await User.populate(found.packs, { path: 'creatorId', select: 'name creatorChannelName', model: User });
+      return { packs: found.packs, pagination: pageInfo(paging, found.total[0]?.n || 0) };
+    });
+    return res.json(result);
+  } catch (err) {
+    return fail(res, err, 'Failed to load the prompt store');
   }
 });
 
@@ -64,9 +111,10 @@ router.post('/:id/archive', requireAuth, requireRole('creator', 'admin'), async 
     if (req.user.role !== 'admin') filter.creatorId = req.user._id;
     const pack = await PromptPack.findOneAndUpdate(filter, { $set: { status: 'archived' } }).lean();
     if (!pack) return res.status(404).json({ error: 'Prompt pack not found' });
+    await invalidate('prompts');
     return res.json({ ok: true });
-  } catch {
-    return res.status(500).json({ error: 'Could not remove the prompt pack' });
+  } catch (err) {
+    return fail(res, err, 'Could not remove the prompt pack');
   }
 });
 
@@ -127,8 +175,8 @@ router.get('/series/:seriesId', optionalAuth, async (req, res) => {
     });
 
     return res.json({ packs: result });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load prompt packs' });
+  } catch (err) {
+    return fail(res, err, 'Failed to load prompt packs');
   }
 });
 
@@ -150,8 +198,8 @@ router.get('/my-purchases', requireAuth, async (req, res) => {
       .lean();
 
     return res.json({ purchases });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load purchased prompts' });
+  } catch (err) {
+    return fail(res, err, 'Failed to load purchased prompts');
   }
 });
 
@@ -191,8 +239,7 @@ router.post('/:id/unlock-coins', requireAuth, async (req, res) => {
 
     return res.status(201).json({ unlocked: true, purchase, pack });
   } catch (err) {
-    console.error('[prompts unlock-coins]', err);
-    return res.status(500).json({ error: 'Could not unlock prompt pack' });
+    return fail(res, err, 'Could not unlock prompt pack');
   }
 });
 

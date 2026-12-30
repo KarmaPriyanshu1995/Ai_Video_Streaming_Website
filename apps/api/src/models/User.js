@@ -1,5 +1,9 @@
 import mongoose from 'mongoose';
 
+// Never sent to anyone, admins included.
+export const PRIVATE_USER_FIELDS =
+  '-passwordHash -resetOtpCode -resetOtpExpiresAt -resetOtpAttempts';
+
 const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
@@ -20,6 +24,8 @@ const userSchema = new mongoose.Schema(
     creatorTermsAcceptedAt: { type: Date, default: null },
     resetOtpCode: { type: String, default: null },
     resetOtpExpiresAt: { type: Date, default: null },
+    resetOtpAttempts: { type: Number, default: 0 },
+    passwordChangedAt: { type: Date, default: null },
     avatarUrl: { type: String, default: '' },
     dailyPassLastUsedAt: { type: Date, default: null },
     coinBalance: { type: Number, default: 0, min: 0 },
@@ -42,5 +48,7 @@ const userSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+userSchema.index({ role: 1, createdAt: -1 });
 
 export const User = mongoose.model('User', userSchema);

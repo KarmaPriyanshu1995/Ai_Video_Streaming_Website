@@ -1,10 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Eye, Sparkles } from 'lucide-react';
-import { apiFetch, resolveMediaUrl, SeriesItem } from '@/lib/api';
+import { ArrowLeft, Film, Sparkles } from 'lucide-react';
+import { SeriesItem } from '@/lib/api';
+import { usePagedList } from '@/lib/hooks';
+import { EmptyState, LoadError, LoadMoreButton } from '@/components/EmptyState';
+import { SeriesCard } from '@/components/SeriesCard';
+import { CARD_GRID, CardGridSkeleton, Skeleton } from '@/components/Skeleton';
 
 interface StudioProfile {
   _id: string;
@@ -16,26 +19,24 @@ interface StudioProfile {
 
 export default function StudioStorefrontPage() {
   const params = useParams<{ id: string }>();
-  const [creator, setCreator] = useState<StudioProfile | null>(null);
-  const [series, setSeries] = useState<SeriesItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const list = usePagedList<SeriesItem>(`/api/series/creator/${params.id}/public`, 'series');
+  const creator = list.response?.creator as StudioProfile | undefined;
 
-  useEffect(() => {
-    apiFetch<{ creator: StudioProfile; series: SeriesItem[] }>(
-      `/api/series/creator/${params.id}/public`
-    )
-      .then((res) => {
-        setCreator(res.creator);
-        setSeries(res.series);
-      })
-      .catch(() => setCreator(null))
-      .finally(() => setLoading(false));
-  }, [params.id]);
-
-  if (loading) {
+  if (list.loading) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-12">
-        <div className="h-48 animate-pulse rounded-2xl border border-stoneBorder bg-white" />
+        <Skeleton className="h-48 rounded-2xl" />
+        <div className="mt-8">
+          <CardGridSkeleton count={3} label="Loading studio" />
+        </div>
+      </div>
+    );
+  }
+
+  if (list.error && list.error !== 'Studio not found') {
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-12">
+        <LoadError message={list.error} onRetry={list.reload} />
       </div>
     );
   }
@@ -77,32 +78,24 @@ export default function StudioStorefrontPage() {
       </div>
 
       <h2 className="mt-8 font-serif text-2xl font-semibold text-ink">
-        Published Series ({series.length})
+        Published Series ({list.total})
       </h2>
-      <div className="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {series.map((s) => (
-          <Link
-            key={s._id}
-            href={`/series/${s.slug}`}
-            className="overflow-hidden rounded-2xl border border-stoneBorder bg-white hover:shadow-md transition-shadow"
-          >
-            {s.coverUrl ? (
-              <img
-                src={resolveMediaUrl(s.coverUrl)}
-                alt={s.title}
-                className="aspect-[16/10] w-full object-cover"
-              />
-            ) : null}
-            <div className="p-4">
-              <span className="text-[11px] font-semibold uppercase text-terracotta">{s.genre}</span>
-              <h3 className="mt-1 font-serif text-lg font-semibold text-ink">{s.title}</h3>
-              <p className="mt-2 flex items-center gap-1 text-xs text-inkLight">
-                <Eye className="h-3.5 w-3.5" />
-                {s.totalViews.toLocaleString()} views
-              </p>
-            </div>
-          </Link>
-        ))}
+      <div className="mt-4">
+        {list.items.length === 0 ? (
+          <EmptyState
+            icon={Film}
+            title="No series published yet"
+            text="This studio is still working on its first series. Check back soon."
+            action={{ label: 'Browse other series', href: '/browse' }}
+          />
+        ) : (
+          <div className={CARD_GRID}>
+            {list.items.map((s) => (
+              <SeriesCard key={s._id} item={s} />
+            ))}
+          </div>
+        )}
+        {list.hasMore && <LoadMoreButton loading={list.loadingMore} onClick={list.loadMore} />}
       </div>
     </div>
   );

@@ -5,19 +5,24 @@ import { UnlockRecord } from '../models/UnlockRecord.js';
 import { AdConfig } from '../models/AdConfig.js';
 import { CreatorLedger } from '../models/CreatorLedger.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { cached } from '../lib/cache.js';
+import { fail } from '../lib/fail.js';
 
 const router = express.Router();
 
 // Get public ad configuration for Web (AdSense) and Mobile (AdMob)
 router.get('/config', async (_req, res) => {
   try {
-    let config = await AdConfig.findOne({ key: 'global' }).lean();
-    if (!config) {
-      config = await AdConfig.create({ key: 'global' });
-    }
+    const config = await cached(
+      'config',
+      'ads',
+      300,
+      async () =>
+        (await AdConfig.findOne({ key: 'global' }).lean()) || AdConfig.create({ key: 'global' })
+    );
     return res.json({ config });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load ad config' });
+  } catch (err) {
+    return fail(res, err, 'Failed to load ad config');
   }
 });
 
@@ -128,7 +133,7 @@ router.post('/:episodeId/unlock', requireAuth, async (req, res) => {
 
     return res.status(400).json({ error: 'Unsupported unlock method' });
   } catch (err) {
-    return res.status(500).json({ error: err.message || 'Failed to unlock episode' });
+    return fail(res, err, 'Failed to unlock episode');
   }
 });
 
@@ -175,7 +180,7 @@ router.get('/admob-ssv', async (req, res) => {
           transactionId: String(transaction_id),
         },
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
     await Episode.updateOne({ _id: episode._id }, { $inc: { adUnlocks: 1 } });
 
@@ -210,8 +215,8 @@ router.get('/creator-ledger', requireAuth, requireRole('creator', 'admin'), asyn
       byChannel,
       entries,
     });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load creator ledger' });
+  } catch (err) {
+    return fail(res, err, 'Failed to load creator ledger');
   }
 });
 
