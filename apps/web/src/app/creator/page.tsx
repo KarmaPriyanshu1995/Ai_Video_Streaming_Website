@@ -16,9 +16,10 @@ import {
   Video,
   Wallet,
 } from 'lucide-react';
-import { apiFetch, AspectRatio, SeriesItem } from '@/lib/api';
+import { apiFetch, AspectRatio, EpisodeItem, SeriesItem } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { PromptEarnings } from '@/components/PromptEarnings';
+import { EMPTY_PROMPT, PromptDraft, PromptFields } from '@/components/PromptFields';
 import {
   AspectRatioSelector,
   detectClosestRatio,
@@ -80,17 +81,12 @@ export default function CreatorStudioPage() {
   const [videoDims, setVideoDims] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoUrlFallback, setVideoUrlFallback] = useState('');
-  // Optional Paid Prompt Pack state
-  const [promptOpen, setPromptOpen] = useState(false);
-  const [promptTitle, setPromptTitle] = useState('');
-  const [promptSeriesId, setPromptSeriesId] = useState('');
-  const [promptPriceMinor, setPromptPriceMinor] = useState(4900);
-  const [promptPreview, setPromptPreview] = useState('');
-  const [promptFull, setPromptFull] = useState('');
-  const [promptNeg, setPromptNeg] = useState('');
-  const [promptSeed, setPromptSeed] = useState('');
-  const [promptCamera, setPromptCamera] = useState('');
-  const [promptAudio, setPromptAudio] = useState('');
+  // The prompt that made the video being uploaded, and the one being changed below
+  const [uploadPrompt, setUploadPrompt] = useState<PromptDraft>(EMPTY_PROMPT);
+  const [changeOpen, setChangeOpen] = useState(false);
+  const [changePrompt, setChangePrompt] = useState<PromptDraft>(EMPTY_PROMPT);
+  const [changeEpisodeId, setChangeEpisodeId] = useState('');
+  const [videos, setVideos] = useState<EpisodeItem[]>([]);
 
   const loadCreatorData = useCallback(async () => {
     if (!token || !user || (user.role !== 'creator' && user.role !== 'admin')) return;
@@ -214,6 +210,38 @@ export default function CreatorStudioPage() {
     }
   };
 
+  const loadVideos = useCallback(async () => {
+    if (!token || !selectedSeriesId) return;
+    const res = await apiFetch<{ episodes: EpisodeItem[] }>(`/api/series/${selectedSeriesId}`, {
+      token,
+    }).catch(() => ({ episodes: [] }));
+    setVideos(res.episodes);
+    setChangeEpisodeId((id) => (res.episodes.some((e) => e._id === id) ? id : res.episodes[0]?._id || ''));
+  }, [token, selectedSeriesId]);
+
+  useEffect(() => {
+    loadVideos();
+  }, [loadVideos]);
+
+  const handleChangePrompt = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token) return;
+    setError('');
+    setMessage('');
+    try {
+      await apiFetch('/api/prompts', {
+        method: 'POST',
+        token,
+        body: JSON.stringify({ ...changePrompt, episodeId: changeEpisodeId }),
+      });
+      setChangePrompt(EMPTY_PROMPT);
+      setChangeOpen(false);
+      setMessage('Prompt saved. New buyers will get this version.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save the prompt');
+    }
+  };
+
   const handleUploadEpisode = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!token) return;
@@ -228,6 +256,7 @@ export default function CreatorStudioPage() {
       form.append('description', epDesc);
       form.append('accessType', accessType);
       form.append('aspectRatio', epAspectRatio);
+      Object.entries(uploadPrompt).forEach(([key, value]) => form.append(key, String(value)));
       if (videoDims.w) form.append('videoWidth', String(videoDims.w));
       if (videoDims.h) form.append('videoHeight', String(videoDims.h));
       if (videoFile) {
@@ -246,9 +275,10 @@ export default function CreatorStudioPage() {
       setVideoFile(null);
       setDetectedEpRatio(null);
       setVideoUrlFallback('');
+      setUploadPrompt(EMPTY_PROMPT);
       setEpisodeNumber((n) => String(Number(n) + 1));
-      setMessage('Episode uploaded successfully!');
-      await loadCreatorData();
+      setMessage('Video uploaded. Viewers can now buy its prompt below the video.');
+      await Promise.all([loadCreatorData(), loadVideos()]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Episode upload failed');
     }
@@ -939,6 +969,8 @@ export default function CreatorStudioPage() {
                 />
               </div>
 
+              <PromptFields value={uploadPrompt} onChange={setUploadPrompt} />
+
               <button
                 type="submit"
                 disabled={!selectedSeriesId}
@@ -949,176 +981,51 @@ export default function CreatorStudioPage() {
             </div>
           </form>
 
-          {/* Optional Paid Prompt Pack Publisher (80% Creator / 20% Platform) */}
-          <div className="lg:col-span-2 rounded-2xl border border-stoneBorder bg-white p-6">
+          {/* Add or change the prompt of a video that is already uploaded */}
+          <div className="rounded-2xl border border-stoneBorder bg-white p-6 lg:col-span-2">
             <button
               type="button"
-              onClick={() => setPromptOpen((p) => !p)}
+              onClick={() => setChangeOpen((open) => !open)}
               className="flex w-full items-center justify-between text-left"
             >
-              <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-petrol">
-                  Optional • You Keep 80%
-                </span>
-                <h2 className="font-serif text-xl font-semibold text-ink">
-                  Sell a Prompt Pack
-                </h2>
-              </div>
+              <h2 className="font-serif text-xl font-semibold text-ink">
+                Change the prompt of an uploaded video
+              </h2>
               <span className="rounded-lg border border-stoneBorder px-3 py-1 text-xs font-semibold text-ink">
-                {promptOpen ? 'Hide' : 'Configure Prompt Pack'}
+                {changeOpen ? 'Hide' : 'Open'}
               </span>
             </button>
 
-            {promptOpen && (
-              <form
-                className="mt-5 grid gap-4 border-t border-stoneBorder pt-5 sm:grid-cols-2"
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (!token) return;
-                  setError('');
-                  setMessage('');
-                  try {
-                    await apiFetch('/api/prompts', {
-                      method: 'POST',
-                      token,
-                      body: JSON.stringify({
-                        seriesId: promptSeriesId || null,
-                        title: promptTitle,
-                        priceMinor: promptPriceMinor,
-                        previewText: promptPreview,
-                        fullPromptText: promptFull,
-                        negativePrompt: promptNeg,
-                        characterSeed: promptSeed,
-                        cameraSettings: promptCamera,
-                        audioCue: promptAudio,
-                        aiTools: enrollTools,
-                      }),
-                    });
-                    setMessage('Prompt pack published! It is now in the Prompt Store.');
-                    setPromptTitle('');
-                    setPromptPreview('');
-                    setPromptFull('');
-                    setPromptOpen(false);
-                  } catch (err) {
-                    setError(err instanceof Error ? err.message : 'Failed to save prompt pack');
-                  }
-                }}
-              >
-                <div className="sm:col-span-2">
-                  <label htmlFor="prompt-series" className="mb-1 block text-xs font-semibold text-ink">
-                    Series (optional)
-                  </label>
+            {changeOpen && (
+              <form onSubmit={handleChangePrompt} className="mt-5 space-y-4 border-t border-stoneBorder pt-5">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-inkMuted">
+                    Video (from the series selected above)
+                  </span>
                   <select
-                    id="prompt-series"
-                    value={promptSeriesId}
-                    onChange={(e) => setPromptSeriesId(e.target.value)}
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm"
+                    required
+                    value={changeEpisodeId}
+                    onChange={(e) => setChangeEpisodeId(e.target.value)}
+                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm"
                   >
-                    <option value="">Sell without a series</option>
-                    {mySeries.map((s) => (
-                      <option key={s._id} value={s._id}>
-                        {s.title}
+                    {videos.length === 0 && <option value="">No videos in this series yet</option>}
+                    {videos.map((v) => (
+                      <option key={v._id} value={v._id}>
+                        Ep {v.episodeNumber}: {v.title}
                       </option>
                     ))}
                   </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-ink">Pack Title</label>
-                  <input
-                    required
-                    value={promptTitle}
-                    onChange={(e) => setPromptTitle(e.target.value)}
-                    placeholder="e.g., Jaipur Clockwork Brass Lighting & Scene Prompts"
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-ink">
-                    Your Selling Price (₹0 Free or ₹29–₹999)
-                  </label>
-                  <div className="flex flex-wrap items-center gap-1.5 mb-2">
-                    {[0, 2900, 4900, 9900, 19900].map((v) => (
-                      <button
-                        key={v}
-                        type="button"
-                        onClick={() => setPromptPriceMinor(v)}
-                        className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${
-                          promptPriceMinor === v
-                            ? 'border-petrol bg-petrol text-white'
-                            : 'border-stoneBorder bg-alabaster text-ink'
-                        }`}
-                      >
-                        {v === 0 ? 'Free' : `₹${v / 100}`}
-                      </button>
-                    ))}
-                  </div>
-                  <input
-                    type="number"
-                    min={0}
-                    max={999}
-                    value={Math.round(promptPriceMinor / 100)}
-                    onChange={(e) => {
-                      const r = Math.max(0, Math.min(999, Number(e.target.value) || 0));
-                      setPromptPriceMinor(r * 100);
-                    }}
-                    placeholder="Custom ₹ (e.g., 79)"
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-semibold text-ink">
-                    Public Preview Teaser (Shown before purchase)
-                  </label>
-                  <input
-                    required
-                    value={promptPreview}
-                    onChange={(e) => setPromptPreview(e.target.value)}
-                    placeholder="Includes 12 scene prompts, locked character seed & lighting setup..."
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-semibold text-ink">
-                    Full Scene Prompt (40+ chars • Locked until purchased)
-                  </label>
-                  <textarea
-                    required
-                    rows={3}
-                    value={promptFull}
-                    onChange={(e) => setPromptFull(e.target.value)}
-                    placeholder="Macro cinematic shot inside an Old Jaipur workshop at golden hour..."
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 font-mono text-xs"
-                  />
-                </div>
-                <input
-                  value={promptNeg}
-                  onChange={(e) => setPromptNeg(e.target.value)}
-                  placeholder="Negative Prompt (15+ chars)"
-                  className="rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs"
-                />
-                <input
-                  value={promptSeed}
-                  onChange={(e) => setPromptSeed(e.target.value)}
-                  placeholder="Character Seed / Ref ID"
-                  className="rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs"
-                />
-                <input
-                  value={promptCamera}
-                  onChange={(e) => setPromptCamera(e.target.value)}
-                  placeholder="Camera / Lens Settings"
-                  className="rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs"
-                />
-                <input
-                  value={promptAudio}
-                  onChange={(e) => setPromptAudio(e.target.value)}
-                  placeholder="Audio / Voice Cue"
-                  className="rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs"
-                />
+                </label>
+                <PromptFields value={changePrompt} onChange={setChangePrompt} />
+                <p className="text-xs text-inkMuted">
+                  This replaces the current prompt. People who already bought it keep the old version.
+                </p>
                 <button
                   type="submit"
-                  className="sm:col-span-2 rounded-xl bg-terracotta py-2.5 text-sm font-semibold text-white hover:bg-terracottaHover"
+                  disabled={!changeEpisodeId}
+                  className="w-full rounded-xl bg-terracotta py-2.5 text-sm font-semibold text-white hover:bg-terracottaHover disabled:opacity-50"
                 >
-                  Publish Prompt Pack
+                  Save prompt
                 </button>
               </form>
             )}

@@ -145,7 +145,7 @@ export async function seedDatabaseIfEmpty() {
 
   const [s1, s2, s3, s4] = seriesList;
 
-  await Episode.create([
+  const episodes = await Episode.create([
     {
       seriesId: s1._id,
       episodeNumber: 1,
@@ -232,6 +232,8 @@ export async function seedDatabaseIfEmpty() {
       views: 0,
     },
   ]);
+  const firstEpisode = (series) =>
+    episodes.find((e) => String(e.seriesId) === String(series._id) && e.episodeNumber === 1)?._id;
 
   await OfferCampaign.create([
     {
@@ -275,6 +277,7 @@ export async function seedDatabaseIfEmpty() {
   await ReelItem.create([
     {
       seriesId: s1._id,
+      episodeId: firstEpisode(s1),
       creatorId: creator1._id,
       title: 'The 1994 Letter With Today’s Date',
       caption: 'He opened a 30-year-old brass box at Platform 2… Watch Ep 1 free!',
@@ -288,6 +291,7 @@ export async function seedDatabaseIfEmpty() {
     },
     {
       seriesId: s2._id,
+      episodeId: firstEpisode(s2),
       creatorId: creator1._id,
       title: 'Why Did Someone Offer 2x For a Broken Clock?',
       caption: 'Old Jaipur horology mystery. Made with Kling + Suno.',
@@ -301,6 +305,7 @@ export async function seedDatabaseIfEmpty() {
     },
     {
       seriesId: s3._id,
+      episodeId: firstEpisode(s3),
       creatorId: creator1._id,
       title: 'Tea Estate Secrets in Darjeeling',
       caption: 'Two estranged siblings, one century-old estate.',
@@ -317,6 +322,7 @@ export async function seedDatabaseIfEmpty() {
   await PromptPack.create({
     creatorId: creator1._id,
     seriesId: s2._id,
+    episodeId: firstEpisode(s2),
     title: 'Jaipur Clockwork — Complete Scene & Brass Lighting Prompt Pack',
     aiTools: ['Kling', 'Suno', 'Midjourney'],
     previewText:

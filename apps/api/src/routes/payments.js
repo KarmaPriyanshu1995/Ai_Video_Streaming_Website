@@ -72,12 +72,13 @@ router.post('/razorpay/create-order', requireAuth, async (req, res) => {
       if (String(pack.creatorId) === String(req.user._id)) {
         return res.status(400).json({ error: 'This is your own prompt pack' });
       }
+      const versions = await PromptPack.distinct('_id', { episodeId: pack.episodeId });
       const owned = await PromptPurchase.exists({
         buyerUserId: req.user._id,
-        promptPackId: pack._id,
+        promptPackId: { $in: versions },
         status: 'completed',
       });
-      if (owned) return res.status(409).json({ error: 'You already own this prompt pack' });
+      if (owned) return res.status(409).json({ error: 'You already own the prompt for this video' });
       finalAmt = pack.priceMinor;
     }
 

@@ -40,20 +40,14 @@ router.get('/', optionalAuth, async (req, res) => {
       purchasedPackSet = new Set(purchases.map((p) => String(p.promptPackId)));
     }
 
-    const seriesIds = reels.map((r) => r.seriesId?._id).filter(Boolean);
     const activePacks = await PromptPack.find({
-      seriesId: { $in: seriesIds },
+      episodeId: { $in: reels.map((r) => r.episodeId).filter(Boolean) },
       status: 'active',
     }).lean();
-    const packBySeries = new Map();
-    for (const p of activePacks) {
-      if (!packBySeries.has(String(p.seriesId))) {
-        packBySeries.set(String(p.seriesId), p);
-      }
-    }
+    const packByEpisode = new Map(activePacks.map((p) => [String(p.episodeId), p]));
 
     const enriched = reels.map((r) => {
-      const rawPack = r.seriesId?._id ? packBySeries.get(String(r.seriesId._id)) : null;
+      const rawPack = r.episodeId ? packByEpisode.get(String(r.episodeId)) : null;
       let promptPack = null;
       if (rawPack) {
         const isOwner = req.user && String(rawPack.creatorId) === String(req.user._id);

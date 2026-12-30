@@ -742,7 +742,7 @@ test('Creator Prompt Marketplace: anti-leak projection, Razorpay 80/20 split & P
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${creatorToken}` },
     body: JSON.stringify({
-      seriesId: s1._id,
+      episodeId: await firstEpisodeId('the-monsoon-postman'),
       title: 'Konkan Monsoon Rain Lighting Pack',
       priceMinor: 9900,
       previewText: 'Coastal mist + 1994 vintage letter lighting recipe.',
@@ -816,6 +816,11 @@ test('Creator Prompt Marketplace: anti-leak projection, Razorpay 80/20 split & P
   assert.ok(s1ReelBuyer.promptPack.fullPromptText.includes('Konkan'));
 });
 
+async function firstEpisodeId(slug) {
+  const { episodes } = await (await fetch(`${baseUrl}/api/series/${slug}`)).json();
+  return episodes[0]._id;
+}
+
 test('prompt selling: store, one purchase per buyer, earnings, payout request and admin payout', async () => {
   const login = async (email) =>
     (await (await postJson('/api/auth/login', { email, password: 'Demo@1234' })).json()).token;
@@ -827,15 +832,12 @@ test('prompt selling: store, one purchase per buyer, earnings, payout request an
     (await fetch(`${baseUrl}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })).json();
   const buyer = await register('promptbuyer@storyloom.in');
 
-  const { series } = await get('/api/series');
-  const { _id: seriesId } = series.find((s) => s.slug === 'the-monsoon-postman');
   const created = await postJson(
     '/api/prompts',
     {
-      seriesId,
-      title: 'Payout Test Pack',
+      episodeId: await firstEpisodeId('banyan-and-banyan'),
       priceMinor: 99900,
-      previewText: 'Preview only',
+      previewText: 'Payout Test Pack',
       fullPromptText: 'SECRET full prompt text that must only reach a buyer who has paid.',
       negativePrompt: 'neon, plastic skin, modern cars',
     },
@@ -898,52 +900,65 @@ test('prompt selling: store, one purchase per buyer, earnings, payout request an
   assert.equal(done.availableMinor + done.requestedMinor, 0);
 });
 
-test('prompt packs sell without a series, never overwrite each other, and ignore coins', async () => {
+test('every video carries its own prompt, and buyers keep the version they paid for', async () => {
   const { token: creator } = await (
     await postJson('/api/auth/login', { email: 'creator@storyloom.in', password: 'Demo@1234' })
   ).json();
   const buyer = await register('packbuyer@storyloom.in');
   const other = await register('packother@storyloom.in');
-  const publish = async (title, priceMinor) => {
-    const res = await postJson(
-      '/api/prompts',
+  const read = async (path, token) =>
+    (await fetch(`${baseUrl}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })).json();
+  const { series } = await read('/api/series/jaipur-clockwork');
+
+  const upload = (episodeNumber, prompt) =>
+    postJson(
+      '/api/episodes',
       {
-        title,
-        priceMinor,
-        previewText: 'Preview only',
-        fullPromptText: `Full text of ${title}, long enough to count as a scene prompt.`,
-        negativePrompt: 'neon, plastic skin, modern cars',
+        seriesId: series._id,
+        episodeNumber,
+        title: `Video ${episodeNumber}`,
+        videoUrl: 'https://example.com/v.mp4',
+        ...prompt,
       },
       creator
     );
-    assert.equal(res.status, 201);
-    return (await res.json()).pack;
-  };
-  const one = await publish('Solo Pack One', 4900);
-  const two = await publish('Solo Pack Two', 0);
-  assert.notEqual(one._id, two._id);
+  // A video cannot be uploaded without the prompt that made it.
+  assert.equal((await upload(91, {})).status, 400);
+  const made = await upload(91, { fullPromptText: 'First version of the prompt for video 91', priceMinor: '4900' });
+  assert.equal(made.status, 201);
+  const { episode } = await made.json();
+  const second = await upload(92, { fullPromptText: 'The free prompt for video number 92', priceMinor: 0 });
+  assert.equal(second.status, 201);
 
+  const promptOf = async (token) =>
+    (await read(`/api/prompts/series/${series._id}`, token)).packs.find((p) => p.episodeId === episode._id);
+  const locked = await promptOf(buyer);
+  assert.equal(locked.unlocked, false);
+  assert.equal(locked.fullPromptText, undefined);
+
+  // Free coins do not open a paid prompt.
   await User.updateOne({ email: 'packbuyer@storyloom.in' }, { $set: { coinBalance: 500 } });
-  assert.equal((await postJson(`/api/prompts/${one._id}/unlock-coins`, {}, buyer)).status, 402);
-  assert.equal((await postJson(`/api/prompts/${two._id}/unlock-coins`, {}, buyer)).status, 201);
-  assert.equal((await User.findOne({ email: 'packbuyer@storyloom.in' })).coinBalance, 500);
+  assert.equal((await postJson(`/api/prompts/${locked._id}/unlock-coins`, {}, buyer)).status, 402);
 
-  const order = { purpose: 'prompt_pack', promptPackId: one._id };
   const { order: placed } = await (
-    await postJson('/api/payments/razorpay/create-order', order, buyer)
+    await postJson('/api/payments/razorpay/create-order', { purpose: 'prompt_pack', promptPackId: locked._id }, buyer)
   ).json();
   await postJson('/api/payments/razorpay/verify', { razorpay_order_id: placed.razorpayOrderId }, buyer);
 
-  // Taking a pack off sale hides it from the store, but the buyer keeps it.
-  assert.equal((await postJson(`/api/prompts/${one._id}/archive`, {}, other)).status, 403);
-  assert.equal((await postJson(`/api/prompts/${one._id}/archive`, {}, creator)).status, 200);
-  const store = await (await fetch(`${baseUrl}/api/prompts`)).text();
-  assert.ok(!store.includes('Solo Pack One'));
-  assert.ok(store.includes('Solo Pack Two'));
-  const mine = await (
-    await fetch(`${baseUrl}/api/prompts/my-purchases`, { headers: { Authorization: `Bearer ${buyer}` } })
-  ).text();
-  assert.ok(mine.includes('Full text of Solo Pack One'));
+  const change = { episodeId: episode._id, fullPromptText: 'Second version of the prompt for video 91', priceMinor: 9900 };
+  assert.equal((await postJson('/api/prompts', change, other)).status, 403);
+  const { pack: newer } = await (await postJson('/api/prompts', change, creator)).json();
+  const kept = await promptOf(buyer);
+  assert.ok(kept.fullPromptText.startsWith('First version'));
+  assert.equal((await promptOf(other)).priceMinor, 9900);
+  const again = { purpose: 'prompt_pack', promptPackId: newer._id };
+  assert.equal((await postJson('/api/payments/razorpay/create-order', again, buyer)).status, 409);
+
+  // Taking a prompt off sale hides it from the store, but the buyer keeps theirs.
+  assert.equal((await postJson(`/api/prompts/${newer._id}/archive`, {}, other)).status, 403);
+  assert.equal((await postJson(`/api/prompts/${newer._id}/archive`, {}, creator)).status, 200);
+  assert.ok(!JSON.stringify(await read('/api/prompts')).includes('Video 91'));
+  assert.ok((await promptOf(buyer)).fullPromptText.startsWith('First version'));
 });
 
 test('locked episodes never expose their video link, unlocked ones do', async () => {

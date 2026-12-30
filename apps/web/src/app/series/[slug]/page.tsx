@@ -28,6 +28,7 @@ export default function SeriesDetailPage() {
   const [promptPacks, setPromptPacks] = useState<
     Array<{
       _id: string;
+      episodeId: string;
       title: string;
       aiTools: string[];
       previewText: string;
@@ -45,6 +46,17 @@ export default function SeriesDetailPage() {
   const [videoError, setVideoError] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  // Loaded on its own, so buying a prompt doesn't restart the video.
+  const loadPrompts = useCallback(
+    async (seriesId: string) => {
+      const res = await apiFetch<{ packs: typeof promptPacks }>(`/api/prompts/series/${seriesId}`, {
+        token,
+      }).catch(() => null);
+      if (res) setPromptPacks(res.packs);
+    },
+    [token]
+  );
+
   const loadSeries = useCallback(async () => {
     setLoading(true);
     try {
@@ -61,25 +73,22 @@ export default function SeriesDetailPage() {
       setSeasons(sList);
       setSelectedSeason((prev) => (sList.includes(prev) ? prev : sList[0]));
       if (adRes.config) setAdConfig(adRes.config);
-      apiFetch<{ packs: typeof promptPacks }>(`/api/prompts/series/${detailRes.series._id}`, {
-        token,
-      })
-        .then((pRes) => setPromptPacks(pRes.packs || []))
-        .catch(() => setPromptPacks([]));
+      loadPrompts(detailRes.series._id);
 
       setActiveEp((prev) => {
         if (prev) {
           const updated = detailRes.episodes.find((e) => e._id === prev._id);
           if (updated) return updated;
         }
-        return detailRes.episodes[0] || null;
+        const wanted = new URLSearchParams(window.location.search).get('ep');
+        return detailRes.episodes.find((e) => e._id === wanted) || detailRes.episodes[0] || null;
       });
     } catch {
       setSeries(null);
     } finally {
       setLoading(false);
     }
-  }, [params.slug, token]);
+  }, [params.slug, token, loadPrompts]);
 
   useEffect(() => {
     loadSeries();
@@ -102,6 +111,7 @@ export default function SeriesDetailPage() {
   }, [token]);
 
   const handleSelectEpisode = (ep: EpisodeItem) => {
+    setVideoError(false);
     setActiveEp(ep);
     if (!ep.isUnlocked) {
       setUnlockModalEp(ep);
@@ -334,7 +344,101 @@ export default function SeriesDetailPage() {
                   </button>
                 </div>
               </div>
-              {(series.behindThePrompt || promptPacks.length > 0) && (
+              {promptPacks
+                .filter((pack) => pack.episodeId === activeEp?._id)
+                .map((pack) => (
+                <div
+                  key={pack._id}
+                  className="mt-4 rounded-xl border border-petrol/30 bg-alabaster p-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-petrol">
+                        The prompt behind this video
+                      </span>
+                      <h3 className="font-serif text-base font-semibold text-ink">
+                        {pack.title}
+                      </h3>
+                    </div>
+                    {pack.unlocked ? (
+                      <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-[11px] font-semibold text-green-800">
+                        Unlocked
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={unlockingPackId === pack._id}
+                        onClick={async () => {
+                          if (!token) {
+                            router.push(`/auth?redirect=/series/${series.slug}`);
+                            return;
+                          }
+                          setUnlockingPackId(pack._id);
+                          try {
+                            if (pack.priceMinor === 0) {
+                              await apiFetch(`/api/prompts/${pack._id}/unlock-coins`, {
+                                method: 'POST',
+                                token,
+                              });
+                            } else {
+                              const paid = await buyPromptPack(pack, token, user);
+                              if (!paid) return;
+                            }
+                            await loadPrompts(series._id);
+                          } catch (err) {
+                            window.alert(err instanceof Error ? err.message : 'Could not unlock the prompt pack');
+                          } finally {
+                            setUnlockingPackId(null);
+                          }
+                        }}
+                        className="rounded-lg bg-petrol px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-petrol/90 disabled:opacity-60"
+                      >
+                        {unlockingPackId === pack._id
+                          ? 'Please wait...'
+                          : pack.priceMinor === 0
+                            ? 'Get free'
+                            : `Buy prompt • ₹${(pack.priceMinor / 100).toFixed(0)}`}
+                      </button>
+                    )}
+                  </div>
+
+                  <p className="mt-1.5 text-xs text-inkMuted">{pack.previewText}</p>
+
+                  {pack.unlocked && pack.fullPromptText && (
+                    <div className="mt-3 space-y-2 rounded-lg border border-stoneBorder bg-white p-3 text-xs">
+                      <div>
+                        <span className="font-semibold text-ink">Scene Prompt:</span>
+                        <p className="mt-0.5 font-mono text-[11px] text-inkMuted">
+                          {pack.fullPromptText}
+                        </p>
+                      </div>
+                      {pack.negativePrompt && (
+                        <p className="text-[11px] text-inkMuted">
+                          <strong className="text-ink">Negative:</strong>{' '}
+                          {pack.negativePrompt}
+                        </p>
+                      )}
+                      {pack.characterSeed && (
+                        <p className="text-[11px] text-inkMuted">
+                          <strong className="text-ink">Seed:</strong> {pack.characterSeed}
+                        </p>
+                      )}
+                      {pack.cameraSettings && (
+                        <p className="font-mono text-[11px] text-inkMuted">
+                          <strong className="font-sans text-ink">Camera:</strong>{' '}
+                          {pack.cameraSettings}
+                        </p>
+                      )}
+                      {pack.audioCue && (
+                        <p className="text-[11px] text-inkMuted">
+                          <strong className="text-ink">Audio Cue:</strong> {pack.audioCue}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+              {series.behindThePrompt && (
                 <div className="mt-4 border-t border-stoneBorder pt-3">
                   <button
                     type="button"
@@ -345,103 +449,9 @@ export default function SeriesDetailPage() {
                   </button>
                   {showPromptNote && (
                     <div className="mt-3 space-y-3">
-                      {series.behindThePrompt && (
-                        <p className="text-xs leading-relaxed text-inkMuted">
-                          {series.behindThePrompt}
-                        </p>
-                      )}
-                      {promptPacks.map((pack) => (
-                        <div
-                          key={pack._id}
-                          className="rounded-xl border border-stoneBorder bg-alabaster p-4"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-petrol">
-                                Director’s Prompt Notes
-                              </span>
-                              <h3 className="font-serif text-base font-semibold text-ink">
-                                {pack.title}
-                              </h3>
-                            </div>
-                            {pack.unlocked ? (
-                              <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-[11px] font-semibold text-green-800">
-                                Unlocked
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={unlockingPackId === pack._id}
-                                onClick={async () => {
-                                  if (!token) {
-                                    router.push(`/auth?redirect=/series/${series.slug}`);
-                                    return;
-                                  }
-                                  setUnlockingPackId(pack._id);
-                                  try {
-                                    if (pack.priceMinor === 0) {
-                                      await apiFetch(`/api/prompts/${pack._id}/unlock-coins`, {
-                                        method: 'POST',
-                                        token,
-                                      });
-                                    } else {
-                                      const paid = await buyPromptPack(pack, token, user);
-                                      if (!paid) return;
-                                    }
-                                    await loadSeries();
-                                  } catch (err) {
-                                    window.alert(err instanceof Error ? err.message : 'Could not unlock the prompt pack');
-                                  } finally {
-                                    setUnlockingPackId(null);
-                                  }
-                                }}
-                                className="rounded-lg bg-petrol px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-petrol/90 disabled:opacity-60"
-                              >
-                                {unlockingPackId === pack._id
-                                  ? 'Unlocking...'
-                                  : pack.priceMinor === 0
-                                    ? 'Unlock Free'
-                                    : `Unlock Director’s Pack • ₹${(pack.priceMinor / 100).toFixed(0)}`}
-                              </button>
-                            )}
-                          </div>
-
-                          <p className="mt-1.5 text-xs text-inkMuted">{pack.previewText}</p>
-
-                          {pack.unlocked && pack.fullPromptText && (
-                            <div className="mt-3 space-y-2 rounded-lg border border-stoneBorder bg-white p-3 text-xs">
-                              <div>
-                                <span className="font-semibold text-ink">Scene Prompt:</span>
-                                <p className="mt-0.5 font-mono text-[11px] text-inkMuted">
-                                  {pack.fullPromptText}
-                                </p>
-                              </div>
-                              {pack.negativePrompt && (
-                                <p className="text-[11px] text-inkMuted">
-                                  <strong className="text-ink">Negative:</strong>{' '}
-                                  {pack.negativePrompt}
-                                </p>
-                              )}
-                              {pack.characterSeed && (
-                                <p className="text-[11px] text-inkMuted">
-                                  <strong className="text-ink">Seed:</strong> {pack.characterSeed}
-                                </p>
-                              )}
-                              {pack.cameraSettings && (
-                                <p className="font-mono text-[11px] text-inkMuted">
-                                  <strong className="font-sans text-ink">Camera:</strong>{' '}
-                                  {pack.cameraSettings}
-                                </p>
-                              )}
-                              {pack.audioCue && (
-                                <p className="text-[11px] text-inkMuted">
-                                  <strong className="text-ink">Audio Cue:</strong> {pack.audioCue}
-                                </p>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      ))}
+                      <p className="text-xs leading-relaxed text-inkMuted">
+                        {series.behindThePrompt}
+                      </p>
                     </div>
                   )}
                 </div>

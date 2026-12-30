@@ -91,6 +91,7 @@ function uploadEpisode(episodeNumber, accessType = 'ad_locked') {
   form.append('episodeNumber', String(episodeNumber));
   form.append('title', `Upload ${episodeNumber}`);
   form.append('accessType', accessType);
+  form.append('fullPromptText', 'Slow push-in on a rain-soaked station at dawn.');
   form.append('video', new Blob([VIDEO], { type: 'video/mp4' }), 'clip.mp4');
   return fetch(`${baseUrl}/api/episodes`, {
     method: 'POST',

@@ -3,11 +3,13 @@ import path from 'node:path';
 import express from 'express';
 import { Episode } from '../models/Episode.js';
 import { Series } from '../models/Series.js';
+import { PromptPack } from '../models/PromptPack.js';
 import { UnlockRecord } from '../models/UnlockRecord.js';
 import { User } from '../models/User.js';
 import { optionalAuth, requireAuth, requireRole } from '../middleware/auth.js';
 import { uploadVideo, VIDEOS_DIR } from '../middleware/upload.js';
 import { cleanStagedFile, discardUpload, persistUpload, withPlayableVideo } from '../storage.js';
+import { readPromptFields, savePromptForEpisode } from '../promptPacks.js';
 
 const router = express.Router();
 
@@ -62,6 +64,10 @@ router.post(
         return res.status(400).json({ error: 'Video file or videoUrl is required' });
       }
 
+      // Every video carries the prompt that made it, so viewers can buy it.
+      const { fields: promptFields, error: promptError } = readPromptFields(req.body);
+      if (promptError) return res.status(400).json({ error: promptError });
+
       const finalRatio = ['16:9', '9:16', '21:9', '4:5', '1:1'].includes(aspectRatio)
         ? aspectRatio
         : series.aspectRatio || '16:9';
@@ -86,6 +92,18 @@ router.post(
         if (req.file) await discardUpload(req.file, 'videos');
         throw err;
       });
+
+      try {
+        await savePromptForEpisode(series, episode, promptFields);
+      } catch (err) {
+        // Don't leave a video behind without its prompt.
+        await Promise.all([
+          PromptPack.deleteMany({ episodeId: episode._id }),
+          Episode.deleteOne({ _id: episode._id }),
+          req.file ? discardUpload(req.file, 'videos') : null,
+        ]);
+        throw err;
+      }
 
       return res.status(201).json({ episode: await withPlayableVideo(episode.toObject()) });
     } catch (err) {

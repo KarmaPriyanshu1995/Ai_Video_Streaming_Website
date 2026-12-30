@@ -1,98 +1,42 @@
 import express from 'express';
+import mongoose from 'mongoose';
+import { Episode } from '../models/Episode.js';
 import { PromptPack } from '../models/PromptPack.js';
 import { PromptPurchase } from '../models/PromptPurchase.js';
 import { Series } from '../models/Series.js';
+import { readPromptFields, savePromptForEpisode } from '../promptPacks.js';
 import { optionalAuth, requireAuth, requireRole } from '../middleware/auth.js';
 
 const router = express.Router();
 
-function computeCompleteness({ fullPromptText, negativePrompt, characterSeed, cameraSettings, audioCue }) {
-  let score = 0;
-  if ((fullPromptText || '').trim().length >= 40) score += 45;
-  if ((negativePrompt || '').trim().length >= 15) score += 15;
-  if ((characterSeed || '').trim().length >= 3) score += 15;
-  if ((cameraSettings || '').trim().length >= 5) score += 15;
-  if ((audioCue || '').trim().length >= 3) score += 10;
-  return score;
-}
-
-// Creator: publish a new Paid/Free Prompt Pack, on its own or attached to one of their Series.
-// Always adds a pack, so what earlier buyers paid for never changes.
+// Creator: add a prompt to one of their videos, or replace the one it has
 router.post('/', requireAuth, requireRole('creator', 'admin'), async (req, res) => {
   try {
-    const {
-      seriesId = null,
-      episodeId = null,
-      title,
-      aiTools = [],
-      previewText,
-      fullPromptText,
-      negativePrompt = '',
-      characterSeed = '',
-      cameraSettings = '',
-      audioCue = '',
-      priceMinor = 4900,
-    } = req.body || {};
-
     if (req.user.role === 'creator' && req.user.creatorStatus !== 'approved') {
-      return res.status(403).json({ error: 'Your creator account must be approved before you can sell prompts.' });
+      return res
+        .status(403)
+        .json({ error: 'Your creator account must be approved before you can sell prompts.' });
     }
-    if (!title || !previewText || !fullPromptText) {
-      return res.status(400).json({
-        error: 'title, previewText, and fullPromptText are required.',
-      });
+    const { fields, error } = readPromptFields(req.body);
+    if (error) return res.status(400).json({ error });
+
+    const { episodeId } = req.body;
+    const episode = mongoose.isValidObjectId(episodeId) ? await Episode.findById(episodeId).lean() : null;
+    if (!episode) return res.status(404).json({ error: 'Choose the video this prompt belongs to.' });
+    const series = await Series.findById(episode.seriesId).lean();
+    if (!series) return res.status(404).json({ error: 'Series not found' });
+    if (req.user.role !== 'admin' && String(series.creatorId) !== String(req.user._id)) {
+      return res.status(403).json({ error: 'You can only add prompts to your own videos' });
     }
 
-    const series = seriesId ? await Series.findById(seriesId).lean() : null;
-    if (seriesId && !series) {
-      return res.status(404).json({ error: 'Series not found' });
-    }
-    if (series && req.user.role !== 'admin' && String(series.creatorId) !== String(req.user._id)) {
-      return res.status(403).json({ error: 'You can only attach prompt packs to your own series' });
-    }
-
-    const price = Math.round(Number(priceMinor));
-    if (!Number.isInteger(price) || (price !== 0 && (price < 2900 || price > 99900))) {
-      return res.status(400).json({
-        error: 'Prompt pack price must be Free (₹0) or between ₹29 and ₹999.',
-      });
-    }
-
-    const completeness = computeCompleteness({
-      fullPromptText,
-      negativePrompt,
-      characterSeed,
-      cameraSettings,
-      audioCue,
-    });
-    if (completeness < 60) {
-      return res.status(400).json({
-        error:
-          'Please include a detailed Scene Prompt (40+ chars) and at least Camera/Seed or Negative Prompt details.',
-      });
-    }
-
-    const pack = await PromptPack.create({
-      seriesId: series?._id || null,
-      creatorId: series?.creatorId || req.user._id,
-      episodeId: series ? episodeId || null : null,
-      title: String(title).trim().slice(0, 120),
-      aiTools: Array.isArray(aiTools)
-        ? aiTools.map((t) => String(t).trim()).filter(Boolean)
-        : [],
-      previewText: String(previewText).trim().slice(0, 300),
-      fullPromptText: String(fullPromptText).trim(),
-      negativePrompt: String(negativePrompt || '').trim(),
-      characterSeed: String(characterSeed || '').trim(),
-      cameraSettings: String(cameraSettings || '').trim(),
-      audioCue: String(audioCue || '').trim(),
-      priceMinor: price,
-    });
-
-    return res.status(201).json({ pack, completeness });
+    const pack = await savePromptForEpisode(series, episode, fields);
+    return res.status(201).json({ pack });
   } catch (err) {
+    if (err?.code === 11000) {
+      return res.status(409).json({ error: 'This prompt was just updated. Please try again.' });
+    }
     console.error('[prompts create]', err);
-    return res.status(500).json({ error: 'Failed to save prompt pack' });
+    return res.status(500).json({ error: 'Failed to save the prompt' });
   }
 });
 
@@ -100,16 +44,14 @@ router.post('/', requireAuth, requireRole('creator', 'admin'), async (req, res) 
 router.get('/', async (_req, res) => {
   try {
     const packs = await PromptPack.find({ status: 'active' })
-      .select('title aiTools previewText priceMinor salesCount seriesId creatorId')
-      .populate({
-        path: 'seriesId',
-        select: 'title slug coverUrl genre status',
-      })
+      .select('title aiTools previewText priceMinor salesCount seriesId episodeId creatorId')
+      .populate('seriesId', 'title slug coverUrl genre status')
+      .populate('episodeId', 'title seasonNumber episodeNumber')
       .populate('creatorId', 'name creatorChannelName')
       .sort({ salesCount: -1, createdAt: -1 })
       .limit(100)
       .lean();
-    return res.json({ packs: packs.filter((p) => !p.seriesId || p.seriesId.status === 'approved') });
+    return res.json({ packs: packs.filter((p) => p.episodeId && p.seriesId?.status === 'approved') });
   } catch {
     return res.status(500).json({ error: 'Failed to load the prompt store' });
   }
@@ -128,31 +70,30 @@ router.post('/:id/archive', requireAuth, requireRole('creator', 'admin'), async 
   }
 });
 
-// Public / Authenticated: get Prompt Pack for a series (strictly redact full prompt unless entitled!)
+// Public / Authenticated: get the prompts of a series' videos (strictly redact full prompt unless entitled!)
 router.get('/series/:seriesId', optionalAuth, async (req, res) => {
   try {
-    const packs = await PromptPack.find({
-      seriesId: req.params.seriesId,
-      status: 'active',
-    })
+    const active = await PromptPack.find({ seriesId: req.params.seriesId, status: 'active' })
       .sort({ createdAt: -1 })
       .lean();
 
-    if (packs.length === 0) {
-      return res.json({ packs: [] });
-    }
-
-    let purchasedSet = new Set();
+    // A buyer keeps seeing the version they paid for, even after the creator replaces it.
+    const byEpisode = new Map(active.map((p) => [String(p.episodeId), p]));
+    const purchasedSet = new Set();
     if (req.user) {
-      const purchases = await PromptPurchase.find({
+      const ids = await PromptPurchase.distinct('promptPackId', {
         buyerUserId: req.user._id,
-        promptPackId: { $in: packs.map((p) => p._id) },
         status: 'completed',
-      })
-        .select('promptPackId')
+      });
+      const bought = await PromptPack.find({ _id: { $in: ids }, seriesId: req.params.seriesId })
+        .sort({ createdAt: 1 })
         .lean();
-      purchasedSet = new Set(purchases.map((p) => String(p.promptPackId)));
+      for (const p of bought) {
+        purchasedSet.add(String(p._id));
+        byEpisode.set(String(p.episodeId), p);
+      }
     }
+    const packs = [...byEpisode.values()];
 
     const result = packs.map((p) => {
       const isOwner = req.user && String(p.creatorId) === String(req.user._id);
@@ -162,6 +103,7 @@ router.get('/series/:seriesId', optionalAuth, async (req, res) => {
       const base = {
         _id: p._id,
         seriesId: p.seriesId,
+        episodeId: p.episodeId,
         creatorId: p.creatorId,
         title: p.title,
         aiTools: p.aiTools,
@@ -199,7 +141,10 @@ router.get('/my-purchases', requireAuth, async (req, res) => {
     })
       .populate({
         path: 'promptPackId',
-        populate: { path: 'seriesId', select: 'title slug' },
+        populate: [
+          { path: 'seriesId', select: 'title slug' },
+          { path: 'episodeId', select: 'title seasonNumber episodeNumber' },
+        ],
       })
       .sort({ createdAt: -1 })
       .lean();
