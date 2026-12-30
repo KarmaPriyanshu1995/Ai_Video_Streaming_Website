@@ -73,6 +73,8 @@ Set these on the API service, in Railway only and never in the repository:
 - `ADMIN_EMAIL` and `ADMIN_PASSWORD` (see First Admin), the `R2_` values and the `RAZORPAY_` values.
 - `PUBLISH_KEY` and `PUBLISH_CREATOR_EMAIL`, only to publish videos automatically with `tools/publish-video.mjs`.
 
+Optional settings (email, Redis, tracing, a separate worker), backups and automatic rollback are in [docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md).
+
 `NEXT_PUBLIC_API_URL` is read at build time, so redeploy the website and admin panel after changing it.
 
 For Razorpay, add a webhook for `payment.captured` that points to `<API address>/api/payments/razorpay/webhook`, and put its secret in `RAZORPAY_WEBHOOK_SECRET`. Production refuses `rzp_test_` keys, because test payments would give real credit for free. Use test keys in local development.
@@ -81,7 +83,7 @@ For Razorpay, add a webhook for `payment.captured` that points to `<API address>
 
 ## First Admin in Production
 1. In the API's environment (Railway → API service → Variables), set `ADMIN_EMAIL` to an email that has no account on the site yet, and `ADMIN_PASSWORD` to a new password of at least 12 characters.
-2. Restart the API. It creates the admin account and logs `[setup] Admin account created`.
+2. Restart the API. It creates the admin account and logs `Admin account created`.
 3. Sign in to the admin panel, then remove `ADMIN_PASSWORD` from the environment.
 
 Payments are refused in production until live `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` values are set.

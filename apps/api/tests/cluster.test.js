@@ -1,10 +1,11 @@
-// Runs the real server twice against one database (and one Redis when REDIS_URL is set).
+// Runs the real server twice against one database (and one Redis when CLUSTER_REDIS_URL is set).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 
+const REDIS_URL = process.env.CLUSTER_REDIS_URL || '';
 const COLLECTOR_PORT = 4911;
 const ports = [4901, 4902];
 let mongo;
@@ -14,8 +15,10 @@ const servers = [];
 
 function start(port) {
   const child = spawn('npm', ['start', '--silent'], {
+    detached: true, // its own process group, so cleaning up reaches the server under npm
     env: {
       ...process.env,
+      REDIS_URL,
       NODE_ENV: 'production',
       LOG_LEVEL: 'info',
       PORT: String(port),
@@ -54,7 +57,13 @@ test.before(async () => {
 });
 
 test.after(async () => {
-  servers.forEach((s) => s.child.kill('SIGKILL'));
+  for (const { child } of servers) {
+    try {
+      process.kill(-child.pid, 'SIGKILL');
+    } catch {
+      // already stopped
+    }
+  }
   await new Promise((resolve) => collector.close(resolve));
   await mongo.stop();
 });
@@ -73,7 +82,7 @@ test('two servers share accounts and sessions, so a load balancer can use either
 });
 
 test('with Redis, the rate limit counts across servers', async (t) => {
-  if (!process.env.REDIS_URL) return t.skip('REDIS_URL is not set');
+  if (!REDIS_URL) return t.skip('CLUSTER_REDIS_URL is not set');
   const remaining = [];
   for (const s of [servers[0], servers[1], servers[0]]) {
     const res = await fetch(`${s.base}/api/public/site-config`, { headers: { 'X-Forwarded-For': '203.0.113.9' } });

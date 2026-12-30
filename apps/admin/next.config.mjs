@@ -13,6 +13,8 @@ const nextConfig = {
       {
         source: '/:path*',
         headers: [
+          // Lets the release check see which version is live.
+          { key: 'X-App-Version', value: process.env.VERCEL_GIT_COMMIT_SHA || 'dev' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },

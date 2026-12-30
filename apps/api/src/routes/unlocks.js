@@ -180,7 +180,7 @@ router.get('/admob-ssv', async (req, res) => {
           transactionId: String(transaction_id),
         },
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
     await Episode.updateOne({ _id: episode._id }, { $inc: { adUnlocks: 1 } });
 

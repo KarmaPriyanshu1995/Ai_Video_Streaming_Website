@@ -45,7 +45,7 @@ function claim() {
       $set: { status: 'running', lockedUntil: new Date(now.getTime() + LOCK_MS) },
       $inc: { attempts: 1 },
     },
-    { sort: { runAt: 1 }, new: true }
+    { sort: { runAt: 1 }, returnDocument: 'after' }
   ).lean();
 }
 

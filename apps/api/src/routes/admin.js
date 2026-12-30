@@ -244,7 +244,7 @@ router.patch('/creators/:id/status', async (req, res) => {
     const creator = await User.findByIdAndUpdate(
       req.params.id,
       { creatorStatus: status },
-      { new: true }
+      { returnDocument: 'after' }
     ).select(PRIVATE_USER_FIELDS);
     if (!creator) return res.status(404).json({ error: 'Creator not found' });
     return res.json({ creator });
@@ -282,7 +282,7 @@ router.patch('/users/:id/status', async (req, res) => {
     const user = await User.findByIdAndUpdate(
       req.params.id,
       { isActive: Boolean(isActive) },
-      { new: true }
+      { returnDocument: 'after' }
     ).select(PRIVATE_USER_FIELDS);
     if (!user) return res.status(404).json({ error: 'User not found' });
     return res.json({ user });
@@ -332,7 +332,7 @@ router.patch('/series/:id/moderate', async (req, res) => {
     if (typeof rejectionReason === 'string') {
       update.rejectionReason = rejectionReason;
     }
-    const series = await Series.findByIdAndUpdate(req.params.id, update, { new: true }).lean();
+    const series = await Series.findByIdAndUpdate(req.params.id, update, { returnDocument: 'after' }).lean();
     if (!series) return res.status(404).json({ error: 'Series not found' });
     await invalidate('series', 'prompts', 'reels');
     return res.json({ series });
@@ -362,7 +362,7 @@ router.patch('/reports/:id', async (req, res) => {
     const report = await ContentReport.findByIdAndUpdate(
       req.params.id,
       { status },
-      { new: true }
+      { returnDocument: 'after' }
     ).lean();
     if (!report) return res.status(404).json({ error: 'Report not found' });
     return res.json({ report });
@@ -409,7 +409,7 @@ router.patch('/offers/:id', async (req, res) => {
       return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid offer input' });
     }
     const offer = await OfferCampaign.findByIdAndUpdate(req.params.id, parsed.data, {
-      new: true,
+      returnDocument: 'after',
     }).lean();
     if (!offer) return res.status(404).json({ error: 'Offer not found' });
     await invalidate('config');
@@ -462,7 +462,7 @@ router.patch('/payouts/:id', async (req, res) => {
     const payout = await PayoutRequest.findOneAndUpdate(
       { _id: req.params.id, status: { $in: ['pending', 'approved'] } },
       update,
-      { new: true }
+      { returnDocument: 'after' }
     )
       .populate('creatorId', 'name email creatorChannelName')
       .lean();
@@ -506,7 +506,7 @@ router.put('/site-settings', async (req, res) => {
     const settings = await SiteSettings.findOneAndUpdate(
       { key: 'global' },
       { $set: parsed.data },
-      { new: true, upsert: true }
+      { returnDocument: 'after', upsert: true }
     ).lean();
     await invalidate('config');
     return res.json({ settings });
@@ -596,7 +596,7 @@ router.put('/ad-config', async (req, res) => {
     const config = await AdConfig.findOneAndUpdate(
       { key: 'global' },
       { $set: update },
-      { new: true, upsert: true }
+      { returnDocument: 'after', upsert: true }
     ).lean();
     await invalidate('config');
     return res.json({ config });
@@ -628,7 +628,7 @@ router.patch('/ad-campaigns/:id', async (req, res) => {
     const campaign = await AdCampaign.findByIdAndUpdate(
       req.params.id,
       { $set: { status, moderationNote: String(moderationNote || '') } },
-      { new: true }
+      { returnDocument: 'after' }
     ).lean();
     if (!campaign) {
       return res.status(404).json({ error: 'Campaign not found' });

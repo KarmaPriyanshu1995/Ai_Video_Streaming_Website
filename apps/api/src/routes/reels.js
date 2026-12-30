@@ -194,7 +194,7 @@ router.post('/:id/engage', requireAuth, async (req, res) => {
         : {}),
     };
 
-    const updatedUser = await User.findByIdAndUpdate(req.user._id, userUpdate, { new: true })
+    const updatedUser = await User.findByIdAndUpdate(req.user._id, userUpdate, { returnDocument: 'after' })
       .select('viewerPoints dailyPointsEarned')
       .lean();
 

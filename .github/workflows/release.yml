@@ -1,0 +1,64 @@
+name: Release check and auto rollback
+
+# Railway and Vercel deploy every push to main on their own. This watches the result and,
+# if the push broke a site that worked before, puts main back to where it was. They then
+# deploy the earlier code again.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Watch the new version
+        id: watch
+        env:
+          API_URL: ${{ vars.API_URL || 'https://storyloom-api-production.up.railway.app' }}
+          WEB_URL: ${{ vars.WEB_URL || 'https://storyloom-web-topaz.vercel.app' }}
+          ADMIN_URL: ${{ vars.ADMIN_URL || 'https://storyloom-admin.vercel.app' }}
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          set +e
+          node scripts/release-check.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+          code=${PIPESTATUS[0]}
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          [ "$code" = 0 ] || [ "$code" = 10 ]
+
+      - name: Put main back
+        if: steps.watch.outputs.code == '10' && !github.event.created && !github.event.forced
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          git fetch origin main
+          if [ "$(git rev-parse origin/main)" != "$GITHUB_SHA" ]; then
+            echo "main has moved on since this push, so nothing was undone." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # One new commit with exactly the files from before the push. No history is lost.
+          undo=$(git commit-tree "$BEFORE^{tree}" -p "$GITHUB_SHA" \
+            -m "Roll back ${GITHUB_SHA:0:7}: the site stopped working after it" \
+            -m "To try again: fix the problem, then revert this commit.")
+          git push origin "$undo:refs/heads/main"
+          echo "Rolled back to ${BEFORE:0:7}." | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Mark the release as failed
+        if: steps.watch.outputs.code == '10'
+        run: exit 1

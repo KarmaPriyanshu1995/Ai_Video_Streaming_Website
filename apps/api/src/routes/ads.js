@@ -273,7 +273,7 @@ router.post('/track', optionalAuth, async (req, res) => {
       const debited = await AdvertiserAccount.findOneAndUpdate(
         { _id: campaign.advertiserId, walletBalanceMinor: { $gte: chargeMinor } },
         { $inc: { walletBalanceMinor: -chargeMinor } },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (!debited) {
         campaign.status = 'exhausted';

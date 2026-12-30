@@ -269,7 +269,7 @@ router.post('/reset-password', async (req, res) => {
         resetOtpAttempts: { $not: { $gte: MAX_CODE_TRIES } },
       },
       { $inc: { resetOtpAttempts: 1 } },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!user || user.resetOtpCode !== hashCode(email, otp)) {
       return res.status(400).json({ error: 'Invalid or expired verification code' });

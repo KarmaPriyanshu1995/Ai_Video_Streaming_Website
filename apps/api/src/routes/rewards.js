@@ -70,7 +70,7 @@ router.post('/scratch-cards/redeem', requireAuth, idempotent, async (req, res) =
     const debitedUser = await User.findOneAndUpdate(
       { _id: req.user._id, viewerPoints: { $gte: SCRATCH_CARD_COST_PTS } },
       { $inc: { viewerPoints: -SCRATCH_CARD_COST_PTS } },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!debitedUser) {
       return res.status(400).json({
@@ -176,7 +176,7 @@ router.post('/scratch-cards/:id/reveal', requireAuth, async (req, res) => {
     const card = await ScratchCard.findOneAndUpdate(
       { ...mine, status: 'unscratched' },
       { $set: { status: 'revealed', revealedAt: new Date() } },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!card) {
       const seen = await ScratchCard.findOne(mine);
@@ -190,7 +190,7 @@ router.post('/scratch-cards/:id/reveal', requireAuth, async (req, res) => {
       const updatedCamp = await AdCampaign.findOneAndUpdate(
         { _id: card.campaignId, scratchInventoryRemaining: { $gt: 0 } },
         { $inc: { scratchInventoryRemaining: -1, impressions: 1 } },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (updatedCamp && updatedCamp.scratchInventoryRemaining <= 0) {
         updatedCamp.status = 'exhausted';
@@ -204,7 +204,7 @@ router.post('/scratch-cards/:id/reveal', requireAuth, async (req, res) => {
       const updatedUser = await User.findByIdAndUpdate(
         req.user._id,
         { $inc: { coinBalance: card.coinsAwarded } },
-        { new: true }
+        { returnDocument: 'after' }
       )
         .select('coinBalance')
         .lean();

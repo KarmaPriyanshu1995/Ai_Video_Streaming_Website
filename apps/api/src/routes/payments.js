@@ -183,7 +183,7 @@ async function fulfillOrder(order, paymentId) {
   const claimed = await PaymentOrder.findOneAndUpdate(
     { _id: order._id, status: { $in: ['created', 'failed'] } },
     { $set: { status: 'paid', razorpayPaymentId: paymentId || `pay_demo_${Date.now()}` } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!claimed) return { alreadyPaid: true };
   order.status = claimed.status;
@@ -208,7 +208,7 @@ async function fulfillOrder(order, paymentId) {
         $setOnInsert: setOnInsert,
         ...(Object.keys(setFields).length > 0 ? { $set: setFields } : {}),
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     ).lean();
     await User.updateOne({ _id: order.userId }, { $set: { isAdvertiserEnrolled: true } });
     return { account };
@@ -218,7 +218,7 @@ async function fulfillOrder(order, paymentId) {
     const user = await User.findByIdAndUpdate(
       order.userId,
       { $inc: { coinBalance: order.coinsToGrant || 20 } },
-      { new: true }
+      { returnDocument: 'after' }
     )
       .select(PRIVATE_USER_FIELDS)
       .lean();
@@ -231,7 +231,7 @@ async function fulfillOrder(order, paymentId) {
     const user = await User.findByIdAndUpdate(
       order.userId,
       { $set: { activePassType: order.purpose, activePassExpiresAt: expiresAt } },
-      { new: true }
+      { returnDocument: 'after' }
     )
       .select(PRIVATE_USER_FIELDS)
       .lean();
