@@ -5,6 +5,8 @@ import rateLimit from 'express-rate-limit';
 import mongoose from 'mongoose';
 import { env } from './config/env.js';
 import { UPLOADS_ROOT } from './middleware/upload.js';
+import { SAMPLES_ROOT } from './sampleVideos.js';
+import { isRemoteStorage, signedMediaUrl } from './storage.js';
 import authRoutes from './routes/auth.js';
 import seriesRoutes from './routes/series.js';
 import episodeRoutes from './routes/episodes.js';
@@ -15,11 +17,16 @@ import paymentsRoutes from './routes/payments.js';
 import reelsRoutes from './routes/reels.js';
 import rewardsRoutes from './routes/rewards.js';
 import promptsRoutes from './routes/prompts.js';
+import earningsRoutes from './routes/earnings.js';
 import adminRoutes from './routes/admin.js';
 import publicRoutes from './routes/public.js';
 
 export function createApp() {
   const app = express();
+
+  // The host's proxy sits in front of the API. Without this every visitor shares one
+  // IP address, and so one rate limit.
+  app.set('trust proxy', 1);
 
   app.use(
     helmet({
@@ -46,7 +53,15 @@ export function createApp() {
       credentials: true,
     })
   );
-  app.use(express.json({ limit: '5mb' }));
+  app.use(
+    express.json({
+      limit: '5mb',
+      // Razorpay signs the exact bytes it sends, so keep them for its webhook.
+      verify: (req, _res, buf) => {
+        if (req.originalUrl.startsWith('/api/payments/razorpay/webhook')) req.rawBody = buf;
+      },
+    })
+  );
   app.use(
     '/api',
     rateLimit({
@@ -56,6 +71,20 @@ export function createApp() {
       legacyHeaders: false,
     })
   );
+
+  app.use('/samples', express.static(SAMPLES_ROOT, { maxAge: '7d' }));
+  // R2 goes first: a new upload also sits on local disk for a moment, and reading that
+  // copy while it is being deleted would fail. Covers and ad creatives are public. Videos are left
+  // out on purpose: the episode routes give their links only to viewers who may watch.
+  app.get('/uploads/:folder(covers|ads)/:filename', async (req, res, next) => {
+    if (!isRemoteStorage()) return next();
+    try {
+      const url = await signedMediaUrl(req.params.folder, req.params.filename);
+      return res.set('Cache-Control', 'public, max-age=3600').redirect(302, url);
+    } catch (err) {
+      return next(err);
+    }
+  });
 
   app.use('/uploads', express.static(UPLOADS_ROOT, { maxAge: '7d' }));
 
@@ -79,6 +108,7 @@ export function createApp() {
   app.use('/api/reels', reelsRoutes);
   app.use('/api/rewards', rewardsRoutes);
   app.use('/api/prompts', promptsRoutes);
+  app.use('/api/earnings', earningsRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/public', publicRoutes);
 

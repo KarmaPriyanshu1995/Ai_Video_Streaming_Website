@@ -354,14 +354,16 @@ export function AccountScreen({ navigation }: { navigation: any }) {
           <Text style={styles.primaryBtnText}>Sign In or Create Account</Text>
         </Pressable>
 
-        <View style={styles.demoRow}>
-          <Pressable style={styles.demoBtn} onPress={() => signInDemo('viewer@storyloom.in')}>
-            <Text style={styles.demoText}>Demo Viewer</Text>
-          </Pressable>
-          <Pressable style={styles.demoBtn} onPress={() => signInDemo('creator@storyloom.in')}>
-            <Text style={styles.demoText}>Demo Creator</Text>
-          </Pressable>
-        </View>
+        {__DEV__ && (
+          <View style={styles.demoRow}>
+            <Pressable style={styles.demoBtn} onPress={() => signInDemo('viewer@storyloom.in')}>
+              <Text style={styles.demoText}>Demo Viewer</Text>
+            </Pressable>
+            <Pressable style={styles.demoBtn} onPress={() => signInDemo('creator@storyloom.in')}>
+              <Text style={styles.demoText}>Demo Creator</Text>
+            </Pressable>
+          </View>
+        )}
       </View>
 
       <View style={styles.sectionCard}>

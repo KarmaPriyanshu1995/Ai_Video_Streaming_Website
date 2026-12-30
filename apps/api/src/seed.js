@@ -1,10 +1,10 @@
 import bcrypt from 'bcryptjs';
+import { env } from './config/env.js';
+import { SAMPLE_VIDEO_1, SAMPLE_VIDEO_2, SAMPLE_VIDEO_3 } from './sampleVideos.js';
+import { DEMO_PASSWORD, ensureSiteDefaults } from './setup.js';
 import { User } from './models/User.js';
 import { Series } from './models/Series.js';
 import { Episode } from './models/Episode.js';
-import { AdConfig } from './models/AdConfig.js';
-import { SiteSettings } from './models/SiteSettings.js';
-import { PolicyDocument } from './models/PolicyDocument.js';
 import { OfferCampaign } from './models/OfferCampaign.js';
 import { PayoutRequest } from './models/PayoutRequest.js';
 import { AnalyticsEvent } from './models/AnalyticsEvent.js';
@@ -13,15 +13,17 @@ import { ReelItem } from './models/ReelItem.js';
 import { PromptPack } from './models/PromptPack.js';
 
 // Public domain / sample creative-commons MP4s for instant MVP playback
-const SAMPLE_VIDEO_1 = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4';
-const SAMPLE_VIDEO_2 = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4';
-const SAMPLE_VIDEO_3 = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4';
 
+// Demo accounts share a password that is printed in the public README, so they
+// must never be created in production. See setup.js for the first real admin.
 export async function seedDatabaseIfEmpty() {
+  await ensureSiteDefaults();
+  if (env.isProd) return;
+
   const existingUsers = await User.countDocuments();
   if (existingUsers > 0) return;
 
-  const passwordHash = await bcrypt.hash('Demo@1234', 10);
+  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
 
   const [admin, creator1, creator2, viewer, advertiser] = await User.create([
     {
@@ -76,19 +78,6 @@ export async function seedDatabaseIfEmpty() {
     city: 'Jaipur',
     walletBalanceMinor: 49900, // ₹499.00 ready to test
     totalDepositedMinor: 49900,
-  });
-
-  await AdConfig.create({
-    key: 'global',
-    adsensePublisherId: '',
-    adsenseBannerSlotId: '',
-    adsenseRewardedSlotId: '',
-    enableRewardedAds: true,
-    enableDailyPass: true,
-    enableTimerUnlock: true,
-    dailyFreePassesPerDay: 1,
-    defaultTimerHours: 2,
-    mvpDemoAdDurationSec: 5,
   });
 
   const seriesList = await Series.create([
@@ -156,7 +145,7 @@ export async function seedDatabaseIfEmpty() {
 
   const [s1, s2, s3, s4] = seriesList;
 
-  await Episode.create([
+  const episodes = await Episode.create([
     {
       seriesId: s1._id,
       episodeNumber: 1,
@@ -243,56 +232,8 @@ export async function seedDatabaseIfEmpty() {
       views: 0,
     },
   ]);
-
-  await SiteSettings.create({
-    key: 'global',
-    announcementEnabled: true,
-    announcementText: 'Launch Season: Watch Pilot Episodes Free & Unlock Chapters Your Way.',
-    announcementLink: '/browse',
-    creatorRevenueSplitPct: 60,
-    minPayoutUsd: 50,
-    faqs: [
-      {
-        question: 'Is StoryLoom free to watch?',
-        answer: 'Yes! Pilot episodes are always free, and you can unlock subsequent chapters by watching a short sponsored ad or using your Daily Free Pass.',
-      },
-      {
-        question: 'How do AI creators publish webseries?',
-        answer: 'Create a Creator Profile, submit your series and episodes, and track views and ad-unlocks from your Creator Studio.',
-      },
-    ],
-  });
-
-  await PolicyDocument.create([
-    {
-      slug: 'privacy',
-      title: 'Privacy Policy (DPDP Act & GDPR)',
-      contentMarkdown:
-        '# Privacy Policy\n\nStoryLoom respects your privacy under India’s **Digital Personal Data Protection (DPDP) Act** and GDPR.\n\n## Data We Collect\n- Account details (name, email, role)\n- Watch & unlock history to grant episode access\n- AdSense / AdMob ad-completion signals\n\n## Children & Minor Safety\nStoryLoom does not perform behavioral tracking or serve targeted ads to users under 18.\n\n## Retention & Deletion\nData is retained only while your account is active. You may export or delete your account anytime in-app or by emailing `support@storyloom.in`.\n\n## Grievance Officer (India DPDP Act)\nGrievance Officer: **StoryLoom Compliance Team** — `grievance@storyloom.in`',
-      version: 1,
-    },
-    {
-      slug: 'terms',
-      title: 'Terms & Conditions',
-      contentMarkdown:
-        '# Terms & Conditions\n\nBy using StoryLoom, viewers and creators agree to publish only original or properly licensed AI-generated video stories and respect community moderation guidelines.',
-      version: 1,
-    },
-    {
-      slug: 'creator-guidelines',
-      title: 'Creator Monetization & Content Guidelines',
-      contentMarkdown:
-        '# Creator Guidelines\n\n1. Label the AI tools used accurately.\n2. No copyright infringement, deepfake impersonation, or prohibited content.\n3. Ad-unlock revenue is calculated transparently in your Creator Wallet.',
-      version: 1,
-    },
-    {
-      slug: 'cookies-refund',
-      title: 'Cookie & Refund Policy',
-      contentMarkdown:
-        '# Cookie & Refund Policy\n\nStoryLoom uses essential session storage and Google AdSense cookies where enabled. MVP episode unlocks are free via ads and daily passes.',
-      version: 1,
-    },
-  ]);
+  const firstEpisode = (series) =>
+    episodes.find((e) => String(e.seriesId) === String(series._id) && e.episodeNumber === 1)?._id;
 
   await OfferCampaign.create([
     {
@@ -336,6 +277,7 @@ export async function seedDatabaseIfEmpty() {
   await ReelItem.create([
     {
       seriesId: s1._id,
+      episodeId: firstEpisode(s1),
       creatorId: creator1._id,
       title: 'The 1994 Letter With Today’s Date',
       caption: 'He opened a 30-year-old brass box at Platform 2… Watch Ep 1 free!',
@@ -349,6 +291,7 @@ export async function seedDatabaseIfEmpty() {
     },
     {
       seriesId: s2._id,
+      episodeId: firstEpisode(s2),
       creatorId: creator1._id,
       title: 'Why Did Someone Offer 2x For a Broken Clock?',
       caption: 'Old Jaipur horology mystery. Made with Kling + Suno.',
@@ -362,6 +305,7 @@ export async function seedDatabaseIfEmpty() {
     },
     {
       seriesId: s3._id,
+      episodeId: firstEpisode(s3),
       creatorId: creator1._id,
       title: 'Tea Estate Secrets in Darjeeling',
       caption: 'Two estranged siblings, one century-old estate.',
@@ -378,6 +322,7 @@ export async function seedDatabaseIfEmpty() {
   await PromptPack.create({
     creatorId: creator1._id,
     seriesId: s2._id,
+    episodeId: firstEpisode(s2),
     title: 'Jaipur Clockwork — Complete Scene & Brass Lighting Prompt Pack',
     aiTools: ['Kling', 'Suno', 'Midjourney'],
     previewText:
@@ -392,7 +337,7 @@ export async function seedDatabaseIfEmpty() {
     priceMinor: 4900, // ₹49
   });
 
-  console.log('[seed] Seeded admin, creators, viewer, 4 webseries, 8 episodes, CMS, offers, payouts, and analytics.');
+  console.log('[seed] Seeded admin, creators, viewer, 4 webseries, 8 episodes, offers, payouts, and analytics.');
   void admin;
   void viewer;
 }

@@ -1,12 +1,47 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import http from 'node:http';
 import { connectDatabase, disconnectDatabase } from '../src/config/db.js';
 import { createApp } from '../src/app.js';
 import { seedDatabaseIfEmpty } from '../src/seed.js';
+import { disableDemoAccountsInProduction, ensureOwnerAdmin } from '../src/setup.js';
+import { env } from '../src/config/env.js';
+import { User } from '../src/models/User.js';
+import { PolicyDocument } from '../src/models/PolicyDocument.js';
+import { PaymentOrder } from '../src/models/PaymentOrder.js';
+import { CreatorLedger } from '../src/models/CreatorLedger.js';
+import { AdvertiserAccount } from '../src/models/AdvertiserAccount.js';
 
 let server;
 let baseUrl;
+
+function postJson(path, body, token) {
+  return fetch(`${baseUrl}${path}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+async function register(email, password = 'Password@123') {
+  const res = await postJson('/api/auth/register', { name: 'Safety Tester', email, password });
+  assert.equal(res.status, 201);
+  return (await res.json()).token;
+}
+
+async function withEnv(overrides, fn) {
+  const saved = { ...env };
+  Object.assign(env, overrides);
+  try {
+    await fn();
+  } finally {
+    Object.assign(env, saved);
+  }
+}
 
 test.before(async () => {
   await connectDatabase();
@@ -388,20 +423,31 @@ test('Micro-Business Ad Manager: ₹99 topup, ₹49/day campaign, admin approval
   assert.equal(bizRes.status, 201);
   const { token: bizToken } = await bizRes.json();
 
+  // The old route that added credit without a payment is gone
+  const freeTopup = await postJson('/api/ads/wallet/topup', { amountMinor: 9900 }, bizToken);
+  assert.equal(freeTopup.status, 404);
+
   // Reject top-up below ₹99
-  const badTopup = await fetch(`${baseUrl}/api/ads/wallet/topup`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bizToken}` },
-    body: JSON.stringify({ amountMinor: 5000 }),
-  });
+  const badTopup = await postJson(
+    '/api/payments/razorpay/create-order',
+    { purpose: 'ad_wallet', amountMinor: 5000 },
+    bizToken
+  );
   assert.equal(badTopup.status, 400);
 
-  // Valid ₹99 top-up
-  const goodTopup = await fetch(`${baseUrl}/api/ads/wallet/topup`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bizToken}` },
-    body: JSON.stringify({ amountMinor: 9900, businessName: 'Jaipur Chai House', city: 'Jaipur' }),
-  });
+  // Valid ₹99 top-up through a (demo) payment order
+  const orderRes = await postJson(
+    '/api/payments/razorpay/create-order',
+    { purpose: 'ad_wallet', amountMinor: 9900, businessName: 'Jaipur Chai House', city: 'Jaipur' },
+    bizToken
+  );
+  assert.equal(orderRes.status, 201);
+  const { order } = await orderRes.json();
+  const goodTopup = await postJson(
+    '/api/payments/razorpay/verify',
+    { razorpay_order_id: order.razorpayOrderId },
+    bizToken
+  );
   assert.equal(goodTopup.status, 200);
 
   // Create ₹49/day local campaign
@@ -696,7 +742,7 @@ test('Creator Prompt Marketplace: anti-leak projection, Razorpay 80/20 split & P
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${creatorToken}` },
     body: JSON.stringify({
-      seriesId: s1._id,
+      episodeId: await firstEpisodeId('the-monsoon-postman'),
       title: 'Konkan Monsoon Rain Lighting Pack',
       priceMinor: 9900,
       previewText: 'Coastal mist + 1994 vintage letter lighting recipe.',
@@ -768,4 +814,304 @@ test('Creator Prompt Marketplace: anti-leak projection, Razorpay 80/20 split & P
   const s1ReelBuyer = buyerReels.reels.find((r) => String(r.seriesId?._id) === String(s1._id));
   assert.equal(s1ReelBuyer.promptPack.unlocked, true);
   assert.ok(s1ReelBuyer.promptPack.fullPromptText.includes('Konkan'));
+});
+
+async function firstEpisodeId(slug) {
+  const { episodes } = await (await fetch(`${baseUrl}/api/series/${slug}`)).json();
+  return episodes[0]._id;
+}
+
+test('prompt selling: store, one purchase per buyer, earnings, payout request and admin payout', async () => {
+  const login = async (email) =>
+    (await (await postJson('/api/auth/login', { email, password: 'Demo@1234' })).json()).token;
+  const [creator, admin] = await Promise.all([
+    login('creator@storyloom.in'),
+    login('admin@storyloom.in'),
+  ]);
+  const get = async (path, token) =>
+    (await fetch(`${baseUrl}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })).json();
+  const buyer = await register('promptbuyer@storyloom.in');
+
+  const created = await postJson(
+    '/api/prompts',
+    {
+      episodeId: await firstEpisodeId('banyan-and-banyan'),
+      priceMinor: 99900,
+      previewText: 'Payout Test Pack',
+      fullPromptText: 'SECRET full prompt text that must only reach a buyer who has paid.',
+      negativePrompt: 'neon, plastic skin, modern cars',
+    },
+    creator
+  );
+  const { pack } = await created.json();
+
+  const storeText = JSON.stringify(await get('/api/prompts'));
+  assert.ok(storeText.includes('Payout Test Pack'));
+  assert.ok(!storeText.includes('SECRET'));
+
+  const order = { purpose: 'prompt_pack', promptPackId: pack._id };
+  const createOrder = (token) => postJson('/api/payments/razorpay/create-order', order, token);
+  assert.equal((await createOrder(creator)).status, 400);
+  const { order: placed } = await (await createOrder(buyer)).json();
+  const before = await get('/api/earnings', creator);
+  await postJson('/api/payments/razorpay/verify', { razorpay_order_id: placed.razorpayOrderId }, buyer);
+  assert.equal((await createOrder(buyer)).status, 409);
+  const mine = await get('/api/prompts/my-purchases', buyer);
+  assert.ok(mine.purchases[0].promptPackId.fullPromptText.includes('SECRET'));
+
+  // 80% of ₹999, held for 7 days, so it cannot be withdrawn yet.
+  const held = await get('/api/earnings', creator);
+  assert.equal(held.onHoldMinor - before.onHoldMinor, 79920);
+  const payoutUrl = '/api/earnings/payouts';
+  assert.equal((await postJson(payoutUrl, { upiId: 'asha@okbank' }, creator)).status, 400);
+
+  await CreatorLedger.updateMany(
+    { sourceChannel: 'prompt_sale' },
+    { $set: { availableAt: new Date(Date.now() - 1000) } }
+  );
+  const { availableMinor } = await get('/api/earnings', creator);
+  assert.equal((await postJson(payoutUrl, { upiId: 'not a upi' }, creator)).status, 400);
+  const tries = await Promise.all(
+    [1, 2, 3].map(() => postJson(payoutUrl, { upiId: 'asha@okbank' }, creator))
+  );
+  const won = tries.filter((r) => r.status === 201);
+  assert.ok(won.length <= 1);
+  // Racing requests can split the entries so that none reaches the minimum; asking again works.
+  const accepted = won[0] || (await postJson(payoutUrl, { upiId: 'asha@okbank' }, creator));
+  assert.equal(accepted.status, 201);
+  const { payout } = await accepted.json();
+  assert.equal(payout.amountMinor, availableMinor);
+
+  const patch = (id, body) =>
+    fetch(`${baseUrl}/api/admin/payouts/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${admin}` },
+      body: JSON.stringify(body),
+    });
+  assert.equal((await patch(payout._id, { status: 'rejected', adminNote: 'Wrong UPI' })).status, 200);
+  assert.equal((await get('/api/earnings', creator)).availableMinor, availableMinor);
+
+  const second = await (await postJson(payoutUrl, { upiId: 'asha@okbank' }, creator)).json();
+  assert.equal((await patch(second.payout._id, { status: 'paid' })).status, 400);
+  assert.equal((await patch(second.payout._id, { status: 'paid', transactionRef: 'UTR1' })).status, 200);
+  assert.equal((await patch(second.payout._id, { status: 'rejected' })).status, 409);
+  const done = await get('/api/earnings', creator);
+  assert.equal(done.paidMinor, availableMinor);
+  assert.equal(done.availableMinor + done.requestedMinor, 0);
+});
+
+test('every video carries its own prompt, and buyers keep the version they paid for', async () => {
+  const { token: creator } = await (
+    await postJson('/api/auth/login', { email: 'creator@storyloom.in', password: 'Demo@1234' })
+  ).json();
+  const buyer = await register('packbuyer@storyloom.in');
+  const other = await register('packother@storyloom.in');
+  const read = async (path, token) =>
+    (await fetch(`${baseUrl}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })).json();
+  const { series } = await read('/api/series/jaipur-clockwork');
+
+  const upload = (episodeNumber, prompt) =>
+    postJson(
+      '/api/episodes',
+      {
+        seriesId: series._id,
+        episodeNumber,
+        title: `Video ${episodeNumber}`,
+        videoUrl: 'https://example.com/v.mp4',
+        ...prompt,
+      },
+      creator
+    );
+  // A video cannot be uploaded without the prompt that made it.
+  assert.equal((await upload(91, {})).status, 400);
+  const made = await upload(91, { fullPromptText: 'First version of the prompt for video 91', priceMinor: '4900' });
+  assert.equal(made.status, 201);
+  const { episode } = await made.json();
+  const second = await upload(92, { fullPromptText: 'The free prompt for video number 92', priceMinor: 0 });
+  assert.equal(second.status, 201);
+
+  const promptOf = async (token) =>
+    (await read(`/api/prompts/series/${series._id}`, token)).packs.find((p) => p.episodeId === episode._id);
+  const locked = await promptOf(buyer);
+  assert.equal(locked.unlocked, false);
+  assert.equal(locked.fullPromptText, undefined);
+
+  // Free coins do not open a paid prompt.
+  await User.updateOne({ email: 'packbuyer@storyloom.in' }, { $set: { coinBalance: 500 } });
+  assert.equal((await postJson(`/api/prompts/${locked._id}/unlock-coins`, {}, buyer)).status, 402);
+
+  const { order: placed } = await (
+    await postJson('/api/payments/razorpay/create-order', { purpose: 'prompt_pack', promptPackId: locked._id }, buyer)
+  ).json();
+  await postJson('/api/payments/razorpay/verify', { razorpay_order_id: placed.razorpayOrderId }, buyer);
+
+  const change = { episodeId: episode._id, fullPromptText: 'Second version of the prompt for video 91', priceMinor: 9900 };
+  assert.equal((await postJson('/api/prompts', change, other)).status, 403);
+  const { pack: newer } = await (await postJson('/api/prompts', change, creator)).json();
+  const kept = await promptOf(buyer);
+  assert.ok(kept.fullPromptText.startsWith('First version'));
+  assert.equal((await promptOf(other)).priceMinor, 9900);
+  const again = { purpose: 'prompt_pack', promptPackId: newer._id };
+  assert.equal((await postJson('/api/payments/razorpay/create-order', again, buyer)).status, 409);
+
+  // Taking a prompt off sale hides it from the store, but the buyer keeps theirs.
+  assert.equal((await postJson(`/api/prompts/${newer._id}/archive`, {}, other)).status, 403);
+  assert.equal((await postJson(`/api/prompts/${newer._id}/archive`, {}, creator)).status, 200);
+  assert.ok(!JSON.stringify(await read('/api/prompts')).includes('Video 91'));
+  assert.ok((await promptOf(buyer)).fullPromptText.startsWith('First version'));
+});
+
+test('locked episodes never expose their video link, unlocked ones do', async () => {
+  const token = await register('locks@storyloom.in');
+  const load = async (authToken) => {
+    const res = await fetch(`${baseUrl}/api/series/the-monsoon-postman`, {
+      headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+    });
+    assert.equal(res.status, 200);
+    return (await res.json()).episodes;
+  };
+
+  for (const episodes of [await load(), await load(token)]) {
+    assert.ok(episodes.some((ep) => ep.isUnlocked));
+    assert.ok(episodes.some((ep) => !ep.isUnlocked));
+    for (const ep of episodes) {
+      assert.equal('videoUrl' in ep, ep.isUnlocked);
+      assert.equal('videoFilename' in ep, ep.isUnlocked);
+      assert.ok(ep.title);
+    }
+  }
+
+  const locked = (await load(token)).find((ep) => !ep.isUnlocked);
+  const unlockRes = await postJson(`/api/unlocks/${locked._id}/unlock`, { method: 'daily_pass' }, token);
+  assert.equal(unlockRes.status, 201);
+  const after = (await load(token)).find((ep) => ep._id === locked._id);
+  assert.equal(after.isUnlocked, true);
+  assert.ok(after.videoUrl);
+
+  // Another viewer still can't see it
+  assert.equal('videoUrl' in (await load()).find((ep) => ep._id === locked._id), false);
+
+  // The creator who owns the series sees every link
+  const loginRes = await postJson('/api/auth/login', {
+    email: 'creator@storyloom.in',
+    password: 'Demo@1234',
+  });
+  const { token: ownerToken } = await loginRes.json();
+  assert.ok((await load(ownerToken)).every((ep) => ep.videoUrl));
+});
+
+test('production refuses credit without a real payment', async () => {
+  const token = await register('freecredit@storyloom.in');
+  const orderBody = { purpose: 'ad_wallet', amountMinor: 9900 };
+  const demoRes = await postJson('/api/payments/razorpay/create-order', orderBody, token);
+  const { order } = await demoRes.json();
+  const verifyBody = { razorpay_order_id: order.razorpayOrderId };
+
+  await withEnv({ isProd: true, razorpayKeyId: '', razorpayKeySecret: '' }, async () => {
+    const created = await postJson('/api/payments/razorpay/create-order', orderBody, token);
+    assert.equal(created.status, 503);
+    assert.equal((await postJson('/api/payments/razorpay/verify', verifyBody, token)).status, 503);
+  });
+
+  await withEnv({ isProd: true, razorpayWebhookSecret: '' }, async () => {
+    const forged = await postJson('/api/payments/razorpay/webhook', {
+      event: 'payment.captured',
+      payload: { payment: { entity: { id: 'pay_fake', order_id: order.razorpayOrderId } } },
+    });
+    assert.equal(forged.status, 503);
+  });
+
+  const stored = await PaymentOrder.findOne({ razorpayOrderId: order.razorpayOrderId }).lean();
+  assert.equal(stored.status, 'created');
+  const user = await User.findOne({ email: 'freecredit@storyloom.in' }).lean();
+  assert.equal(await AdvertiserAccount.countDocuments({ ownerUserId: user._id }), 0);
+});
+
+test('owner admin is created only from safe settings and never by promoting an account', async () => {
+  const admins = () => User.countDocuments({ role: 'admin' });
+  const start = await admins();
+  const strong = 'a-long-owner-password';
+
+  await withEnv({ adminEmail: 'owner@example.com', adminPassword: 'short' }, ensureOwnerAdmin);
+  await withEnv({ adminEmail: 'not-an-email', adminPassword: strong }, ensureOwnerAdmin);
+  assert.equal(await admins(), start);
+
+  await register('squatter@example.com');
+  await withEnv({ adminEmail: 'squatter@example.com', adminPassword: strong }, ensureOwnerAdmin);
+  assert.equal(await admins(), start);
+
+  await withEnv({ adminEmail: 'owner@example.com', adminPassword: strong }, ensureOwnerAdmin);
+  assert.equal(await admins(), start + 1);
+  // A restart with a different password must not change the account
+  await withEnv({ adminEmail: 'owner@example.com', adminPassword: `${strong}-2` }, ensureOwnerAdmin);
+  const login = await postJson('/api/auth/login', { email: 'owner@example.com', password: strong });
+  assert.equal(login.status, 200);
+  assert.equal((await login.json()).user.role, 'admin');
+});
+
+// Keep this test last: it switches off the demo accounts and then empties the users.
+test('production has no working demo accounts and gets no demo data', async () => {
+  const demoAdmin = { email: 'admin@storyloom.in', password: 'Demo@1234' };
+  const { token } = await (await postJson('/api/auth/login', demoAdmin)).json();
+
+  await disableDemoAccountsInProduction();
+  assert.equal((await postJson('/api/auth/login', demoAdmin)).status, 200);
+
+  await withEnv({ isProd: true }, disableDemoAccountsInProduction);
+  assert.equal((await postJson('/api/auth/login', demoAdmin)).status, 401);
+  const stats = await fetch(`${baseUrl}/api/admin/stats`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  assert.equal(stats.status, 401);
+
+  await User.deleteMany({});
+  await PolicyDocument.deleteMany({});
+  await withEnv({ isProd: true }, seedDatabaseIfEmpty);
+  assert.equal(await User.countDocuments(), 0);
+  assert.equal(await PolicyDocument.countDocuments(), 4);
+});
+
+test('Razorpay: raw-body webhook signature, one credit per payment, fixed pass prices, no test keys in production', async () => {
+  const token = await register('webhook@storyloom.in');
+  const user = await User.findOne({ email: 'webhook@storyloom.in' }).lean();
+
+  const passRes = await postJson(
+    '/api/payments/razorpay/create-order',
+    { purpose: 'monthly_vip', amountMinor: 1000 },
+    token
+  );
+  assert.equal((await passRes.json()).order.amountMinor, 14900);
+
+  await PaymentOrder.create({
+    userId: user._id,
+    purpose: 'coin_pack',
+    amountMinor: 5000,
+    coinsToGrant: 100,
+    razorpayOrderId: 'order_webhook_test',
+    mode: 'live',
+  });
+  const secret = 'webhook_test_secret';
+  // Spacing that JSON.stringify would not reproduce.
+  const body =
+    '{ "event": "payment.captured",  "payload": {"payment": {"entity": {"id": "pay_1", "order_id": "order_webhook_test"}}} }';
+  const send = (signature) =>
+    fetch(`${baseUrl}/api/payments/razorpay/webhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': signature },
+      body,
+    });
+  const before = user.coinBalance || 0;
+  await withEnv({ razorpayWebhookSecret: secret }, async () => {
+    assert.equal((await send('wrong')).status, 401);
+    const good = crypto.createHmac('sha256', secret).update(body).digest('hex');
+    const results = await Promise.all([send(good), send(good), send(good)]);
+    assert.ok(results.every((r) => r.status === 200));
+  });
+  const after = await User.findById(user._id).lean();
+  assert.equal(after.coinBalance - before, 100);
+
+  await withEnv({ isProd: true, razorpayKeyId: 'rzp_test_x', razorpayKeySecret: 'y' }, async () => {
+    const res = await postJson('/api/payments/razorpay/create-order', { purpose: 'ad_wallet' }, token);
+    assert.equal(res.status, 503);
+  });
 });

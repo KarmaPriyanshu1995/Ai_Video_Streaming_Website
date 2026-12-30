@@ -45,11 +45,11 @@ export function SeriesDetailScreen({ route, navigation }: { route: any; navigati
   const [promptPacks, setPromptPacks] = useState<
     Array<{
       _id: string;
+      episodeId: string;
       title: string;
       aiTools: string[];
       previewText: string;
       priceMinor: number;
-      promoCoinsCost: number;
       unlocked: boolean;
       fullPromptText?: string;
       negativePrompt?: string;
@@ -153,8 +153,10 @@ export function SeriesDetailScreen({ route, navigation }: { route: any; navigati
               <Pressable
                 style={styles.unlockBtn}
                 onPress={() => {
+                  // Video links expire, so fetch a fresh one before trying again.
                   setVideoError(false);
                   setIsBuffering(true);
+                  load();
                 }}
               >
                 <Text style={styles.unlockBtnText}>Retry Playback</Text>
@@ -335,7 +337,89 @@ export function SeriesDetailScreen({ route, navigation }: { route: any; navigati
           </View>
         </View>
 
-        {series.behindThePrompt || promptPacks.length > 0 ? (
+        {promptPacks
+          .filter((pack) => pack.episodeId === activeEp?._id)
+          .map((pack) => (
+          <View
+            key={pack._id}
+            style={{
+              backgroundColor: colors.sand,
+              marginTop: 10,
+              borderRadius: 12,
+              padding: 12,
+              borderWidth: 1,
+              borderColor: colors.border,
+            }}
+          >
+            <Text style={{ fontSize: 10, fontWeight: '700', color: colors.petrol }}>
+              THE PROMPT BEHIND THIS VIDEO
+            </Text>
+            <Text style={{ fontSize: 14, fontWeight: '700', color: colors.ink, marginTop: 2 }}>
+              {pack.title}
+            </Text>
+            <Text style={[typography.caption, { marginTop: 4 }]}>{pack.previewText}</Text>
+
+            {pack.unlocked && pack.fullPromptText ? (
+              <View
+                style={{
+                  marginTop: 8,
+                  backgroundColor: colors.surface,
+                  borderRadius: 8,
+                  padding: 10,
+                }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '700', color: colors.ink }}>
+                  Scene Prompt:
+                </Text>
+                <Text style={{ fontSize: 11, color: colors.inkMuted, marginTop: 2 }}>
+                  {pack.fullPromptText}
+                </Text>
+                {pack.characterSeed ? (
+                  <Text style={{ fontSize: 11, color: colors.inkMuted, marginTop: 4 }}>
+                    Seed: {pack.characterSeed}
+                  </Text>
+                ) : null}
+              </View>
+            ) : pack.priceMinor > 0 ? (
+              <Text style={[typography.caption, { marginTop: 10 }]}>
+                ₹{pack.priceMinor / 100} • Not available in the app yet
+              </Text>
+            ) : (
+              <Pressable
+                onPress={() =>
+                  requireAuthAction(async (authToken) => {
+                    try {
+                      await apiFetch(`/api/prompts/${pack._id}/unlock-coins`, {
+                        method: 'POST',
+                        token: authToken,
+                      });
+                      await load();
+                      Alert.alert('Unlocked!', 'Director’s Prompt Pack is now unlocked.');
+                    } catch (err) {
+                      Alert.alert(
+                        'Could not unlock',
+                        err instanceof Error ? err.message : 'Could not unlock'
+                      );
+                    }
+                  })
+                }
+                style={{
+                  marginTop: 10,
+                  backgroundColor: colors.petrol,
+                  paddingVertical: 9,
+                  paddingHorizontal: 12,
+                  borderRadius: 10,
+                  alignSelf: 'flex-start',
+                }}
+              >
+                <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>
+                  Unlock Free
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        ))}
+        {series.behindThePrompt ? (
           <View style={{ marginTop: 10 }}>
             <Pressable onPress={() => setShowPromptNote((p) => !p)}>
               <Text style={{ fontSize: 12, fontWeight: '700', color: colors.petrol }}>
@@ -347,83 +431,6 @@ export function SeriesDetailScreen({ route, navigation }: { route: any; navigati
                 {series.behindThePrompt ? (
                   <Text style={typography.caption}>{series.behindThePrompt}</Text>
                 ) : null}
-                {promptPacks.map((pack) => (
-                  <View
-                    key={pack._id}
-                    style={{
-                      backgroundColor: colors.sand,
-                      borderRadius: 12,
-                      padding: 12,
-                      borderWidth: 1,
-                      borderColor: colors.border,
-                    }}
-                  >
-                    <Text style={{ fontSize: 10, fontWeight: '700', color: colors.petrol }}>
-                      DIRECTOR’S PROMPT NOTES
-                    </Text>
-                    <Text style={{ fontSize: 14, fontWeight: '700', color: colors.ink, marginTop: 2 }}>
-                      {pack.title}
-                    </Text>
-                    <Text style={[typography.caption, { marginTop: 4 }]}>{pack.previewText}</Text>
-
-                    {pack.unlocked && pack.fullPromptText ? (
-                      <View
-                        style={{
-                          marginTop: 8,
-                          backgroundColor: colors.surface,
-                          borderRadius: 8,
-                          padding: 10,
-                        }}
-                      >
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: colors.ink }}>
-                          Scene Prompt:
-                        </Text>
-                        <Text style={{ fontSize: 11, color: colors.inkMuted, marginTop: 2 }}>
-                          {pack.fullPromptText}
-                        </Text>
-                        {pack.characterSeed ? (
-                          <Text style={{ fontSize: 11, color: colors.inkMuted, marginTop: 4 }}>
-                            Seed: {pack.characterSeed}
-                          </Text>
-                        ) : null}
-                      </View>
-                    ) : (
-                      <Pressable
-                        onPress={() =>
-                          requireAuthAction(async (authToken) => {
-                            try {
-                              await apiFetch(`/api/prompts/${pack._id}/unlock-coins`, {
-                                method: 'POST',
-                                token: authToken,
-                              });
-                              await load();
-                              Alert.alert('Unlocked!', 'Director’s Prompt Pack is now unlocked.');
-                            } catch (err) {
-                              Alert.alert(
-                                'Promo Coins Needed',
-                                err instanceof Error ? err.message : 'Could not unlock'
-                              );
-                            }
-                          })
-                        }
-                        style={{
-                          marginTop: 10,
-                          backgroundColor: colors.petrol,
-                          paddingVertical: 9,
-                          paddingHorizontal: 12,
-                          borderRadius: 10,
-                          alignSelf: 'flex-start',
-                        }}
-                      >
-                        <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>
-                          {pack.priceMinor === 0
-                            ? 'Unlock Free'
-                            : `Unlock with ${pack.promoCoinsCost} Promo Coins`}
-                        </Text>
-                      </Pressable>
-                    )}
-                  </View>
-                ))}
               </View>
             )}
           </View>

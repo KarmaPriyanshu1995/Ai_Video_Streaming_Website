@@ -14,7 +14,8 @@ const promptPackSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
-    episodeId: { type: mongoose.Schema.Types.ObjectId, ref: 'Episode', default: null },
+    // The video this prompt made
+    episodeId: { type: mongoose.Schema.Types.ObjectId, ref: 'Episode', required: true },
     title: { type: String, required: true, trim: true },
     aiTools: [{ type: String, trim: true }],
     previewText: { type: String, required: true, trim: true },
@@ -40,5 +41,9 @@ const promptPackSchema = new mongoose.Schema(
 );
 
 promptPackSchema.index({ seriesId: 1, status: 1 });
+promptPackSchema.index(
+  { episodeId: 1 },
+  { unique: true, partialFilterExpression: { status: 'active' } }
+);
 
 export const PromptPack = mongoose.model('PromptPack', promptPackSchema);

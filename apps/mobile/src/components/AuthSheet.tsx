@@ -266,20 +266,22 @@ export function AuthSheet() {
               </Pressable>
             </View>
 
-            <View style={styles.demoRow}>
-              <Pressable
-                style={styles.demoBtn}
-                onPress={() => handleLogin('viewer@storyloom.in', 'Demo@1234')}
-              >
-                <Text style={styles.demoText}>Demo Viewer</Text>
-              </Pressable>
-              <Pressable
-                style={styles.demoBtn}
-                onPress={() => handleLogin('creator@storyloom.in', 'Demo@1234')}
-              >
-                <Text style={styles.demoText}>Demo Creator</Text>
-              </Pressable>
-            </View>
+            {__DEV__ && (
+              <View style={styles.demoRow}>
+                <Pressable
+                  style={styles.demoBtn}
+                  onPress={() => handleLogin('viewer@storyloom.in', 'Demo@1234')}
+                >
+                  <Text style={styles.demoText}>Demo Viewer</Text>
+                </Pressable>
+                <Pressable
+                  style={styles.demoBtn}
+                  onPress={() => handleLogin('creator@storyloom.in', 'Demo@1234')}
+                >
+                  <Text style={styles.demoText}>Demo Creator</Text>
+                </Pressable>
+              </View>
+            )}
           </ScrollView>
         </View>
       </View>

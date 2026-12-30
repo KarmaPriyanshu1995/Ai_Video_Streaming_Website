@@ -3,7 +3,9 @@ import mongoose from 'mongoose';
 const payoutRequestSchema = new mongoose.Schema(
   {
     creatorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    amountUsd: { type: Number, required: true, min: 1 },
+    amountUsd: { type: Number, min: 1 }, // Older requests only
+    amountMinor: { type: Number, default: 0, min: 0 }, // INR paise
+    upiId: { type: String, default: '', trim: true },
     status: {
       type: String,
       enum: ['pending', 'approved', 'paid', 'rejected'],

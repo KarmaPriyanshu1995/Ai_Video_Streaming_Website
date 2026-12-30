@@ -25,7 +25,6 @@ interface ReelPromptPack {
   aiTools: string[];
   previewText: string;
   priceMinor: number;
-  promoCoinsCost: number;
   unlocked: boolean;
   fullPromptText?: string;
   characterSeed?: string;
@@ -215,7 +214,7 @@ export function ReelsScreen({ navigation }: { navigation: any }) {
                           ? 'View Prompt'
                           : item.promptPack.priceMinor === 0
                             ? 'Free Prompt'
-                            : `Prompt • ${item.promptPack.promoCoinsCost} Coins`}
+                            : `Prompt • ₹${item.promptPack.priceMinor / 100}`}
                       </Text>
                     </Pressable>
                   )}
@@ -325,7 +324,7 @@ export function ReelsScreen({ navigation }: { navigation: any }) {
               <Pressable onPress={() => setPromptReel(null)} style={styles.cancelBtn}>
                 <Text style={{ color: colors.inkMuted, fontWeight: '600' }}>Close</Text>
               </Pressable>
-              {promptReel?.promptPack && !promptReel.promptPack.unlocked && (
+              {promptReel?.promptPack?.priceMinor === 0 && !promptReel.promptPack.unlocked && (
                 <Pressable
                   style={styles.postBtn}
                   onPress={() => {
@@ -341,17 +340,15 @@ export function ReelsScreen({ navigation }: { navigation: any }) {
                         Alert.alert('Unlocked!', 'Director’s Prompt Pack unlocked.');
                       } catch (err) {
                         Alert.alert(
-                          'Promo Coins Needed',
-                          err instanceof Error ? err.message : 'Earn coins in Reels & Rewards'
+                          'Could not unlock',
+                          err instanceof Error ? err.message : 'Please try again'
                         );
                       }
                     });
                   }}
                 >
                   <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>
-                    {promptReel.promptPack.priceMinor === 0
-                      ? 'Unlock Free'
-                      : `Unlock (${promptReel.promptPack.promoCoinsCost} Coins)`}
+                    Unlock Free
                   </Text>
                 </Pressable>
               )}

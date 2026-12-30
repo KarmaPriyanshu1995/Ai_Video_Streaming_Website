@@ -61,8 +61,7 @@ export function CreatorScreen({ navigation }: { navigation: any }) {
   const [videoAsset, setVideoAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [videoUrlFallback, setVideoUrlFallback] = useState('');
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
-  // Prompt Pack state
-  const [promptTitle, setPromptTitle] = useState('');
+  // The prompt that made the video being uploaded
   const [promptPriceMinor, setPromptPriceMinor] = useState(4900);
   const [promptPreview, setPromptPreview] = useState('');
   const [promptFull, setPromptFull] = useState('');
@@ -164,7 +163,16 @@ export function CreatorScreen({ navigation }: { navigation: any }) {
       return;
     }
 
+    if (promptFull.trim().length < 20) {
+      Alert.alert('Prompt Required', 'Enter the prompt you used to make this video.');
+      return;
+    }
+
     const form = new FormData();
+    form.append('fullPromptText', promptFull.trim());
+    form.append('priceMinor', String(promptPriceMinor));
+    form.append('previewText', promptPreview.trim());
+    form.append('characterSeed', promptSeed.trim());
     form.append('seriesId', selectedSeriesId);
     form.append('seasonNumber', seasonNumber);
     form.append('episodeNumber', episodeNumber);
@@ -210,6 +218,9 @@ export function CreatorScreen({ navigation }: { navigation: any }) {
     })
       .then(async () => {
         setEpTitle('');
+        setPromptFull('');
+        setPromptPreview('');
+        setPromptSeed('');
         setVideoAsset(null);
         setDetectedRatio(null);
         setVideoUrlFallback('');
@@ -588,24 +599,14 @@ export function CreatorScreen({ navigation }: { navigation: any }) {
                 style={styles.input}
               />
 
-              {uploadProgress !== null && (
-                <Text style={styles.progressPct}>Uploading: {uploadProgress}%</Text>
-              )}
-
-              <Pressable style={styles.primaryBtn} onPress={handleUploadEpisode}>
-                <Text style={styles.primaryBtnText}>Upload Episode</Text>
-              </Pressable>
-            </View>
-
-            {/* Section 3: Sell Director's Prompt Pack */}
-            <View style={[styles.card, { marginTop: 14 }]}>
-              <Text style={typography.h3}>3. Sell Prompt Pack (Optional • 80% Share)</Text>
+              <Text style={[typography.h3, { marginTop: 12 }]}>Prompt of this video (you keep 80%)</Text>
               <TextInput
-                placeholder="Pack Title (e.g., Brass Workshop Prompts)"
+                placeholder="Prompt you used to make this video (viewers see it only after buying)"
                 placeholderTextColor={colors.inkLight}
-                value={promptTitle}
-                onChangeText={setPromptTitle}
-                style={styles.input}
+                value={promptFull}
+                onChangeText={setPromptFull}
+                multiline
+                style={[styles.input, { minHeight: 72 }]}
               />
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>
                 {[
@@ -653,59 +654,26 @@ export function CreatorScreen({ navigation }: { navigation: any }) {
                 style={styles.input}
               />
               <TextInput
-                placeholder="Public preview teaser..."
+                placeholder="Short teaser (optional)"
                 placeholderTextColor={colors.inkLight}
                 value={promptPreview}
                 onChangeText={setPromptPreview}
                 style={styles.input}
               />
               <TextInput
-                placeholder="Full Scene Prompt (40+ chars • locked until bought)"
-                placeholderTextColor={colors.inkLight}
-                value={promptFull}
-                onChangeText={setPromptFull}
-                multiline
-                style={[styles.input, { minHeight: 72 }]}
-              />
-              <TextInput
-                placeholder="Character Seed / Camera Settings"
+                placeholder="Character seed (optional)"
                 placeholderTextColor={colors.inkLight}
                 value={promptSeed}
                 onChangeText={setPromptSeed}
                 style={styles.input}
               />
-              <Pressable
-                style={[styles.primaryBtn, { backgroundColor: colors.petrol }]}
-                onPress={async () => {
-                  if (!token || !selectedSeriesId) {
-                    Alert.alert('Select a series first');
-                    return;
-                  }
-                  try {
-                    await apiFetch('/api/prompts', {
-                      method: 'POST',
-                      token,
-                      body: JSON.stringify({
-                        seriesId: selectedSeriesId,
-                        title: promptTitle,
-                        priceMinor: promptPriceMinor,
-                        previewText: promptPreview,
-                        fullPromptText: promptFull,
-                        characterSeed: promptSeed,
-                        aiTools: aiStack,
-                      }),
-                    });
-                    Alert.alert('Published!', 'Director’s Prompt Pack attached to your series.');
-                    setPromptTitle('');
-                    setPromptPreview('');
-                    setPromptFull('');
-                    setPromptSeed('');
-                  } catch (err) {
-                    Alert.alert('Error', err instanceof Error ? err.message : 'Failed to save');
-                  }
-                }}
-              >
-                <Text style={styles.primaryBtnText}>Save Prompt Pack</Text>
+
+              {uploadProgress !== null && (
+                <Text style={styles.progressPct}>Uploading: {uploadProgress}%</Text>
+              )}
+
+              <Pressable style={styles.primaryBtn} onPress={handleUploadEpisode}>
+                <Text style={styles.primaryBtnText}>Upload Episode</Text>
               </Pressable>
             </View>
           </View>

@@ -33,6 +33,8 @@ const creatorLedgerSchema = new mongoose.Schema(
     },
     availableAt: { type: Date, required: true },
     idempotencyKey: { type: String, required: true, unique: true },
+    // Set while a payout request holds this entry, and kept once it is paid.
+    payoutId: { type: mongoose.Schema.Types.ObjectId, ref: 'PayoutRequest', default: null, index: true },
     note: { type: String, default: '' },
   },
   { timestamps: true }

@@ -43,7 +43,7 @@
 - **80/20 Split:** **80%** goes to the Creator (`CreatorLedger` `sourceChannel: 'prompt_sale'`, 7-day hold + PAN/TDS KYC) and **20%** to StoryLoom as platform revenue.
 - **Dual-Rail Store-Compliant Checkout:**
   - **Website (`apps/web`):** Direct INR checkout via existing **Razorpay** (`/api/payments/razorpay/*`, `purpose: 'prompt_pack'`).
-  - **Mobile (`apps/mobile`):** Unlock using **Promo Coins** (earned from Tier-3 Scratch Cards) in MVP / **Apple & Google IAP** (`StoreKit 2` / `Play Billing`) in Phase 2—never in-app Razorpay, ensuring 100% Apple 3.1.1 & Google Play compliance—plus **Restore Purchases** & **Purchased Prompts** in `AccountScreen`.
+  - **Mobile (`apps/mobile`):** Free packs only in MVP (free Promo Coins no longer open paid packs, because creators could not be paid for them) / **Apple & Google IAP** (`StoreKit 2` / `Play Billing`) in Phase 2—never in-app Razorpay, ensuring 100% Apple 3.1.1 & Google Play compliance—plus **Restore Purchases** & **Purchased Prompts** in `AccountScreen`.
 
 ### 6.2 Structured Prompt Pack Format & Anti-Leak Security
 - **5-Part Production Recipe (Quality Gate `>= 85/100`):** Creators fill **Scene Prompt** (`>=40` chars), **Negative Prompt** (`>=15` chars), **Character Seed / Reference**, **Camera & Lighting** (`16:9` / `9:16`), and **Audio / Voice Cue**—no 1-line filler allowed.

@@ -9,10 +9,12 @@ import { SiteSettings } from '../models/SiteSettings.js';
 import { PolicyDocument } from '../models/PolicyDocument.js';
 import { OfferCampaign } from '../models/OfferCampaign.js';
 import { PayoutRequest } from '../models/PayoutRequest.js';
+import { CreatorLedger } from '../models/CreatorLedger.js';
 import { AnalyticsEvent } from '../models/AnalyticsEvent.js';
 import { ContentReport } from '../models/ContentReport.js';
 import { AdCampaign } from '../models/AdCampaign.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { withPlayableVideo } from '../storage.js';
 
 const router = express.Router();
 
@@ -272,7 +274,7 @@ router.get('/series/:id/episodes', async (req, res) => {
     const episodes = await Episode.find({ seriesId: req.params.id })
       .sort({ episodeNumber: 1 })
       .lean();
-    return res.json({ episodes });
+    return res.json({ episodes: await Promise.all(episodes.map(withPlayableVideo)) });
   } catch {
     return res.status(500).json({ error: 'Failed to load episodes' });
   }
@@ -412,14 +414,33 @@ router.patch('/payouts/:id', async (req, res) => {
       processedBy: req.user._id,
       processedAt: new Date(),
     };
-    if (typeof transactionRef === 'string') update.transactionRef = transactionRef;
+    if (typeof transactionRef === 'string') update.transactionRef = transactionRef.trim();
     if (typeof adminNote === 'string') update.adminNote = adminNote;
-    const payout = await PayoutRequest.findByIdAndUpdate(req.params.id, update, {
-      new: true,
-    })
+    if (status === 'paid' && !update.transactionRef) {
+      return res.status(400).json({ error: 'Enter the UTR or transaction reference first.' });
+    }
+    // Paid and rejected are final: reopening one could pay the same sales twice.
+    const payout = await PayoutRequest.findOneAndUpdate(
+      { _id: req.params.id, status: { $in: ['pending', 'approved'] } },
+      update,
+      { new: true }
+    )
       .populate('creatorId', 'name email creatorChannelName')
       .lean();
-    if (!payout) return res.status(404).json({ error: 'Payout request not found' });
+    if (!payout) {
+      const exists = await PayoutRequest.exists({ _id: req.params.id });
+      return exists
+        ? res.status(409).json({ error: 'This payout is already closed.' })
+        : res.status(404).json({ error: 'Payout request not found' });
+    }
+    if (status === 'paid') {
+      await CreatorLedger.updateMany({ payoutId: payout._id }, { $set: { status: 'paid' } });
+    } else if (status === 'rejected') {
+      await CreatorLedger.updateMany(
+        { payoutId: payout._id },
+        { $set: { status: 'pending', payoutId: null } }
+      );
+    }
     return res.json({ payout });
   } catch {
     return res.status(500).json({ error: 'Failed to update payout' });

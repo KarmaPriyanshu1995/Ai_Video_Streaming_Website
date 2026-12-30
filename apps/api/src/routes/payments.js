@@ -15,20 +15,32 @@ function isRazorpayLive() {
   return Boolean(env.razorpayKeyId && env.razorpayKeySecret);
 }
 
+// Demo orders and Razorpay test keys move no money, so production must refuse both.
+function paymentsAvailable() {
+  if (!env.isProd) return true;
+  return isRazorpayLive() && !env.razorpayKeyId.startsWith('rzp_test_');
+}
+
+const PASS_PRICES_MINOR = { weekend_pass: 2900, monthly_vip: 14900 };
+
+const PAYMENTS_OFF = { error: 'Payments are not available yet. Please try again later.' };
+
 // Public config so Web knows whether live Razorpay Checkout or Demo Checkout is active
 router.get('/config', (_req, res) => {
   return res.json({
     gateway: 'razorpay',
-    liveConfigured: isRazorpayLive(),
+    liveConfigured: isRazorpayLive() && paymentsAvailable(),
     keyId: env.razorpayKeyId || '',
     currency: 'INR',
-    mode: isRazorpayLive() ? 'live' : 'demo',
+    mode: !paymentsAvailable() ? 'unavailable' : isRazorpayLive() ? 'live' : 'demo',
   });
 });
 
 // Create a Razorpay order (or Demo order if keys are not configured yet)
 router.post('/razorpay/create-order', requireAuth, async (req, res) => {
   try {
+    if (!paymentsAvailable()) return res.status(503).json(PAYMENTS_OFF);
+
     const {
       purpose = 'ad_wallet',
       amountMinor = 9900,
@@ -48,7 +60,7 @@ router.post('/razorpay/create-order', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'Invalid payment purpose' });
     }
 
-    let finalAmt = Math.round(Number(amountMinor));
+    let finalAmt = PASS_PRICES_MINOR[purpose] ?? Math.round(Number(amountMinor));
     if (purpose === 'prompt_pack') {
       if (!promptPackId) {
         return res.status(400).json({ error: 'promptPackId is required' });
@@ -57,6 +69,16 @@ router.post('/razorpay/create-order', requireAuth, async (req, res) => {
       if (!pack || pack.status !== 'active' || pack.priceMinor < 2900) {
         return res.status(404).json({ error: 'Paid prompt pack not found' });
       }
+      if (String(pack.creatorId) === String(req.user._id)) {
+        return res.status(400).json({ error: 'This is your own prompt pack' });
+      }
+      const versions = await PromptPack.distinct('_id', { episodeId: pack.episodeId });
+      const owned = await PromptPurchase.exists({
+        buyerUserId: req.user._id,
+        promptPackId: { $in: versions },
+        status: 'completed',
+      });
+      if (owned) return res.status(409).json({ error: 'You already own the prompt for this video' });
       finalAmt = pack.priceMinor;
     }
 
@@ -138,12 +160,16 @@ router.post('/razorpay/create-order', requireAuth, async (req, res) => {
 });
 
 async function fulfillOrder(order, paymentId) {
-  if (order.status === 'paid') {
-    return { alreadyPaid: true };
-  }
-  order.status = 'paid';
-  order.razorpayPaymentId = paymentId || `pay_demo_${Date.now()}`;
-  await order.save();
+  // The browser and the webhook can both report the same payment at once.
+  // Only the call that flips the status may credit the user.
+  const claimed = await PaymentOrder.findOneAndUpdate(
+    { _id: order._id, status: { $in: ['created', 'failed'] } },
+    { $set: { status: 'paid', razorpayPaymentId: paymentId || `pay_demo_${Date.now()}` } },
+    { new: true }
+  );
+  if (!claimed) return { alreadyPaid: true };
+  order.status = claimed.status;
+  order.razorpayPaymentId = claimed.razorpayPaymentId;
 
   if (order.purpose === 'ad_wallet') {
     const user = await User.findById(order.userId).select('name creatorChannelName').lean();
@@ -265,14 +291,20 @@ router.post('/razorpay/verify', requireAuth, async (req, res) => {
       return res.status(404).json({ error: 'Payment order not found' });
     }
 
+    if (env.isProd && (order.mode !== 'live' || !paymentsAvailable())) {
+      return res.status(503).json(PAYMENTS_OFF);
+    }
+
     if (order.mode === 'live') {
       const expected = crypto
         .createHmac('sha256', env.razorpayKeySecret)
         .update(`${razorpay_order_id}|${razorpay_payment_id}`)
         .digest('hex');
       if (!razorpay_signature || expected !== razorpay_signature) {
-        order.status = 'failed';
-        await order.save();
+        await PaymentOrder.updateOne(
+          { _id: order._id, status: 'created' },
+          { $set: { status: 'failed' } }
+        );
         return res.status(400).json({ error: 'Invalid Razorpay payment signature' });
       }
     }
@@ -288,11 +320,15 @@ router.post('/razorpay/verify', requireAuth, async (req, res) => {
 // Razorpay server-to-server webhook
 router.post('/razorpay/webhook', async (req, res) => {
   try {
+    // Without the secret anyone could post a fake "payment captured" event.
+    if (!env.razorpayWebhookSecret && env.isProd) {
+      return res.status(503).json({ error: 'Webhook is not configured' });
+    }
     if (env.razorpayWebhookSecret) {
       const sig = req.headers['x-razorpay-signature'];
       const expected = crypto
         .createHmac('sha256', env.razorpayWebhookSecret)
-        .update(JSON.stringify(req.body || {}))
+        .update(req.rawBody || '')
         .digest('hex');
       if (sig !== expected) {
         return res.status(401).json({ error: 'Invalid webhook signature' });

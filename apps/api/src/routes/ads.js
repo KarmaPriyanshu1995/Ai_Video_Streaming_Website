@@ -6,10 +6,10 @@ import { CreatorLedger } from '../models/CreatorLedger.js';
 import { User } from '../models/User.js';
 import { optionalAuth, requireAuth } from '../middleware/auth.js';
 import { uploadAdCreative } from '../middleware/upload.js';
+import { cleanStagedFile, persistUpload } from '../storage.js';
 
 const router = express.Router();
 
-const MIN_TOPUP_MINOR = 9900; // ₹99 minimum top-up for small businesses
 const MIN_DAILY_BUDGET_MINOR = 4900; // ₹49/day minimum daily budget
 
 // Get or auto-initialize advertiser account for current user
@@ -31,45 +31,6 @@ router.get('/account', requireAuth, async (req, res) => {
   }
 });
 
-// Top up advertiser wallet (minimum ₹99 = 9900 paise)
-router.post('/wallet/topup', requireAuth, async (req, res) => {
-  try {
-    const amountMinor = Math.round(Number(req.body?.amountMinor || 0));
-    const businessName = String(req.body?.businessName || '').trim();
-    const city = String(req.body?.city || '').trim();
-
-    if (!Number.isFinite(amountMinor) || amountMinor < MIN_TOPUP_MINOR) {
-      return res.status(400).json({ error: 'Minimum wallet top-up is ₹99 (9900 paise).' });
-    }
-
-    const setOnInsert = { ownerUserId: req.user._id };
-    const setFields = {};
-    if (businessName) {
-      setFields.businessName = businessName;
-    } else {
-      setOnInsert.businessName =
-        req.user.creatorChannelName || `${req.user.name}'s Business`;
-    }
-    if (city) setFields.city = city;
-
-    const update = {
-      $inc: { walletBalanceMinor: amountMinor, totalDepositedMinor: amountMinor },
-      $setOnInsert: setOnInsert,
-      ...(Object.keys(setFields).length > 0 ? { $set: setFields } : {}),
-    };
-
-    const account = await AdvertiserAccount.findOneAndUpdate(
-      { ownerUserId: req.user._id },
-      update,
-      { upsert: true, new: true }
-    ).lean();
-
-    return res.json({ account });
-  } catch {
-    return res.status(500).json({ error: 'Wallet top-up failed' });
-  }
-});
-
 // List advertiser's own campaigns
 router.get('/campaigns', requireAuth, async (req, res) => {
   try {
@@ -83,9 +44,14 @@ router.get('/campaigns', requireAuth, async (req, res) => {
 });
 
 // Upload image or video creative for a campaign (JPG/PNG/WebP or MP4/MOV/WebM up to 50MB)
-router.post('/upload-creative', requireAuth, uploadAdCreative.single('file'), (req, res) => {
+router.post('/upload-creative', requireAuth, uploadAdCreative.single('file'), cleanStagedFile, async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: 'Please select an image or video file' });
+  }
+  try {
+    await persistUpload(req.file, 'ads');
+  } catch (err) {
+    return res.status(err.status || 500).json({ error: err.message || 'Upload failed' });
   }
   const mediaType = req.file.mimetype.startsWith('video/') ? 'video' : 'image';
   return res.status(201).json({
