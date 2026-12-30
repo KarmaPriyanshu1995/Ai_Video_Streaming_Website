@@ -26,7 +26,7 @@ export function AuthSheet() {
   const [showPass, setShowPass] = useState(false);
   const [otp, setOtp] = useState('');
   const [devOtpHint, setDevOtpHint] = useState('');
-  const [acceptedTerms, setAcceptedTerms] = useState(true);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const strength =

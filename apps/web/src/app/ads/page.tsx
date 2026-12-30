@@ -386,6 +386,36 @@ export default function BusinessAdManagerPage() {
         </div>
       </section>
 
+      {/* Phase 2 — Meta Ads Teaser */}
+      <section className="mt-5 flex flex-col items-start justify-between gap-4 rounded-2xl border border-stoneBorder/60 bg-gradient-to-r from-[#1877F2]/5 via-alabaster to-alabaster px-5 py-4 sm:flex-row sm:items-center">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1877F2]/10">
+            <svg viewBox="0 0 24 24" className="h-5 w-5 fill-[#1877F2]" aria-hidden="true">
+              <path d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.41c0-3.025 1.792-4.697 4.533-4.697 1.312 0 2.686.236 2.686.236v2.97h-1.513c-1.491 0-1.956.93-1.956 1.885v2.268h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z"/>
+            </svg>
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="rounded-full bg-[#1877F2]/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#1877F2]">
+                Phase 2
+              </span>
+              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                Coming Soon
+              </span>
+            </div>
+            <p className="mt-1 text-sm font-semibold text-ink">
+              Meta Ads (Facebook &amp; Instagram) integration
+            </p>
+            <p className="text-xs text-inkMuted">
+              Run the same campaign on Facebook, Instagram Reels &amp; Stories — directly from this dashboard.
+            </p>
+          </div>
+        </div>
+        <span className="shrink-0 rounded-xl border border-stoneBorder bg-white px-4 py-2 text-xs font-semibold text-inkMuted">
+          Notify me when live →
+        </span>
+      </section>
+
       {!user ? (
         <div className="mt-6 rounded-2xl border border-stoneBorder bg-white p-8 text-center">
           <h2 className="font-serif text-2xl font-semibold text-ink">

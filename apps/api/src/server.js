@@ -1,6 +1,7 @@
 import { connectDatabase, disconnectDatabase } from './config/db.js';
 import { env } from './config/env.js';
 import { closeRedis } from './config/redis.js';
+import { initSentry } from './config/sentry.js';
 import { createApp } from './app.js';
 import { startWorker, stopWorker } from './jobs/queue.js';
 import { startSchedule, stopSchedule } from './jobs/schedule.js';
@@ -16,6 +17,7 @@ const SHUTDOWN_MS = 25 * 1000;
 process.on('unhandledRejection', (err) => logger.error({ err }, 'unhandled rejection'));
 
 async function bootstrap() {
+  await initSentry();
   await connectDatabase();
   await seedDatabaseIfEmpty();
   await disableDemoAccountsInProduction();
@@ -48,7 +50,7 @@ async function bootstrap() {
     server.closeIdleConnections();
     await Promise.all([closed, stopWorker()]);
     await flushMetrics();
-    await globalThis.stopTelemetry?.().catch(() => {});
+    await globalThis.stopTelemetry?.().catch(() => { });
     await closeRedis();
     await disconnectDatabase();
     process.exit(0);

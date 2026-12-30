@@ -9,6 +9,7 @@ import { StatusBar } from 'expo-status-bar';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { OnboardingOverlay } from './src/components/OnboardingOverlay';
 import { AuthSheet } from './src/components/AuthSheet';
+import { OfflineBanner } from './src/components/OfflineBanner';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { ReelsScreen } from './src/screens/ReelsScreen';
 import { RewardsScreen } from './src/screens/RewardsScreen';
@@ -142,6 +143,7 @@ export default function App() {
           {showSplash && <BrandedSplash onFinish={() => setShowSplash(false)} />}
           <OnboardingOverlay />
           <AuthSheet />
+          <OfflineBanner />
         </View>
       </AuthProvider>
     </SafeAreaProvider>

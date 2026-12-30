@@ -1,16 +1,160 @@
 import express from 'express';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
+import mongoose from 'mongoose';
+import { z } from 'zod';
+import { Episode } from '../models/Episode.js';
 import { ReelItem } from '../models/ReelItem.js';
 import { ReelEngagement } from '../models/ReelEngagement.js';
+import { Series } from '../models/Series.js';
 import { PromptPack } from '../models/PromptPack.js';
 import { PromptPurchase } from '../models/PromptPurchase.js';
 import { User } from '../models/User.js';
 import { pageInfo, readPage } from '../lib/paging.js';
-import { optionalAuth, requireAuth } from '../middleware/auth.js';
-import { cached } from '../lib/cache.js';
+import { optionalAuth, requireAuth, requireAuthForUpload, requireRole } from '../middleware/auth.js';
+import { uploadVideo } from '../middleware/upload.js';
+import { cleanStagedFile, discardUpload, persistUpload, withPlayableVideo } from '../storage.js';
+import { readPromptFields, savePromptForEpisode } from '../promptPacks.js';
+import { enqueue } from '../jobs/queue.js';
+import { cached, invalidate } from '../lib/cache.js';
 import { fail } from '../lib/fail.js';
+
+const engageSchema = z.object({
+  action: z.enum(['like', 'share', 'comment']),
+  // Minimum 10 seconds watch time — 3s was trivially bypassed; this is still client-reported
+  // but raises the friction barrier meaningfully.
+  watchMs: z.number().int().min(10000, 'Watch at least 10 seconds before engaging'),
+  commentText: z.string().max(300).optional().default(''),
+});
 
 const router = express.Router();
 const DAILY_VIEWER_POINTS_CAP = 50;
+
+// At most 60 view pings per reel from one IP in 30 minutes to prevent bot inflation
+const viewRateLimit = rateLimit({
+  windowMs: 30 * 60 * 1000,
+  max: 60,
+  keyGenerator: (req) => `${ipKeyGenerator(req.ip)}:${req.params.id}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, res) => res.status(429).json({ error: 'Too many view pings. Slow down.' }),
+});
+
+const RATIOS = ['16:9', '9:16', '21:9', '4:5', '1:1'];
+
+// The creator's own "Shorts" collection, made at their first standalone reel.
+async function findOrCreateShorts(user) {
+  const existing = await Series.findOne({ creatorId: user._id, tags: 'short' }).lean();
+  if (existing) return existing;
+  const channelName = user.creatorChannelName || user.name || 'Creator';
+  const slug = `${channelName}-shorts-${user._id}`.toLowerCase().replace(/[^a-z0-9-]/g, '-');
+  const created = await Series.create({
+    title: `${channelName} Shorts`,
+    slug,
+    synopsis: 'Short-form vertical reels',
+    genre: 'Drama',
+    language: 'Hindi / English',
+    aspectRatio: '9:16',
+    posterRatio: '9:16',
+    creatorId: user._id,
+    status: 'approved',
+    tags: ['short'],
+  });
+  return created.toObject();
+}
+
+// Creator: upload a reel, on its own or into one of their collections.
+// The video is also saved as an episode of the collection, because prompts are sold per episode.
+router.post(
+  '/',
+  requireAuthForUpload,
+  requireRole('creator', 'admin'),
+  uploadVideo.single('video'),
+  cleanStagedFile,
+  async (req, res) => {
+    try {
+      if (req.user.role === 'creator' && req.user.creatorStatus !== 'approved') {
+        return res.status(403).json({
+          error: 'Your creator account is pending admin approval before uploading shorts.',
+        });
+      }
+
+      const title = String(req.body.title || '').trim();
+      const caption = String(req.body.caption || '').trim();
+      const linkedVideo = String(req.body.videoUrl || '').trim();
+      const seriesId = String(req.body.seriesId || '').trim();
+      const aspectRatio = RATIOS.includes(req.body.aspectRatio) ? req.body.aspectRatio : '9:16';
+      if (!title) return res.status(400).json({ error: 'Title is required' });
+      if (!req.file && !/^https?:\/\//i.test(linkedVideo)) {
+        return res.status(400).json({ error: 'Choose a video file or paste a direct video link' });
+      }
+      // Every video carries the prompt that made it, so viewers can buy it.
+      const { fields: promptFields, error: promptError } = readPromptFields(req.body);
+      if (promptError) return res.status(400).json({ error: promptError });
+
+      const series = seriesId
+        ? await Series.findOne({ _id: seriesId, creatorId: req.user._id }).lean()
+        : await findOrCreateShorts(req.user);
+      if (!series) return res.status(404).json({ error: 'Reel collection not found or not yours' });
+
+      const last = await Episode.findOne({ seriesId: series._id, seasonNumber: 1 })
+        .sort({ episodeNumber: -1 })
+        .lean();
+      const video = {
+        videoUrl: req.file ? `/api/episodes/stream/${req.file.filename}` : linkedVideo,
+        videoFilename: req.file ? req.file.filename : '',
+      };
+      const episodeId = new mongoose.Types.ObjectId();
+      let reel;
+      if (req.file) await persistUpload(req.file, 'videos');
+      try {
+        const episode = await Episode.create({
+          _id: episodeId,
+          ...video,
+          seriesId: series._id,
+          episodeNumber: (last?.episodeNumber || 0) + 1,
+          title,
+          description: caption,
+          aspectRatio,
+          accessType: 'free',
+          status: 'approved',
+        });
+        await savePromptForEpisode(series, episode, promptFields);
+        reel = await ReelItem.create({
+          ...video,
+          seriesId: series._id,
+          episodeId,
+          creatorId: req.user._id,
+          title,
+          caption,
+          aspectRatio,
+          status: 'approved',
+        });
+      } catch (err) {
+        // Don't leave half a reel behind.
+        await Promise.all([
+          PromptPack.deleteMany({ episodeId }),
+          Episode.deleteOne({ _id: episodeId }),
+          req.file ? discardUpload(req.file, 'videos') : null,
+        ]);
+        throw err;
+      }
+
+      await invalidate('series', 'prompts', 'reels');
+      if (req.file) {
+        // The reel already plays; this only adds a poster and a faster start.
+        await enqueue('video.prepare', { episodeId: String(episodeId) }).catch((err) =>
+          req.log.error({ err }, 'could not queue the video')
+        );
+      }
+      return res.status(201).json({ reel: await withPlayableVideo(reel.toObject()) });
+    } catch (err) {
+      if (err?.code === 11000) {
+        return res.status(409).json({ error: 'Another upload just finished. Please try again.' });
+      }
+      return fail(res, err, 'Failed to upload the reel');
+    }
+  }
+);
 
 // Guest-first Reels feed (zero login wall)
 router.get('/', optionalAuth, async (req, res) => {
@@ -76,12 +220,12 @@ router.get('/', optionalAuth, async (req, res) => {
           unlocked,
           ...(unlocked
             ? {
-                fullPromptText: rawPack.fullPromptText,
-                negativePrompt: rawPack.negativePrompt,
-                characterSeed: rawPack.characterSeed,
-                cameraSettings: rawPack.cameraSettings,
-                audioCue: rawPack.audioCue,
-              }
+              fullPromptText: rawPack.fullPromptText,
+              negativePrompt: rawPack.negativePrompt,
+              characterSeed: rawPack.characterSeed,
+              cameraSettings: rawPack.cameraSettings,
+              audioCue: rawPack.audioCue,
+            }
             : {}),
         };
       }
@@ -92,14 +236,15 @@ router.get('/', optionalAuth, async (req, res) => {
       };
     });
 
-    return res.json({ reels: enriched, pagination: pageInfo(paging, total) });
+    const playable = await Promise.all(enriched.map(withPlayableVideo));
+    return res.json({ reels: playable, pagination: pageInfo(paging, total) });
   } catch (err) {
     return fail(res, err, 'Failed to load reels');
   }
 });
 
 // Public view counter ping (works for guests too)
-router.post('/:id/view', async (req, res) => {
+router.post('/:id/view', viewRateLimit, async (req, res) => {
   try {
     await ReelItem.updateOne({ _id: req.params.id }, { $inc: { viewsCount: 1 } });
     return res.json({ ok: true });
@@ -110,17 +255,15 @@ router.post('/:id/view', async (req, res) => {
 
 // Protected engagement (Like / Share / Comment) -> awards capped Viewer Points
 router.post('/:id/engage', requireAuth, async (req, res) => {
+  let parsed;
   try {
-    const { action, watchMs = 0, commentText = '' } = req.body || {};
-    if (!['like', 'share', 'comment'].includes(action)) {
-      return res.status(400).json({ error: 'Invalid engagement action' });
-    }
+    parsed = engageSchema.parse(req.body);
+  } catch (err) {
+    return res.status(400).json({ error: err.issues?.[0]?.message || 'Invalid engagement input' });
+  }
 
-    if (Number(watchMs) < 3000) {
-      return res.status(400).json({
-        error: 'Watch at least 3 seconds of the Reel before earning engagement points.',
-      });
-    }
+  try {
+    const { action, watchMs, commentText } = parsed;
 
     const reel = await ReelItem.findById(req.params.id);
     if (!reel) {
@@ -128,7 +271,7 @@ router.post('/:id/engage', requireAuth, async (req, res) => {
     }
 
     if (action === 'comment') {
-      const clean = String(commentText || '').trim();
+      const clean = commentText.trim();
       if (clean.length < 15) {
         return res.status(400).json({
           error: 'Meaningful comments must be at least 15 characters to earn points.',

@@ -21,6 +21,7 @@ import { useAuth } from '@/context/AuthContext';
 import { EmptyState } from '@/components/EmptyState';
 import { CardGridSkeleton, Skeleton, TileRowSkeleton } from '@/components/Skeleton';
 import { PromptEarnings } from '@/components/PromptEarnings';
+import { PromptPackCard } from '@/components/PromptPackCard';
 import { EMPTY_PROMPT, PromptDraft, PromptFields } from '@/components/PromptFields';
 import {
   AspectRatioSelector,
@@ -47,10 +48,11 @@ interface CreatorAnalytics {
 export default function CreatorStudioPage() {
   const { user, token, loading: authLoading, setSession, refreshUser, logout } = useAuth();
   const [activeTab, setActiveTab] = useState<'overview' | 'publish'>('overview');
+  const [publishMode, setPublishMode] = useState<'webseries' | 'movie' | 'short'>('webseries');
   const [mySeries, setMySeries] = useState<SeriesItem[]>([]);
   const [analytics, setAnalytics] = useState<CreatorAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState<'' | 'series' | 'episode'>('');
+  const [busy, setBusy] = useState<'' | 'series' | 'episode' | 'movie' | 'part' | 'reel' | 'collection'>('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
@@ -58,7 +60,7 @@ export default function CreatorStudioPage() {
   const [enrollChannel, setEnrollChannel] = useState('');
   const [enrollGenre, setEnrollGenre] = useState('Drama');
   const [enrollTools, setEnrollTools] = useState<string[]>(['Runway', 'ElevenLabs']);
-  const [enrollAccepted, setEnrollAccepted] = useState(true);
+  const [enrollAccepted, setEnrollAccepted] = useState(false);
 
   // Create Series Form
   const [title, setTitle] = useState('');
@@ -84,6 +86,47 @@ export default function CreatorStudioPage() {
   const [videoDims, setVideoDims] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoUrlFallback, setVideoUrlFallback] = useState('');
+  // Movie mode: Create Movie form
+  const [movieTitle, setMovieTitle] = useState('');
+  const [movieSynopsis, setMovieSynopsis] = useState('');
+  const [movieGenre, setMovieGenre] = useState('Drama');
+  const [movieLanguage, setMovieLanguage] = useState('Hindi / English');
+  const [movieAspectRatio, setMovieAspectRatio] = useState<AspectRatio>('16:9');
+  const [movieAiStack, setMovieAiStack] = useState<string[]>(['Runway', 'ElevenLabs']);
+  const [movieCoverFile, setMovieCoverFile] = useState<File | null>(null);
+  const [movieCoverPreviewUrl, setMovieCoverPreviewUrl] = useState('');
+  // Movie mode: Upload Part form
+  const [selectedMovieId, setSelectedMovieId] = useState('');
+  const [moviePartNumber, setMoviePartNumber] = useState('1');
+  const [moviePartTitle, setMoviePartTitle] = useState('');
+  const [moviePartDesc, setMoviePartDesc] = useState('');
+  const [moviePartAspect, setMoviePartAspect] = useState<AspectRatio>('16:9');
+  const [moviePartVideoFile, setMoviePartVideoFile] = useState<File | null>(null);
+  const [moviePartVideoUrl, setMoviePartVideoUrl] = useState('');
+
+  // Reels mode
+  const [reelMode, setReelMode] = useState<'single' | 'series'>('single');
+  // Reels: Single
+  const [shortTitle, setShortTitle] = useState('');
+  const [shortCaption, setShortCaption] = useState('');
+  const [shortAspectRatio, setShortAspectRatio] = useState<AspectRatio>('9:16');
+  const [shortVideoFile, setShortVideoFile] = useState<File | null>(null);
+  const [shortVideoUrl, setShortVideoUrl] = useState('');
+  // Reels: Chapter Series — Create Collection
+  const [reelSeriesTitle, setReelSeriesTitle] = useState('');
+  const [reelSeriesDesc, setReelSeriesDesc] = useState('');
+  const [reelSeriesAspect, setReelSeriesAspect] = useState<AspectRatio>('9:16');
+  const [reelSeriesCoverFile, setReelSeriesCoverFile] = useState<File | null>(null);
+  const [reelSeriesCoverPreview, setReelSeriesCoverPreview] = useState('');
+  // Reels: Chapter Series — Upload Reel to Collection
+  const [selectedReelSeriesId, setSelectedReelSeriesId] = useState('');
+  const [reelInSeriesTitle, setReelInSeriesTitle] = useState('');
+  const [reelInSeriesCaption, setReelInSeriesCaption] = useState('');
+  const [reelInSeriesVideoFile, setReelInSeriesVideoFile] = useState<File | null>(null);
+  const [reelInSeriesVideoUrl, setReelInSeriesVideoUrl] = useState('');
+
+  // Goes up after each movie part or reel, so the prompt cards list it
+  const [uploads, setUploads] = useState(0);
   // The prompt that made the video being uploaded, and the one being changed below
   const [uploadPrompt, setUploadPrompt] = useState<PromptDraft>(EMPTY_PROMPT);
   const [changeOpen, setChangeOpen] = useState(false);
@@ -103,6 +146,9 @@ export default function CreatorStudioPage() {
       setMySeries(seriesRes.series);
       if (analyticsRes.analytics) setAnalytics(analyticsRes.analytics);
       setSelectedSeriesId((id) => id || seriesRes.series[0]?._id || '');
+      const firstWith = (tag: string) => seriesRes.series.find((s) => s.tags?.includes(tag))?._id || '';
+      setSelectedMovieId((id) => id || firstWith('movie'));
+      setSelectedReelSeriesId((id) => id || firstWith('reel-series'));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load your studio');
     } finally {
@@ -292,6 +338,133 @@ export default function CreatorStudioPage() {
     }
   };
 
+  // Create Movie (series with tag=movie)
+  const handleCreateMovie = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token || busy) return;
+    setError(''); setMessage('');
+    setBusy('movie');
+    try {
+      const form = new FormData();
+      form.append('title', movieTitle);
+      form.append('synopsis', movieSynopsis);
+      form.append('genre', movieGenre);
+      form.append('language', movieLanguage);
+      form.append('aspectRatio', movieAspectRatio);
+      form.append('posterRatio', movieAspectRatio);
+      form.append('aiStack', movieAiStack.join(','));
+      form.append('aiToolUsed', movieAiStack.join(' + ') || 'AI Video Story');
+      form.append('tags', 'movie');
+      if (movieCoverFile) form.append('cover', movieCoverFile);
+      const res = await apiFetch<{ series: SeriesItem }>('/api/series', { method: 'POST', token, body: form });
+      setMovieTitle(''); setMovieSynopsis(''); setMovieCoverFile(null); setMovieCoverPreviewUrl('');
+      setSelectedMovieId(res.series._id);
+      setMessage(`Movie "${res.series.title}" created! Now upload its parts.`);
+      await loadCreatorData();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Failed to create movie'); }
+    finally { setBusy(''); }
+  };
+
+  // Upload Part to existing Movie
+  const handleUploadPart = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token || busy || !selectedMovieId) return;
+    setError(''); setMessage('');
+    setBusy('part');
+    try {
+      const form = new FormData();
+      form.append('seriesId', selectedMovieId);
+      form.append('seasonNumber', '1');
+      form.append('episodeNumber', moviePartNumber);
+      form.append('title', moviePartTitle);
+      form.append('description', moviePartDesc);
+      form.append('accessType', 'free');
+      form.append('aspectRatio', moviePartAspect);
+      Object.entries(uploadPrompt).forEach(([key, value]) => form.append(key, String(value)));
+      if (moviePartVideoFile) form.append('video', moviePartVideoFile);
+      else if (moviePartVideoUrl) form.append('videoUrl', moviePartVideoUrl);
+      await apiFetch('/api/episodes', { method: 'POST', token, body: form });
+      setMoviePartTitle(''); setMoviePartDesc(''); setMoviePartVideoFile(null); setMoviePartVideoUrl('');
+      setUploadPrompt(EMPTY_PROMPT); setUploads((n) => n + 1);
+      setMoviePartNumber((n) => String(Number(n) + 1));
+      setMessage('Part uploaded successfully!');
+      await loadCreatorData();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Part upload failed'); }
+    finally { setBusy(''); }
+  };
+
+  // Upload single standalone reel
+  const handleUploadShort = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token || busy) return;
+    setError(''); setMessage('');
+    setBusy('reel');
+    try {
+      const form = new FormData();
+      form.append('title', shortTitle);
+      form.append('caption', shortCaption);
+      form.append('aspectRatio', shortAspectRatio);
+      Object.entries(uploadPrompt).forEach(([key, value]) => form.append(key, String(value)));
+      if (shortVideoFile) form.append('video', shortVideoFile);
+      else if (shortVideoUrl) form.append('videoUrl', shortVideoUrl);
+      await apiFetch('/api/reels', { method: 'POST', token, body: form });
+      setShortTitle(''); setShortCaption(''); setShortVideoFile(null); setShortVideoUrl('');
+      setUploadPrompt(EMPTY_PROMPT); setUploads((n) => n + 1);
+      setMessage('Reel is live in the feed!');
+      await loadCreatorData();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Reel upload failed'); }
+    finally { setBusy(''); }
+  };
+
+  // Create a Reel Series / Chapter collection
+  const handleCreateReelSeries = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token || busy) return;
+    setError(''); setMessage('');
+    setBusy('collection');
+    try {
+      const form = new FormData();
+      form.append('title', reelSeriesTitle);
+      form.append('synopsis', reelSeriesDesc || reelSeriesTitle);
+      form.append('genre', 'Drama');
+      form.append('language', 'Hindi / English');
+      form.append('aspectRatio', reelSeriesAspect);
+      form.append('posterRatio', reelSeriesAspect);
+      form.append('tags', 'reel-series');
+      if (reelSeriesCoverFile) form.append('cover', reelSeriesCoverFile);
+      const res = await apiFetch<{ series: SeriesItem }>('/api/series', { method: 'POST', token, body: form });
+      setReelSeriesTitle(''); setReelSeriesDesc(''); setReelSeriesCoverFile(null); setReelSeriesCoverPreview('');
+      setSelectedReelSeriesId(res.series._id);
+      setMessage(`Reel collection "${res.series.title}" created! Now upload reels to it.`);
+      await loadCreatorData();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Failed to create reel collection'); }
+    finally { setBusy(''); }
+  };
+
+  // Upload a reel into an existing Reel Series
+  const handleUploadReelToSeries = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token || busy || !selectedReelSeriesId) return;
+    setError(''); setMessage('');
+    setBusy('reel');
+    try {
+      const form = new FormData();
+      form.append('title', reelInSeriesTitle);
+      form.append('caption', reelInSeriesCaption);
+      form.append('seriesId', selectedReelSeriesId);
+      form.append('aspectRatio', '9:16');
+      Object.entries(uploadPrompt).forEach(([key, value]) => form.append(key, String(value)));
+      if (reelInSeriesVideoFile) form.append('video', reelInSeriesVideoFile);
+      else if (reelInSeriesVideoUrl) form.append('videoUrl', reelInSeriesVideoUrl);
+      await apiFetch('/api/reels', { method: 'POST', token, body: form });
+      setReelInSeriesTitle(''); setReelInSeriesCaption(''); setReelInSeriesVideoFile(null); setReelInSeriesVideoUrl('');
+      setUploadPrompt(EMPTY_PROMPT); setUploads((n) => n + 1);
+      setMessage('Reel added to your collection!');
+      await loadCreatorData();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Reel upload failed'); }
+    finally { setBusy(''); }
+  };
+
   if (authLoading) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
@@ -393,11 +566,10 @@ export default function CreatorStudioPage() {
                         active ? prev.filter((t) => t !== tool) : [...prev, tool]
                       )
                     }
-                    className={`rounded-full px-3 py-1 text-xs font-semibold border ${
-                      active
+                    className={`rounded-full px-3 py-1 text-xs font-semibold border ${active
                         ? 'border-petrol bg-petrol text-white'
                         : 'border-stoneBorder bg-alabaster text-inkMuted'
-                    }`}
+                      }`}
                   >
                     {tool}
                   </button>
@@ -433,6 +605,11 @@ export default function CreatorStudioPage() {
     ? Math.min(100, Math.round((analytics.availableBalanceUsd / analytics.payoutThresholdUsd) * 100))
     : 0;
 
+  // Derived series lists by content type tag
+  const myMovies = mySeries.filter((s) => s.tags?.includes('movie'));
+  const myReelCollections = mySeries.filter((s) => s.tags?.includes('reel-series'));
+  const myShortsSeries = mySeries.find((s) => s.tags?.includes('short'));
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       {/* Studio Header */}
@@ -463,9 +640,8 @@ export default function CreatorStudioPage() {
             <button
               type="button"
               onClick={() => setActiveTab('overview')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                activeTab === 'overview' ? 'bg-ink text-white' : 'text-inkMuted hover:text-ink'
-              }`}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${activeTab === 'overview' ? 'bg-ink text-white' : 'text-inkMuted hover:text-ink'
+                }`}
             >
               <BarChart3 className="h-3.5 w-3.5" />
               Overview & Earnings
@@ -473,9 +649,8 @@ export default function CreatorStudioPage() {
             <button
               type="button"
               onClick={() => setActiveTab('publish')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                activeTab === 'publish' ? 'bg-petrol text-white' : 'text-inkMuted hover:text-ink'
-              }`}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${activeTab === 'publish' ? 'bg-petrol text-white' : 'text-inkMuted hover:text-ink'
+                }`}
             >
               <Upload className="h-3.5 w-3.5" />
               Publish & Upload
@@ -501,55 +676,55 @@ export default function CreatorStudioPage() {
           {loading && !analytics ? (
             <TileRowSkeleton label="Loading your numbers" />
           ) : (
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <div className="rounded-2xl border border-stoneBorder bg-white p-5">
-              <div className="flex items-center justify-between text-inkMuted">
-                <span className="text-xs font-semibold uppercase tracking-wide">Total Views</span>
-                <Eye className="h-4 w-4 text-petrol" />
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <div className="rounded-2xl border border-stoneBorder bg-white p-5">
+                <div className="flex items-center justify-between text-inkMuted">
+                  <span className="text-xs font-semibold uppercase tracking-wide">Total Views</span>
+                  <Eye className="h-4 w-4 text-petrol" />
+                </div>
+                <p className="mt-2 font-serif text-3xl font-semibold text-ink">
+                  {(analytics?.totalViews || 0).toLocaleString()}
+                </p>
+                <p className="mt-1 text-xs text-inkLight">
+                  Across {analytics?.totalEpisodes || 0} published episodes
+                </p>
               </div>
-              <p className="mt-2 font-serif text-3xl font-semibold text-ink">
-                {(analytics?.totalViews || 0).toLocaleString()}
-              </p>
-              <p className="mt-1 text-xs text-inkLight">
-                Across {analytics?.totalEpisodes || 0} published episodes
-              </p>
-            </div>
 
-            <div className="rounded-2xl border border-stoneBorder bg-white p-5">
-              <div className="flex items-center justify-between text-inkMuted">
-                <span className="text-xs font-semibold uppercase tracking-wide">Watch Hours</span>
-                <Clock className="h-4 w-4 text-terracotta" />
+              <div className="rounded-2xl border border-stoneBorder bg-white p-5">
+                <div className="flex items-center justify-between text-inkMuted">
+                  <span className="text-xs font-semibold uppercase tracking-wide">Watch Hours</span>
+                  <Clock className="h-4 w-4 text-terracotta" />
+                </div>
+                <p className="mt-2 font-serif text-3xl font-semibold text-ink">
+                  {analytics?.estimatedWatchHours || 0}h
+                </p>
+                <p className="mt-1 text-xs text-inkLight">Qualified viewer watch-time</p>
               </div>
-              <p className="mt-2 font-serif text-3xl font-semibold text-ink">
-                {analytics?.estimatedWatchHours || 0}h
-              </p>
-              <p className="mt-1 text-xs text-inkLight">Qualified viewer watch-time</p>
-            </div>
 
-            <div className="rounded-2xl border border-stoneBorder bg-white p-5">
-              <div className="flex items-center justify-between text-inkMuted">
-                <span className="text-xs font-semibold uppercase tracking-wide">Followers</span>
-                <Users className="h-4 w-4 text-petrol" />
+              <div className="rounded-2xl border border-stoneBorder bg-white p-5">
+                <div className="flex items-center justify-between text-inkMuted">
+                  <span className="text-xs font-semibold uppercase tracking-wide">Followers</span>
+                  <Users className="h-4 w-4 text-petrol" />
+                </div>
+                <p className="mt-2 font-serif text-3xl font-semibold text-ink">
+                  {(analytics?.followersCount || 0).toLocaleString()}
+                </p>
+                <p className="mt-1 text-xs text-inkLight">Subscribed studio fans</p>
               </div>
-              <p className="mt-2 font-serif text-3xl font-semibold text-ink">
-                {(analytics?.followersCount || 0).toLocaleString()}
-              </p>
-              <p className="mt-1 text-xs text-inkLight">Subscribed studio fans</p>
-            </div>
 
-            <div className="rounded-2xl border border-stoneBorder bg-white p-5">
-              <div className="flex items-center justify-between text-inkMuted">
-                <span className="text-xs font-semibold uppercase tracking-wide">Net Earnings</span>
-                <DollarSign className="h-4 w-4 text-green-700" />
+              <div className="rounded-2xl border border-stoneBorder bg-white p-5">
+                <div className="flex items-center justify-between text-inkMuted">
+                  <span className="text-xs font-semibold uppercase tracking-wide">Net Earnings</span>
+                  <DollarSign className="h-4 w-4 text-green-700" />
+                </div>
+                <p className="mt-2 font-serif text-3xl font-semibold text-ink">
+                  ${(analytics?.estimatedEarningsUsd || 0).toFixed(2)}
+                </p>
+                <p className="mt-1 text-xs text-green-700 font-medium">
+                  {(analytics?.totalAdUnlocks || 0).toLocaleString()} ad unlocks
+                </p>
               </div>
-              <p className="mt-2 font-serif text-3xl font-semibold text-ink">
-                ${(analytics?.estimatedEarningsUsd || 0).toFixed(2)}
-              </p>
-              <p className="mt-1 text-xs text-green-700 font-medium">
-                {(analytics?.totalAdUnlocks || 0).toLocaleString()} ad unlocks
-              </p>
             </div>
-          </div>
 
           )}
 
@@ -654,361 +829,387 @@ export default function CreatorStudioPage() {
               </div>
             ) : mySeries.length === 0 ? (
               <div className="mt-4">
-                <EmptyState
-                  icon={Film}
-                  title="No webseries yet"
-                  text="Publish your first AI series, then upload a video with the prompt that made it."
-                  action={{ label: 'Publish a series', onClick: () => setActiveTab('publish') }}
-                />
-              </div>
-            ) : (
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {mySeries.map((s) => (
-                  <div
-                    key={s._id}
-                    className="flex flex-col justify-between rounded-2xl border border-stoneBorder bg-white p-5"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <span className="rounded-full bg-sand px-2.5 py-0.5 text-xs font-medium text-inkMuted">
-                          {s.genre}
+                  <EmptyState
+                    icon={Film}
+                    title="No webseries yet"
+                    text="Publish your first AI series, then upload a video with the prompt that made it."
+                    action={{ label: 'Publish a series', onClick: () => setActiveTab('publish') }}
+                  />
+                </div>
+                ) : (
+                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {mySeries.map((s) => (
+                    <div
+                      key={s._id}
+                      className="flex flex-col justify-between rounded-2xl border border-stoneBorder bg-white p-5"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between">
+                          <span className="rounded-full bg-sand px-2.5 py-0.5 text-xs font-medium text-inkMuted">
+                            {s.genre}
+                          </span>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${s.status === 'approved'
+                                ? 'bg-green-100 text-green-800'
+                                : s.status === 'pending'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-red-100 text-red-700'
+                              }`}
+                          >
+                            {s.status}
+                          </span>
+                        </div>
+                        <h3 className="mt-3 font-serif text-xl font-semibold text-ink">{s.title}</h3>
+                        <p className="mt-1 line-clamp-2 text-xs text-inkMuted">{s.synopsis}</p>
+                        {s.aiToolUsed && (
+                          <p className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-petrol">
+                            <Sparkles className="h-3 w-3" />
+                            {s.aiToolUsed}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="mt-4 flex items-center justify-between border-t border-stoneBorder pt-3 text-xs text-inkMuted">
+                        <span className="flex items-center gap-1">
+                          <Video className="h-3.5 w-3.5" />
+                          {s.episodeCount || 0} eps
                         </span>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${
-                            s.status === 'approved'
-                              ? 'bg-green-100 text-green-800'
-                              : s.status === 'pending'
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-red-100 text-red-700'
-                          }`}
-                        >
-                          {s.status}
+                        <span className="flex items-center gap-1">
+                          <Eye className="h-3.5 w-3.5" />
+                          {(s.totalViews || 0).toLocaleString()}
+                        </span>
+                        <span className="flex items-center gap-1 font-semibold text-terracotta">
+                          <Film className="h-3.5 w-3.5" />
+                          {s.totalAdUnlocks || 0} unlocks
                         </span>
                       </div>
-                      <h3 className="mt-3 font-serif text-xl font-semibold text-ink">{s.title}</h3>
-                      <p className="mt-1 line-clamp-2 text-xs text-inkMuted">{s.synopsis}</p>
-                      {s.aiToolUsed && (
-                        <p className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-petrol">
-                          <Sparkles className="h-3 w-3" />
-                          {s.aiToolUsed}
-                        </p>
-                      )}
                     </div>
-
-                    <div className="mt-4 flex items-center justify-between border-t border-stoneBorder pt-3 text-xs text-inkMuted">
-                      <span className="flex items-center gap-1">
-                        <Video className="h-3.5 w-3.5" />
-                        {s.episodeCount || 0} eps
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Eye className="h-3.5 w-3.5" />
-                        {(s.totalViews || 0).toLocaleString()}
-                      </span>
-                      <span className="flex items-center gap-1 font-semibold text-terracotta">
-                        <Film className="h-3.5 w-3.5" />
-                        {s.totalAdUnlocks || 0} unlocks
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
             )}
-          </section>
+              </section>
         </div>
       ) : (
-        /* Fast 60-Second Publish & Upload Tab */
-        <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-2">
-          <form
-            onSubmit={handleCreateSeries}
-            className="rounded-2xl border border-stoneBorder bg-white p-6"
-          >
-            <div className="flex items-center gap-2">
-              <Plus className="h-5 w-5 text-terracotta" />
-              <h2 className="font-serif text-xl font-semibold text-ink">
-                1. Create New Webseries
-              </h2>
-            </div>
-
-            <div className="mt-4 space-y-3.5">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-inkMuted">
-                  Series Title
-                </label>
-                <input
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g., Echoes of Varanasi"
-                  className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm focus:border-terracotta focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-inkMuted">Synopsis</label>
-                <textarea
-                  required
-                  rows={3}
-                  value={synopsis}
-                  onChange={(e) => setSynopsis(e.target.value)}
-                  placeholder="Short story premise..."
-                  className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm focus:border-terracotta focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-inkMuted">Genre</label>
-                  <select
-                    value={genre}
-                    onChange={(e) => setGenre(e.target.value)}
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm"
-                  >
-                    {GENRES.map((g) => (
-                      <option key={g} value={g}>
-                        {g}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-inkMuted">Language</label>
-                  <input
-                    value={language}
-                    onChange={(e) => setLanguage(e.target.value)}
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-
-              <AspectRatioSelector
-                value={aspectRatio}
-                onChange={setAspectRatio}
-                label="Series Format & Aspect Ratio"
-              />
-
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-inkMuted">
-                  AI Stack Badges
-                </label>
-                <div className="flex flex-wrap gap-1.5 mb-2">
-                  {AI_TOOL_CHIPS.map((tool) => {
-                    const active = aiStack.includes(tool);
-                    return (
-                      <button
-                        key={tool}
-                        type="button"
-                        onClick={() =>
-                          setAiStack((prev) =>
-                            active ? prev.filter((t) => t !== tool) : [...prev, tool]
-                          )
-                        }
-                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border ${
-                          active
-                            ? 'border-petrol bg-petrol text-white'
-                            : 'border-stoneBorder bg-alabaster text-inkMuted'
-                        }`}
-                      >
-                        {tool}
-                      </button>
-                    );
-                  })}
-                </div>
-                <input
-                  value={aiToolUsed}
-                  onChange={(e) => setAiToolUsed(e.target.value)}
-                  placeholder="Optional custom tool..."
-                  className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-inkMuted">
-                  Behind the Prompt (Optional Cinephile Note)
-                </label>
-                <textarea
-                  rows={2}
-                  value={behindThePrompt}
-                  onChange={(e) => setBehindThePrompt(e.target.value)}
-                  placeholder="Share how you crafted consistent characters or lighting..."
-                  className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-inkMuted">
-                  Cover Poster Image ({aspectRatio} Preview)
-                </label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => handleCoverSelect(e.target.files?.[0] || null)}
-                  className="w-full text-xs text-inkMuted"
-                />
-                {coverPreviewUrl && (
-                  <img
-                    src={coverPreviewUrl}
-                    alt="Cover preview"
-                    className={`mt-2 rounded-xl border border-stoneBorder object-cover ${
-                      aspectRatio === '9:16'
-                        ? 'aspect-[9/16] w-28'
-                        : aspectRatio === '1:1'
-                          ? 'aspect-square w-36'
-                          : 'aspect-video w-56'
-                    }`}
-                  />
-                )}
-              </div>
-
+        /* Publish & Upload Tab — 3 modes */
+        <div className="mt-6">
+          {/* Mode Switcher */}
+          <div className="flex flex-wrap gap-2 rounded-2xl border border-stoneBorder bg-white p-2">
+            {(
+              [
+                { key: 'webseries', label: 'Webseries', icon: '📺', desc: 'Multi-episode series' },
+                { key: 'movie', label: 'Movie', icon: '🎬', desc: 'Single standalone film' },
+                { key: 'short', label: 'Short / Reel', icon: '⚡', desc: 'Vertical short video' },
+              ] as const
+            ).map(({ key, label, icon, desc }) => (
               <button
-                type="submit"
-                disabled={busy !== ''}
-                className="w-full rounded-xl bg-terracotta py-2.5 text-sm font-semibold text-white hover:bg-terracottaHover disabled:opacity-60"
+                key={key}
+                type="button"
+                onClick={() => setPublishMode(key)}
+                className={`flex flex-1 flex-col items-center rounded-xl px-4 py-3 text-center transition-colors min-w-[100px] ${publishMode === key
+                    ? 'bg-petrol text-white'
+                    : 'text-inkMuted hover:bg-alabaster'
+                  }`}
               >
-                {busy === 'series' ? 'Publishing...' : 'Publish Webseries'}
+                <span className="text-xl">{icon}</span>
+                <span className="mt-1 text-sm font-semibold">{label}</span>
+                <span className={`text-[11px] ${publishMode === key ? 'text-white/70' : 'text-inkLight'}`}>{desc}</span>
               </button>
-            </div>
-          </form>
+            ))}
+          </div>
 
-          <form
-            onSubmit={handleUploadEpisode}
-            className="rounded-2xl border border-stoneBorder bg-white p-6"
-          >
-            <div className="flex items-center gap-2">
-              <Upload className="h-5 w-5 text-petrol" />
-              <h2 className="font-serif text-xl font-semibold text-ink">2. Upload Episode</h2>
-            </div>
-
-            <div className="mt-4 space-y-3.5">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-inkMuted">
-                  Select Series
-                </label>
-                <select
-                  required
-                  value={selectedSeriesId}
-                  onChange={(e) => setSelectedSeriesId(e.target.value)}
-                  className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm"
-                >
-                  {mySeries.length === 0 && <option value="">Create a series first</option>}
-                  {mySeries.map((s) => (
-                    <option key={s._id} value={s._id}>
-                      {s.title} ({s.status})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-4 gap-3">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-inkMuted">
-                    Season #
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    required
-                    value={seasonNumber}
-                    onChange={(e) => setSeasonNumber(e.target.value)}
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-inkMuted">
-                    Episode #
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    required
-                    value={episodeNumber}
-                    onChange={(e) => setEpisodeNumber(e.target.value)}
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm"
-                  />
-                </div>
-                <div className="col-span-2">
-                  <label className="mb-1 block text-xs font-semibold text-inkMuted">
-                    Unlock Rule
-                  </label>
-                  <select
-                    value={accessType}
-                    onChange={(e) =>
-                      setAccessType(e.target.value as 'free' | 'ad_locked' | 'timer_locked')
-                    }
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm"
-                  >
-                    <option value="free">Free (Pilot / Open)</option>
-                    <option value="ad_locked">Ad-Locked (Watch Ad to Unlock)</option>
-                    <option value="timer_locked">Timer + Ad Unlock</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-inkMuted">
-                  Episode Title
-                </label>
-                <input
-                  required
-                  value={epTitle}
-                  onChange={(e) => setEpTitle(e.target.value)}
-                  placeholder="e.g., The Midnight Ferry"
-                  className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm"
-                />
-              </div>
-
-              <AspectRatioSelector
-                value={epAspectRatio}
-                onChange={setEpAspectRatio}
-                label="Episode Aspect Ratio"
-              />
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-inkMuted">
-                  Upload MP4 Video
-                </label>
-                <input
-                  type="file"
-                  accept="video/mp4,video/*"
-                  onChange={(e) => handleVideoSelect(e.target.files?.[0] || null)}
-                  className="w-full text-xs text-inkMuted"
-                />
-                {detectedEpRatio && detectedEpRatio !== epAspectRatio && (
-                  <div className="mt-2 flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                    <span>
-                      Detected {videoDims.w}×{videoDims.h} ({detectedEpRatio}), differs from{' '}
-                      {epAspectRatio}.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setEpAspectRatio(detectedEpRatio)}
-                      className="ml-2 shrink-0 rounded-lg bg-amber-700 px-2.5 py-1 font-semibold text-white"
-                    >
-                      Use {detectedEpRatio}
-                    </button>
+          {/* ── WEBSERIES MODE ── */}
+          {publishMode === 'webseries' && (
+            <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-2">
+              <form
+                onSubmit={handleCreateSeries}
+                className="rounded-2xl border border-stoneBorder bg-white p-6"
+              >
+                <div className="flex items-center gap-2">
+                  <Plus className="h-5 w-5 text-terracotta" />
+                  <div>
+                    <h2 className="font-serif text-xl font-semibold text-ink">1. Create Webseries</h2>
+                    <p className="text-xs text-inkMuted">Set up your series, then upload episodes</p>
                   </div>
-                )}
-                <p className="mt-1 text-[11px] text-inkLight">
-                  Or paste a direct MP4 URL below for quick testing:
-                </p>
-                <input
-                  value={videoUrlFallback}
-                  onChange={(e) => setVideoUrlFallback(e.target.value)}
-                  placeholder="https://.../episode.mp4"
-                  className="mt-1 w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-1.5 text-xs"
-                />
-              </div>
+                </div>
 
-              <PromptFields value={uploadPrompt} onChange={setUploadPrompt} />
+                <div className="mt-4 space-y-3.5">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-inkMuted">
+                      Series Title
+                    </label>
+                    <input
+                      required
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      placeholder="e.g., Echoes of Varanasi"
+                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm focus:border-terracotta focus:outline-none"
+                    />
+                  </div>
 
-              <button
-                type="submit"
-                disabled={!selectedSeriesId || busy !== ''}
-                className="w-full rounded-xl bg-petrol py-2.5 text-sm font-semibold text-white hover:bg-petrol/90 disabled:opacity-50"
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-inkMuted">Synopsis</label>
+                    <textarea
+                      required
+                      rows={3}
+                      value={synopsis}
+                      onChange={(e) => setSynopsis(e.target.value)}
+                      placeholder="Short story premise..."
+                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm focus:border-terracotta focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">Genre</label>
+                      <select
+                        value={genre}
+                        onChange={(e) => setGenre(e.target.value)}
+                        className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm"
+                      >
+                        {GENRES.map((g) => (
+                          <option key={g} value={g}>
+                            {g}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">Language</label>
+                      <input
+                        value={language}
+                        onChange={(e) => setLanguage(e.target.value)}
+                        className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <AspectRatioSelector
+                    value={aspectRatio}
+                    onChange={setAspectRatio}
+                    label="Series Format & Aspect Ratio"
+                  />
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-inkMuted">
+                      AI Stack Badges
+                    </label>
+                    <div className="flex flex-wrap gap-1.5 mb-2">
+                      {AI_TOOL_CHIPS.map((tool) => {
+                        const active = aiStack.includes(tool);
+                        return (
+                          <button
+                            key={tool}
+                            type="button"
+                            onClick={() =>
+                              setAiStack((prev) =>
+                                active ? prev.filter((t) => t !== tool) : [...prev, tool]
+                              )
+                            }
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border ${active
+                                ? 'border-petrol bg-petrol text-white'
+                                : 'border-stoneBorder bg-alabaster text-inkMuted'
+                              }`}
+                          >
+                            {tool}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <input
+                      value={aiToolUsed}
+                      onChange={(e) => setAiToolUsed(e.target.value)}
+                      placeholder="Optional custom tool..."
+                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-inkMuted">
+                      Behind the Prompt (Optional Cinephile Note)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={behindThePrompt}
+                      onChange={(e) => setBehindThePrompt(e.target.value)}
+                      placeholder="Share how you crafted consistent characters or lighting..."
+                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-inkMuted">
+                      Cover Poster Image ({aspectRatio} Preview)
+                    </label>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => handleCoverSelect(e.target.files?.[0] || null)}
+                      className="w-full text-xs text-inkMuted"
+                    />
+                    {coverPreviewUrl && (
+                      <img
+                        src={coverPreviewUrl}
+                        alt="Cover preview"
+                        className={`mt-2 rounded-xl border border-stoneBorder object-cover ${aspectRatio === '9:16'
+                            ? 'aspect-[9/16] w-28'
+                            : aspectRatio === '1:1'
+                              ? 'aspect-square w-36'
+                              : 'aspect-video w-56'
+                          }`}
+                      />
+                    )}
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={busy !== ''}
+                    className="w-full rounded-xl bg-terracotta py-2.5 text-sm font-semibold text-white hover:bg-terracottaHover disabled:opacity-60"
+                  >
+                    {busy === 'series' ? 'Publishing...' : 'Publish Webseries'}
+                  </button>
+                </div>
+              </form>
+
+              <form
+                onSubmit={handleUploadEpisode}
+                className="rounded-2xl border border-stoneBorder bg-white p-6"
               >
-                {busy === 'episode' ? 'Uploading... keep this page open' : 'Upload Episode'}
-              </button>
-            </div>
-          </form>
+                <div className="flex items-center gap-2">
+                  <Upload className="h-5 w-5 text-petrol" />
+                  <h2 className="font-serif text-xl font-semibold text-ink">2. Upload Episode</h2>
+                </div>
+
+                <div className="mt-4 space-y-3.5">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-inkMuted">
+                      Select Series
+                    </label>
+                    <select
+                      required
+                      value={selectedSeriesId}
+                      onChange={(e) => setSelectedSeriesId(e.target.value)}
+                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm"
+                    >
+                      {mySeries.length === 0 && <option value="">Create a series first</option>}
+                      {mySeries.map((s) => (
+                        <option key={s._id} value={s._id}>
+                          {s.title} ({s.status})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-3">
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">
+                        Season #
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        required
+                        value={seasonNumber}
+                        onChange={(e) => setSeasonNumber(e.target.value)}
+                        className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">
+                        Episode #
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        required
+                        value={episodeNumber}
+                        onChange={(e) => setEpisodeNumber(e.target.value)}
+                        className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div className="col-span-2">
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">
+                        Unlock Rule
+                      </label>
+                      <select
+                        value={accessType}
+                        onChange={(e) =>
+                          setAccessType(e.target.value as 'free' | 'ad_locked' | 'timer_locked')
+                        }
+                        className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm"
+                      >
+                        <option value="free">Free (Pilot / Open)</option>
+                        <option value="ad_locked">Ad-Locked (Watch Ad to Unlock)</option>
+                        <option value="timer_locked">Timer + Ad Unlock</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-inkMuted">
+                      Episode Title
+                    </label>
+                    <input
+                      required
+                      value={epTitle}
+                      onChange={(e) => setEpTitle(e.target.value)}
+                      placeholder="e.g., The Midnight Ferry"
+                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm"
+                    />
+                  </div>
+
+                  <AspectRatioSelector
+                    value={epAspectRatio}
+                    onChange={setEpAspectRatio}
+                    label="Episode Aspect Ratio"
+                  />
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-inkMuted">
+                      Upload MP4 Video
+                    </label>
+                    <input
+                      type="file"
+                      accept="video/mp4,video/*"
+                      onChange={(e) => handleVideoSelect(e.target.files?.[0] || null)}
+                      className="w-full text-xs text-inkMuted"
+                    />
+                    {detectedEpRatio && detectedEpRatio !== epAspectRatio && (
+                      <div className="mt-2 flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                        <span>
+                          Detected {videoDims.w}×{videoDims.h} ({detectedEpRatio}), differs from{' '}
+                          {epAspectRatio}.
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setEpAspectRatio(detectedEpRatio)}
+                          className="ml-2 shrink-0 rounded-lg bg-amber-700 px-2.5 py-1 font-semibold text-white"
+                        >
+                          Use {detectedEpRatio}
+                        </button>
+                      </div>
+                    )}
+                    <p className="mt-1 text-[11px] text-inkLight">
+                      Or paste a direct MP4 URL below for quick testing:
+                    </p>
+                    <input
+                      value={videoUrlFallback}
+                      onChange={(e) => setVideoUrlFallback(e.target.value)}
+                      placeholder="https://.../episode.mp4"
+                      className="mt-1 w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-1.5 text-xs"
+                    />
+                  </div>
+
+                  <PromptFields value={uploadPrompt} onChange={setUploadPrompt} />
+
+                  <button
+                    type="submit"
+                    disabled={!selectedSeriesId || busy !== ''}
+                    className="w-full rounded-xl bg-petrol py-2.5 text-sm font-semibold text-white hover:bg-petrol/90 disabled:opacity-50"
+                  >
+                    {busy === 'episode' ? 'Uploading... keep this page open' : 'Upload Episode'}
+                  </button>
+                </div>
+              </form>
 
           {/* Add or change the prompt of a video that is already uploaded */}
           <div className="rounded-2xl border border-stoneBorder bg-white p-6 lg:col-span-2">
@@ -1060,7 +1261,317 @@ export default function CreatorStudioPage() {
             )}
           </div>
         </div>
-      )}
-    </div>
+        )}
+
+        {/* ── MOVIE MODE ── */}
+        {publishMode === 'movie' && (
+          <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-2">
+            {/* Left: Create Movie */}
+            <form onSubmit={handleCreateMovie} className="rounded-2xl border border-stoneBorder bg-white p-6">
+              <div className="flex items-center gap-2 mb-5">
+                <Film className="h-5 w-5 text-terracotta" />
+                <div>
+                  <h2 className="font-serif text-xl font-semibold text-ink">1. Create Movie</h2>
+                  <p className="text-xs text-inkMuted">Title &amp; poster — then upload parts</p>
+                </div>
+              </div>
+              <div className="space-y-3.5">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-inkMuted">Movie Title</label>
+                  <input required value={movieTitle} onChange={(e) => setMovieTitle(e.target.value)}
+                    placeholder="e.g., Raat Ki Rani"
+                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm focus:border-terracotta focus:outline-none" />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-inkMuted">Synopsis</label>
+                  <textarea required rows={3} value={movieSynopsis} onChange={(e) => setMovieSynopsis(e.target.value)}
+                    placeholder="Short story premise..."
+                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm focus:border-terracotta focus:outline-none" />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-inkMuted">Genre</label>
+                    <select value={movieGenre} onChange={(e) => setMovieGenre(e.target.value)}
+                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm">
+                      {GENRES.map((g) => <option key={g} value={g}>{g}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-inkMuted">Language</label>
+                    <input value={movieLanguage} onChange={(e) => setMovieLanguage(e.target.value)}
+                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm" />
+                  </div>
+                </div>
+                <AspectRatioSelector value={movieAspectRatio} onChange={setMovieAspectRatio} label="Movie Aspect Ratio" />
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-inkMuted">AI Stack Badges</label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {AI_TOOL_CHIPS.map((tool) => {
+                      const active = movieAiStack.includes(tool);
+                      return (
+                        <button key={tool} type="button"
+                          onClick={() => setMovieAiStack((prev) => active ? prev.filter((t) => t !== tool) : [...prev, tool])}
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border ${active ? 'border-petrol bg-petrol text-white' : 'border-stoneBorder bg-alabaster text-inkMuted'}`}>
+                          {tool}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-inkMuted">Cover Poster</label>
+                  <input type="file" accept="image/*"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] || null;
+                      setMovieCoverFile(f);
+                      setMovieCoverPreviewUrl(f ? URL.createObjectURL(f) : '');
+                    }}
+                    className="w-full text-xs text-inkMuted" />
+                  {movieCoverPreviewUrl && (
+                    <img src={movieCoverPreviewUrl} alt="Cover" className="mt-2 aspect-video w-48 rounded-xl border border-stoneBorder object-cover" />
+                  )}
+                </div>
+                <button type="submit" disabled={busy !== ''}
+                  className="w-full rounded-xl bg-terracotta py-2.5 text-sm font-semibold text-white hover:bg-terracottaHover disabled:opacity-50">
+                  {busy === 'movie' ? 'Creating...' : 'Create Movie'}
+                </button>
+              </div>
+            </form>
+
+            {/* Right: Upload Part + Prompt Pack */}
+            <div className="space-y-6">
+              <form onSubmit={handleUploadPart} className="rounded-2xl border border-stoneBorder bg-white p-6">
+                <div className="flex items-center gap-2 mb-5">
+                  <Upload className="h-5 w-5 text-petrol" />
+                  <div>
+                    <h2 className="font-serif text-xl font-semibold text-ink">2. Upload Part</h2>
+                    <p className="text-xs text-inkMuted">Add parts to an existing movie</p>
+                  </div>
+                </div>
+                <div className="space-y-3.5">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-inkMuted">Select Movie</label>
+                    <select required value={selectedMovieId} onChange={(e) => setSelectedMovieId(e.target.value)}
+                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm">
+                      {myMovies.length === 0 && <option value="">Create a movie first</option>}
+                      {myMovies.map((m) => <option key={m._id} value={m._id}>{m.title} ({m.status})</option>)}
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">Part #</label>
+                      <input type="number" min={1} required value={moviePartNumber}
+                        onChange={(e) => setMoviePartNumber(e.target.value)}
+                        className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">Part Title</label>
+                      <input required value={moviePartTitle} onChange={(e) => setMoviePartTitle(e.target.value)}
+                        placeholder="e.g., Part 1 — The Beginning"
+                        className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm" />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-inkMuted">Description (optional)</label>
+                    <input value={moviePartDesc} onChange={(e) => setMoviePartDesc(e.target.value)}
+                      placeholder="Brief part synopsis..."
+                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm" />
+                  </div>
+                  <AspectRatioSelector value={moviePartAspect} onChange={setMoviePartAspect} label="Part Aspect Ratio" />
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-inkMuted">Upload Video (MP4)</label>
+                    <input type="file" accept="video/mp4,video/*"
+                      onChange={(e) => setMoviePartVideoFile(e.target.files?.[0] || null)}
+                      className="w-full text-xs text-inkMuted" />
+                    <p className="mt-1 text-[11px] text-inkLight">Or paste a direct MP4 URL:</p>
+                    <input value={moviePartVideoUrl} onChange={(e) => setMoviePartVideoUrl(e.target.value)}
+                      placeholder="https://.../part.mp4"
+                      className="mt-1 w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-1.5 text-xs" />
+                  </div>
+                  <PromptFields value={uploadPrompt} onChange={setUploadPrompt} />
+                  <button type="submit" disabled={!selectedMovieId || busy !== ''}
+                    className="w-full rounded-xl bg-petrol py-2.5 text-sm font-semibold text-white hover:bg-petrol/90 disabled:opacity-50">
+                    {busy === 'part' ? 'Uploading... keep this page open' : 'Upload Part'}
+                  </button>
+                </div>
+              </form>
+
+              {/* Prompt Pack for Movie */}
+              <PromptPackCard token={token} seriesId={selectedMovieId} itemName="part" uploads={uploads} />
+            </div>
+          </div>
+        )}
+
+        {/* ── REELS MODE ── */}
+        {publishMode === 'short' && (
+          <div className="mt-6">
+            {/* Sub-mode switcher */}
+            <div className="flex gap-2 rounded-xl border border-stoneBorder bg-white p-1.5">
+              {([
+                { key: 'single', label: '⚡ Single Reel', desc: 'Standalone short video' },
+                { key: 'series', label: '📂 Reel Series', desc: 'Chapter-wise collection' },
+              ] as const).map(({ key, label, desc }) => (
+                <button key={key} type="button" onClick={() => setReelMode(key)}
+                  className={`flex flex-1 flex-col items-center rounded-lg px-4 py-2.5 transition-colors ${reelMode === key ? 'bg-petrol text-white' : 'text-inkMuted hover:bg-alabaster'
+                    }`}>
+                  <span className="text-sm font-semibold">{label}</span>
+                  <span className={`text-[11px] ${reelMode === key ? 'text-white/70' : 'text-inkLight'}`}>{desc}</span>
+                </button>
+              ))}
+            </div>
+
+            {/* Single Reel */}
+            {reelMode === 'single' && (
+              <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-2">
+                <form onSubmit={handleUploadShort} className="rounded-2xl border border-stoneBorder bg-white p-6">
+                  <div className="flex items-center gap-2 mb-5">
+                    <Video className="h-5 w-5 text-petrol" />
+                    <div>
+                      <h2 className="font-serif text-xl font-semibold text-ink">Upload Single Reel</h2>
+                      <p className="text-xs text-inkMuted">Goes live instantly in the Reels feed</p>
+                    </div>
+                  </div>
+                  <div className="space-y-3.5">
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">Title</label>
+                      <input required value={shortTitle} onChange={(e) => setShortTitle(e.target.value)}
+                        placeholder="e.g., Chai at Sunrise"
+                        className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm focus:border-terracotta focus:outline-none" />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">Caption / Hashtags (optional)</label>
+                      <input value={shortCaption} onChange={(e) => setShortCaption(e.target.value)}
+                        placeholder="#AIfilm #Reels #StoryLoom"
+                        className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm" />
+                    </div>
+                    <AspectRatioSelector value={shortAspectRatio} onChange={setShortAspectRatio} label="Aspect Ratio" />
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">Upload Short Video</label>
+                      <input type="file" accept="video/mp4,video/*"
+                        onChange={(e) => setShortVideoFile(e.target.files?.[0] || null)}
+                        className="w-full text-xs text-inkMuted" />
+                      <p className="mt-1 text-[11px] text-inkLight">Or paste a direct MP4 URL:</p>
+                      <input value={shortVideoUrl} onChange={(e) => setShortVideoUrl(e.target.value)}
+                        placeholder="https://.../short.mp4"
+                        className="mt-1 w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-1.5 text-xs" />
+                    </div>
+                    <PromptFields value={uploadPrompt} onChange={setUploadPrompt} />
+                    <button type="submit" disabled={busy !== ''}
+                      className="w-full rounded-xl bg-petrol py-2.5 text-sm font-semibold text-white hover:bg-petrol/90 disabled:opacity-50">
+                      {busy === 'reel' ? 'Uploading... keep this page open' : 'Publish Reel'}
+                    </button>
+                  </div>
+                </form>
+
+                {/* Prompt Pack for single reels */}
+                <PromptPackCard token={token} seriesId={myShortsSeries?._id || ''} itemName="reel" uploads={uploads} />
+              </div>
+            )}
+
+            {/* Reel Series (Chapter-wise) */}
+            {reelMode === 'series' && (
+              <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-2">
+                {/* Left: Create Reel Collection */}
+                <form onSubmit={handleCreateReelSeries} className="rounded-2xl border border-stoneBorder bg-white p-6">
+                  <div className="flex items-center gap-2 mb-5">
+                    <Plus className="h-5 w-5 text-terracotta" />
+                    <div>
+                      <h2 className="font-serif text-xl font-semibold text-ink">1. Create Reel Collection</h2>
+                      <p className="text-xs text-inkMuted">A named chapter series for your reels</p>
+                    </div>
+                  </div>
+                  <div className="space-y-3.5">
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">Collection Title</label>
+                      <input required value={reelSeriesTitle} onChange={(e) => setReelSeriesTitle(e.target.value)}
+                        placeholder="e.g., Midnight Stories — Chapter Reels"
+                        className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm focus:border-terracotta focus:outline-none" />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">Description (optional)</label>
+                      <input value={reelSeriesDesc} onChange={(e) => setReelSeriesDesc(e.target.value)}
+                        placeholder="Short description of this reel series..."
+                        className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm" />
+                    </div>
+                    <AspectRatioSelector value={reelSeriesAspect} onChange={setReelSeriesAspect} label="Format" />
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">Cover Thumbnail (optional)</label>
+                      <input type="file" accept="image/*"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0] || null;
+                          setReelSeriesCoverFile(f);
+                          setReelSeriesCoverPreview(f ? URL.createObjectURL(f) : '');
+                        }}
+                        className="w-full text-xs text-inkMuted" />
+                      {reelSeriesCoverPreview && (
+                        <img src={reelSeriesCoverPreview} alt="Cover" className="mt-2 aspect-square w-24 rounded-xl border border-stoneBorder object-cover" />
+                      )}
+                    </div>
+                    <button type="submit" disabled={busy !== ''}
+                      className="w-full rounded-xl bg-terracotta py-2.5 text-sm font-semibold text-white hover:bg-terracottaHover disabled:opacity-50">
+                      {busy === 'collection' ? 'Creating...' : 'Create Reel Collection'}
+                    </button>
+                  </div>
+                </form>
+
+                {/* Right: Upload Reel to Collection + Prompt Pack */}
+                <div className="space-y-6">
+                  <form onSubmit={handleUploadReelToSeries} className="rounded-2xl border border-stoneBorder bg-white p-6">
+                    <div className="flex items-center gap-2 mb-5">
+                      <Upload className="h-5 w-5 text-petrol" />
+                      <div>
+                        <h2 className="font-serif text-xl font-semibold text-ink">2. Upload Reel to Collection</h2>
+                        <p className="text-xs text-inkMuted">Add chapter reels to your series</p>
+                      </div>
+                    </div>
+                    <div className="space-y-3.5">
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-inkMuted">Select Collection</label>
+                        <select required value={selectedReelSeriesId} onChange={(e) => setSelectedReelSeriesId(e.target.value)}
+                          className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm">
+                          {myReelCollections.length === 0 && <option value="">Create a collection first</option>}
+                          {myReelCollections.map((s) => <option key={s._id} value={s._id}>{s.title} ({s.status})</option>)}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-inkMuted">Reel Title / Chapter Name</label>
+                        <input required value={reelInSeriesTitle} onChange={(e) => setReelInSeriesTitle(e.target.value)}
+                          placeholder="e.g., Chapter 1 — The Chase"
+                          className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-inkMuted">Caption / Hashtags</label>
+                        <input value={reelInSeriesCaption} onChange={(e) => setReelInSeriesCaption(e.target.value)}
+                          placeholder="#Chapter1 #AIReels"
+                          className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-inkMuted">Upload Video</label>
+                        <input type="file" accept="video/mp4,video/*"
+                          onChange={(e) => setReelInSeriesVideoFile(e.target.files?.[0] || null)}
+                          className="w-full text-xs text-inkMuted" />
+                        <p className="mt-1 text-[11px] text-inkLight">Or paste a direct MP4 URL:</p>
+                        <input value={reelInSeriesVideoUrl} onChange={(e) => setReelInSeriesVideoUrl(e.target.value)}
+                          placeholder="https://.../reel.mp4"
+                          className="mt-1 w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-1.5 text-xs" />
+                      </div>
+                      <PromptFields value={uploadPrompt} onChange={setUploadPrompt} />
+                      <button type="submit" disabled={!selectedReelSeriesId || busy !== ''}
+                        className="w-full rounded-xl bg-petrol py-2.5 text-sm font-semibold text-white hover:bg-petrol/90 disabled:opacity-50">
+                        {busy === 'reel' ? 'Uploading... keep this page open' : 'Upload Reel to Collection'}
+                      </button>
+                    </div>
+                  </form>
+
+                  {/* Prompt Pack for Reel Series */}
+                  <PromptPackCard token={token} seriesId={selectedReelSeriesId} itemName="reel" uploads={uploads} />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    )}
+  </div>
   );
 }

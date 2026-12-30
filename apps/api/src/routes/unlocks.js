@@ -5,6 +5,7 @@ import { UnlockRecord } from '../models/UnlockRecord.js';
 import { AdConfig } from '../models/AdConfig.js';
 import { CreatorLedger } from '../models/CreatorLedger.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { env } from '../config/env.js';
 import { cached } from '../lib/cache.js';
 import { fail } from '../lib/fail.js';
 
@@ -121,6 +122,17 @@ router.post('/:episodeId/unlock', requireAuth, async (req, res) => {
       if (!config.enableTimerUnlock) {
         return res.status(400).json({ error: 'Timer unlock is disabled' });
       }
+      if (episode.accessType !== 'timer_locked') {
+        return res.status(400).json({ error: 'This episode does not use timer unlock' });
+      }
+      const hoursElapsed = (Date.now() - new Date(episode.createdAt).getTime()) / 3600000;
+      if (hoursElapsed < episode.timerHours) {
+        const remainingHours = Math.ceil(episode.timerHours - hoursElapsed);
+        return res.status(429).json({
+          error: `Timer not complete yet. Available in ${remainingHours}h.`,
+          remainingHours,
+        });
+      }
       const record = await UnlockRecord.create({
         userId: req.user._id,
         seriesId: episode.seriesId,
@@ -138,13 +150,25 @@ router.post('/:episodeId/unlock', requireAuth, async (req, res) => {
 });
 
 // Google AdMob Server-Side Verification (SSV) Callback
-// Configure in AdMob Console: https://api.yourdomain.com/api/unlocks/admob-ssv?custom_data={USER_ID}:{EPISODE_ID}&transaction_id={TRANSACTION_ID}&signature={SIGNATURE}&key_id={KEY_ID}
+// Enable by setting ADMOB_SSV_ENABLED=true in env AFTER implementing ECDSA signature verification.
+// See: https://developers.google.com/admob/android/rewarded-video-ssv
 router.get('/admob-ssv', async (req, res) => {
+  // Route is disabled until real ECDSA signature verification is implemented.
+  // Enabling without it allows any external caller to forge reward grants.
+  if (!env.admobSsvEnabled) {
+    return res.status(404).json({ error: 'Not found' });
+  }
+
   try {
     const { custom_data, transaction_id, signature, key_id } = req.query;
-    if (!custom_data || !transaction_id) {
-      return res.status(400).json({ error: 'Missing custom_data or transaction_id' });
+    if (!custom_data || !transaction_id || !signature || !key_id) {
+      return res.status(400).json({ error: 'Missing required SSV parameters' });
     }
+
+    // TODO: Verify ECDSA signature using Google's public keys fetched from:
+    // https://www.gstatic.com/admob/reward/verifier-keys.json
+    // key_id identifies which public key to use; signature is base64url-encoded.
+    // Reject any request where signature verification fails.
 
     // Deduplicate replay callbacks by transaction_id
     const existingTx = await UnlockRecord.findOne({ transactionId: String(transaction_id) }).lean();
@@ -152,15 +176,10 @@ router.get('/admob-ssv', async (req, res) => {
       return res.status(200).json({ ok: true, duplicate: true });
     }
 
-    // Parse custom_data ("userId:episodeId")
     const [userId, episodeId] = String(custom_data).split(':');
     if (!userId || !episodeId) {
       return res.status(400).json({ error: 'Invalid custom_data format' });
     }
-
-    // Note: In production with live AdMob keys, verify ECDSA signature using Google's public keys for key_id
-    void signature;
-    void key_id;
 
     const episode = await Episode.findById(episodeId);
     if (!episode) {

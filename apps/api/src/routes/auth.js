@@ -85,7 +85,7 @@ const loginSchema = z.object({
 router.post('/login', async (req, res) => {
   try {
     const { email, password } = loginSchema.parse(req.body);
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email }).select('+passwordHash');
     const { ok, needsRehash } = await checkPassword(password, user?.passwordHash);
     if (!ok || !user.isActive) {
       return res.status(401).json({ error: 'Invalid credentials' });
@@ -193,7 +193,7 @@ router.patch('/me', requireAuth, async (req, res) => {
       req.user.creatorChannelName = creatorChannelName.trim().slice(0, 80);
     }
     await req.user.save();
-      return res.json({
+    return res.json({
       user: {
         id: req.user._id,
         name: req.user.name,
@@ -347,7 +347,21 @@ router.get('/me/export', requireAuth, async (req, res) => {
     const unlocks = await UnlockRecord.find({ userId: req.user._id }).lean();
     return res.json({
       exportedAt: new Date().toISOString(),
-      user: req.user,
+      user: {
+        id: req.user._id,
+        name: req.user.name,
+        email: req.user.email,
+        role: req.user.role,
+        creatorStatus: req.user.creatorStatus,
+        creatorChannelName: req.user.creatorChannelName,
+        creatorBio: req.user.creatorBio,
+        isCreatorEnrolled: req.user.isCreatorEnrolled,
+        coinBalance: req.user.coinBalance,
+        viewerPoints: req.user.viewerPoints,
+        bookmarks: req.user.bookmarks,
+        continueWatching: req.user.continueWatching,
+        createdAt: req.user.createdAt,
+      },
       unlocks,
     });
   } catch (err) {

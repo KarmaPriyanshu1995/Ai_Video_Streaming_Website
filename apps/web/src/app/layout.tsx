@@ -24,55 +24,55 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const adsenseClient = process.env.NEXT_PUBLIC_ADSENSE_CLIENT;
 
   return (
-    <html lang="en" className={fontVariables}>
-      <body className="min-h-screen bg-alabaster font-sans text-ink flex flex-col">
-        {adsenseClient ? (
-          <Script
-            async
-            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsenseClient}`}
-            crossOrigin="anonymous"
-            strategy="afterInteractive"
-          />
-        ) : null}
-        <AuthProvider>
-          <Navbar
-            announcement={
-              announcementEnabled && announcementText
-                ? { text: announcementText, link: announcementLink || '/browse' }
-                : null
-            }
-          />
-          {/* A full screen tall, so the footer never jumps while a page is loading. */}
-          <main className="min-h-screen flex-1">{children}</main>
-          <ConsentBanner />
-          <footer className="border-t border-stoneBorder bg-white py-8 mt-16">
-            <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-inkMuted sm:flex-row sm:px-6">
-              <p>© {new Date().getFullYear()} StoryLoom. Crafted for AI Storytellers & Viewers.</p>
-              <div className="flex flex-wrap items-center gap-4">
-                <Link href="/prompts" className="hover:text-ink">
-                  Prompt Store
-                </Link>
-                <span>•</span>
-                <Link href="/legal/privacy" className="hover:text-ink">
-                  Privacy
-                </Link>
-                <span>•</span>
-                <Link href="/legal/terms" className="hover:text-ink">
-                  Terms
-                </Link>
-                <span>•</span>
-                <Link href="/legal/creator-guidelines" className="hover:text-ink">
-                  Creator Guidelines
-                </Link>
-                <span>•</span>
-                <Link href="/auth" className="hover:text-ink">
-                  Account
-                </Link>
-              </div>
-            </div>
-          </footer>
-        </AuthProvider>
-      </body>
-    </html>
-  );
+      <html lang="en" suppressHydrationWarning className={fontVariables}>
+        <body suppressHydrationWarning className="min-h-screen bg-alabaster font-sans text-ink flex flex-col">
+              {adsenseClient ? (
+                <Script
+                  async
+                  src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsenseClient}`}
+                  crossOrigin="anonymous"
+                  strategy="afterInteractive"
+                />
+              ) : null}
+              <AuthProvider>
+                <Navbar
+                  announcement={
+                    announcementEnabled && announcementText
+                      ? { text: announcementText, link: announcementLink || '/browse' }
+                      : null
+                  }
+                />
+                {/* A full screen tall, so the footer never jumps while a page is loading. */}
+                <main className="min-h-screen flex-1">{children}</main>
+                <ConsentBanner />
+                <footer className="border-t border-stoneBorder bg-white py-8 mt-16">
+                  <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-inkMuted sm:flex-row sm:px-6">
+                    <p>© {new Date().getFullYear()} StoryLoom. Crafted for AI Storytellers & Viewers.</p>
+                    <div className="flex flex-wrap items-center gap-4">
+                      <Link href="/prompts" className="hover:text-ink">
+                        Prompt Store
+                      </Link>
+                      <span>•</span>
+                      <Link href="/legal/privacy" className="hover:text-ink">
+                        Privacy
+                      </Link>
+                      <span>•</span>
+                      <Link href="/legal/terms" className="hover:text-ink">
+                        Terms
+                      </Link>
+                      <span>•</span>
+                      <Link href="/legal/creator-guidelines" className="hover:text-ink">
+                        Creator Guidelines
+                      </Link>
+                      <span>•</span>
+                      <Link href="/auth" className="hover:text-ink">
+                        Account
+                      </Link>
+                    </div>
+                  </div>
+                </footer>
+              </AuthProvider>
+            </body>
+          </html>
+          );
 }

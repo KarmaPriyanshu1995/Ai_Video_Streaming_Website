@@ -65,7 +65,6 @@ export function createApp() {
       brotli: { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } },
     })
   );
-
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: 'cross-origin' },
@@ -165,6 +164,9 @@ export function createApp() {
       return res.status(400).json({ error: 'Invalid resource ID' });
     }
     const status = err.status || 500;
+    if (status >= 500) {
+      logger.error({ err, status }, 'Unhandled API error');
+    }
     const message =
       env.isProd && status === 500 ? 'Internal server error' : err.message || 'Internal server error';
     return res.status(status).json({ error: message });

@@ -105,7 +105,9 @@ async function createSiteDefaults() {
 // public password are switched off, which also ends sessions already signed in.
 export async function disableDemoAccountsInProduction() {
   if (!env.isProd) return;
-  const accounts = await User.find({ email: { $in: DEMO_EMAILS }, isActive: true });
+  const accounts = await User.find({ email: { $in: DEMO_EMAILS }, isActive: true }).select(
+    '+passwordHash'
+  );
   for (const account of accounts) {
     if ((await checkPassword(DEMO_PASSWORD, account.passwordHash)).ok) {
       await User.updateOne({ _id: account._id }, { $set: { isActive: false } });

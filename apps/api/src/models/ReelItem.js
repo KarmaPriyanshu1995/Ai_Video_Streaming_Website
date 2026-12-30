@@ -9,6 +9,7 @@ const reelItemSchema = new mongoose.Schema(
     title: { type: String, required: true, trim: true },
     caption: { type: String, default: '', trim: true },
     videoUrl: { type: String, required: true, trim: true },
+    videoFilename: { type: String, default: '' },
     posterUrl: { type: String, default: '', trim: true },
     aspectRatio: { type: String, default: '9:16' },
     viewsCount: { type: Number, default: 0 },
