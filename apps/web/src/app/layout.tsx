@@ -1,24 +1,12 @@
 import type { Metadata } from 'next';
-import { Newsreader, Plus_Jakarta_Sans } from 'next/font/google';
 import Link from 'next/link';
 import Script from 'next/script';
 import './globals.css';
+import { fontVariables } from './fonts';
 import { AuthProvider } from '@/context/AuthContext';
 import { Navbar } from '@/components/Navbar';
 import { ConsentBanner } from '@/components/ConsentBanner';
 import { readPublic } from '@/lib/server';
-
-// Served from our own site, with fallbacks of the same size, so text doesn't jump.
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-jakarta',
-});
-const newsreader = Newsreader({
-  subsets: ['latin'],
-  weight: ['500', '600'],
-  variable: '--font-newsreader',
-});
 
 interface SiteConfig {
   settings?: { announcementEnabled?: boolean; announcementText?: string; announcementLink?: string };
@@ -36,7 +24,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const adsenseClient = process.env.NEXT_PUBLIC_ADSENSE_CLIENT;
 
   return (
-    <html lang="en" className={`${jakarta.variable} ${newsreader.variable}`}>
+    <html lang="en" className={fontVariables}>
       <body className="min-h-screen bg-alabaster font-sans text-ink flex flex-col">
         {adsenseClient ? (
           <Script

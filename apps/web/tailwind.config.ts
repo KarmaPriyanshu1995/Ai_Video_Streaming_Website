@@ -20,8 +20,8 @@ export default {
         amberSoft: '#FEF3C7',
       },
       fontFamily: {
-        sans: ['var(--font-jakarta)', 'system-ui', 'sans-serif'],
-        serif: ['var(--font-newsreader)', 'Georgia', 'serif'],
+        sans: ['var(--font-jakarta-ext)', 'var(--font-jakarta)', 'system-ui', 'sans-serif'],
+        serif: ['var(--font-newsreader-ext)', 'var(--font-newsreader)', 'Georgia', 'serif'],
       },
     },
   },
