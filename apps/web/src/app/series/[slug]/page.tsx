@@ -4,9 +4,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, Bookmark, CheckCircle2, Flag, Lock, Play, Sparkles } from 'lucide-react';
 import Link from 'next/link';
-import { AdConfig, apiFetch, EpisodeItem, resolveMediaUrl, SeriesItem } from '@/lib/api';
+import {
+  AdConfig,
+  ApiError,
+  apiFetch,
+  EpisodeItem,
+  resolveMediaUrl,
+  SeriesItem,
+} from '@/lib/api';
 import { buyPromptPack } from '@/lib/razorpay';
 import { useAuth } from '@/context/AuthContext';
+import { LoadError } from '@/components/EmptyState';
+import { SeriesSkeleton } from '@/components/Skeleton';
 import { RewardedAdModal } from '@/components/RewardedAdModal';
 import { AdSenseBanner } from '@/components/AdSenseBanner';
 import { getPlayerAspectClass } from '@/components/AspectRatioSelector';
@@ -14,7 +23,7 @@ import { getPlayerAspectClass } from '@/components/AspectRatioSelector';
 export default function SeriesDetailPage() {
   const params = useParams<{ slug: string }>();
   const router = useRouter();
-  const { user, token, queuePendingAction, refreshUser } = useAuth();
+  const { user, token, loading: authLoading, queuePendingAction, toggleBookmark } = useAuth();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [showPromptNote, setShowPromptNote] = useState(false);
@@ -45,6 +54,8 @@ export default function SeriesDetailPage() {
   const [unlockModalEp, setUnlockModalEp] = useState<EpisodeItem | null>(null);
   const [videoError, setVideoError] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [notice, setNotice] = useState('');
 
   // Loaded on its own, so buying a prompt doesn't restart the video.
   const loadPrompts = useCallback(
@@ -57,8 +68,9 @@ export default function SeriesDetailPage() {
     [token]
   );
 
+  // Only the first load shows the skeleton; after an unlock the page stays as it is.
   const loadSeries = useCallback(async () => {
-    setLoading(true);
+    setLoadError('');
     try {
       const [detailRes, adRes] = await Promise.all([
         apiFetch<{ series: SeriesItem; episodes: EpisodeItem[]; seasons?: number[] }>(
@@ -83,16 +95,17 @@ export default function SeriesDetailPage() {
         const wanted = new URLSearchParams(window.location.search).get('ep');
         return detailRes.episodes.find((e) => e._id === wanted) || detailRes.episodes[0] || null;
       });
-    } catch {
-      setSeries(null);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) setSeries(null);
+      else setLoadError(err instanceof Error ? err.message : 'Could not load this series');
     } finally {
       setLoading(false);
     }
   }, [params.slug, token, loadPrompts]);
 
   useEffect(() => {
-    loadSeries();
-  }, [loadSeries]);
+    if (!authLoading) loadSeries();
+  }, [loadSeries, authLoading]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -120,10 +133,12 @@ export default function SeriesDetailPage() {
     }
   };
 
-  if (loading) {
+  if (loading) return <SeriesSkeleton />;
+
+  if (loadError && !series) {
     return (
-      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-        <div className="h-96 animate-pulse rounded-2xl border border-stoneBorder bg-white" />
+      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+        <LoadError message={loadError} onRetry={loadSeries} />
       </div>
     );
   }
@@ -181,7 +196,7 @@ export default function SeriesDetailPage() {
                     key={activeEp._id}
                     controls
                     autoPlay
-                    poster={resolveMediaUrl(series.coverUrl)}
+                    poster={resolveMediaUrl(activeEp.thumbnailUrl || series.coverUrl) || undefined}
                     onError={() => setVideoError(true)}
                     className="h-full w-full bg-black object-contain"
                     src={resolveMediaUrl(activeEp.videoUrl)}
@@ -195,11 +210,12 @@ export default function SeriesDetailPage() {
                   <h3 className="mt-4 font-serif text-2xl font-semibold text-ink">
                     {activeEp
                       ? `Episode ${activeEp.episodeNumber}: ${activeEp.title}`
-                      : 'Select an episode'}
+                      : 'No episodes yet'}
                   </h3>
                   <p className="mt-1.5 max-w-md text-sm text-inkMuted">
-                    Watch a short sponsored ad or use your daily free pass to unlock this episode
-                    instantly.
+                    {activeEp
+                      ? 'Watch a short sponsored ad or use your daily free pass to unlock this episode instantly.'
+                      : 'The creator is still working on the first episode.'}
                   </p>
                   {activeEp && (
                     <button
@@ -304,11 +320,8 @@ export default function SeriesDetailPage() {
                         router.push('/auth');
                         return;
                       }
-                      await apiFetch(`/api/series/${series._id}/bookmark`, {
-                        method: 'POST',
-                        token,
-                      });
-                      await refreshUser();
+                      setNotice('');
+                      await toggleBookmark(series).catch((err) => setNotice(err.message));
                     }}
                     className="inline-flex items-center gap-1 rounded-lg border border-stoneBorder bg-alabaster px-2.5 py-1 text-xs font-semibold text-ink hover:bg-sand"
                   >
@@ -334,8 +347,10 @@ export default function SeriesDetailPage() {
                             : 'other',
                           episodeId: activeEp?._id,
                         }),
-                      }).catch(() => {});
-                      window.alert('Report submitted for moderation review.');
+                      }).then(
+                        () => setNotice('Report submitted for moderation review.'),
+                        (err) => setNotice(err.message)
+                      );
                     }}
                     className="inline-flex items-center gap-1 rounded-lg border border-stoneBorder px-2.5 py-1 text-xs font-medium text-inkMuted hover:bg-sand"
                   >
@@ -344,6 +359,11 @@ export default function SeriesDetailPage() {
                   </button>
                 </div>
               </div>
+              {notice && (
+                <p role="status" className="mt-4 rounded-xl bg-sand px-4 py-3 text-sm text-ink">
+                  {notice}
+                </p>
+              )}
               {promptPacks
                 .filter((pack) => pack.episodeId === activeEp?._id)
                 .map((pack) => (
@@ -386,7 +406,7 @@ export default function SeriesDetailPage() {
                             }
                             await loadPrompts(series._id);
                           } catch (err) {
-                            window.alert(err instanceof Error ? err.message : 'Could not unlock the prompt pack');
+                            setNotice(err instanceof Error ? err.message : 'Could not unlock the prompt pack');
                           } finally {
                             setUnlockingPackId(null);
                           }
@@ -485,6 +505,12 @@ export default function SeriesDetailPage() {
             </div>
 
             <div className="mt-4 space-y-2.5">
+              {episodes.length === 0 && (
+                <p className="py-6 text-center text-sm text-inkMuted">
+                  The first episode is on its way. Save this series to your watchlist to find it
+                  again.
+                </p>
+              )}
               {episodes
                 .filter((e) => (e.seasonNumber || 1) === selectedSeason)
                 .map((ep) => {

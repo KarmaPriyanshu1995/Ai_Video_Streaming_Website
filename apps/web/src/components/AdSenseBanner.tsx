@@ -28,7 +28,7 @@ export function AdSenseBanner({
 
   if (client && slotId) {
     return (
-      <div className="my-6 overflow-hidden rounded-xl border border-stoneBorder bg-white p-3 text-center">
+      <div className="my-6 min-h-[152px] overflow-hidden rounded-xl sm:min-h-[122px] border border-stoneBorder bg-white p-3 text-center">
         <p className="mb-1 text-[10px] font-medium uppercase tracking-wider text-inkLight">
           Advertisement
         </p>
@@ -45,7 +45,7 @@ export function AdSenseBanner({
   }
 
   return (
-    <div className="my-6 flex flex-col items-center justify-between gap-3 rounded-xl border border-stoneBorder bg-sand/70 px-5 py-4 sm:flex-row">
+    <div className="my-6 flex min-h-[152px] flex-col items-center justify-between gap-3 rounded-xl border border-stoneBorder bg-sand/70 px-5 py-4 sm:min-h-[122px] sm:flex-row">
       <div>
         <span className="inline-block rounded bg-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-inkMuted border border-stoneBorder">
           {label}

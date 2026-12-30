@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
+import { useIdempotencyKey } from '@/lib/hooks';
+import { TileRowSkeleton } from './Skeleton';
 
 interface Earnings {
   salesCount: number;
@@ -34,6 +36,8 @@ export function PromptEarnings({ token }: { token: string }) {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
+  const payoutKey = useIdempotencyKey();
+
   const load = useCallback(async () => {
     try {
       setData(await apiFetch<Earnings>('/api/earnings', { token }));
@@ -55,11 +59,14 @@ export function PromptEarnings({ token }: { token: string }) {
       await apiFetch('/api/earnings/payouts', {
         method: 'POST',
         token,
+        idempotencyKey: payoutKey.keyFor(upiId),
         body: JSON.stringify({ upiId }),
       });
+      payoutKey.settle();
       setMessage('Payout requested. We will send it to your UPI ID after review.');
       await load();
     } catch (err) {
+      payoutKey.settleUnlessUnanswered(err);
       setError(err instanceof Error ? err.message : 'Could not request the payout');
     } finally {
       setBusy(false);
@@ -85,6 +92,11 @@ export function PromptEarnings({ token }: { token: string }) {
       {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
       {message && <p className="mt-3 text-sm text-green-700">{message}</p>}
 
+      {!data && !error && (
+        <div className="mt-4">
+          <TileRowSkeleton label="Loading prompt sales" />
+        </div>
+      )}
       {data && (
         <>
           <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -119,6 +131,11 @@ export function PromptEarnings({ token }: { token: string }) {
             </p>
           )}
 
+          {data.recentSales.length === 0 && (
+            <p className="mt-5 rounded-xl bg-alabaster px-4 py-3 text-sm text-inkMuted">
+              No sales yet. Share your video: every buyer of its prompt shows up here.
+            </p>
+          )}
           {data.recentSales.length > 0 && (
             <div className="mt-5">
               <h3 className="text-sm font-semibold text-ink">Recent sales ({data.salesCount} total)</h3>

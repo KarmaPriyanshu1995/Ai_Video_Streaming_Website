@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import { apiFetch, AspectRatio, EpisodeItem, SeriesItem } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
+import { EmptyState } from '@/components/EmptyState';
+import { CardGridSkeleton, Skeleton, TileRowSkeleton } from '@/components/Skeleton';
 import { PromptEarnings } from '@/components/PromptEarnings';
 import { EMPTY_PROMPT, PromptDraft, PromptFields } from '@/components/PromptFields';
 import {
@@ -43,11 +45,12 @@ interface CreatorAnalytics {
 }
 
 export default function CreatorStudioPage() {
-  const { user, token, setSession, refreshUser, logout } = useAuth();
+  const { user, token, loading: authLoading, setSession, refreshUser, logout } = useAuth();
   const [activeTab, setActiveTab] = useState<'overview' | 'publish'>('overview');
   const [mySeries, setMySeries] = useState<SeriesItem[]>([]);
   const [analytics, setAnalytics] = useState<CreatorAnalytics | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState<'' | 'series' | 'episode'>('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
@@ -90,7 +93,6 @@ export default function CreatorStudioPage() {
 
   const loadCreatorData = useCallback(async () => {
     if (!token || !user || (user.role !== 'creator' && user.role !== 'admin')) return;
-    setLoading(true);
     try {
       const [seriesRes, analyticsRes] = await Promise.all([
         apiFetch<{ series: SeriesItem[] }>('/api/series/creator/mine', { token }),
@@ -100,13 +102,13 @@ export default function CreatorStudioPage() {
       ]);
       setMySeries(seriesRes.series);
       if (analyticsRes.analytics) setAnalytics(analyticsRes.analytics);
-      if (seriesRes.series.length > 0 && !selectedSeriesId) {
-        setSelectedSeriesId(seriesRes.series[0]._id);
-      }
+      setSelectedSeriesId((id) => id || seriesRes.series[0]?._id || '');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load your studio');
     } finally {
       setLoading(false);
     }
-  }, [token, user, selectedSeriesId]);
+  }, [token, user?.id, user?.role]);
 
   useEffect(() => {
     loadCreatorData();
@@ -176,9 +178,10 @@ export default function CreatorStudioPage() {
 
   const handleCreateSeries = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token) return;
+    if (!token || busy) return;
     setError('');
     setMessage('');
+    setBusy('series');
     try {
       const form = new FormData();
       form.append('title', title);
@@ -207,6 +210,8 @@ export default function CreatorStudioPage() {
       await loadCreatorData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create series');
+    } finally {
+      setBusy('');
     }
   };
 
@@ -244,9 +249,10 @@ export default function CreatorStudioPage() {
 
   const handleUploadEpisode = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token) return;
+    if (!token || busy) return;
     setError('');
     setMessage('');
+    setBusy('episode');
     try {
       const form = new FormData();
       form.append('seriesId', selectedSeriesId);
@@ -281,8 +287,19 @@ export default function CreatorStudioPage() {
       await Promise.all([loadCreatorData(), loadVideos()]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Episode upload failed');
+    } finally {
+      setBusy('');
     }
   };
+
+  if (authLoading) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <Skeleton className="mb-8 h-14 w-72 max-w-full" />
+        <TileRowSkeleton label="Loading Creator Studio" />
+      </div>
+    );
+  }
 
   if (!user) {
     return (
@@ -481,6 +498,9 @@ export default function CreatorStudioPage() {
       {activeTab === 'overview' ? (
         <div className="mt-8 space-y-8">
           {/* 4 Executive KPI Cards */}
+          {loading && !analytics ? (
+            <TileRowSkeleton label="Loading your numbers" />
+          ) : (
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <div className="rounded-2xl border border-stoneBorder bg-white p-5">
               <div className="flex items-center justify-between text-inkMuted">
@@ -530,6 +550,8 @@ export default function CreatorStudioPage() {
               </p>
             </div>
           </div>
+
+          )}
 
           {/* 7-Day Performance Chart + Wallet & Payout Card */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -627,11 +649,17 @@ export default function CreatorStudioPage() {
           <section>
             <h2 className="font-serif text-2xl font-semibold text-ink">Your Webseries</h2>
             {loading ? (
-              <p className="mt-4 text-sm text-inkMuted">Loading your catalog...</p>
+              <div className="mt-4">
+                <CardGridSkeleton count={3} label="Loading your webseries" />
+              </div>
             ) : mySeries.length === 0 ? (
-              <div className="mt-4 rounded-2xl border border-stoneBorder bg-white p-8 text-center text-sm text-inkMuted">
-                You haven’t published any webseries yet. Switch to “Publish & Upload” to launch
-                your first AI series!
+              <div className="mt-4">
+                <EmptyState
+                  icon={Film}
+                  title="No webseries yet"
+                  text="Publish your first AI series, then upload a video with the prompt that made it."
+                  action={{ label: 'Publish a series', onClick: () => setActiveTab('publish') }}
+                />
               </div>
             ) : (
               <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -833,9 +861,10 @@ export default function CreatorStudioPage() {
 
               <button
                 type="submit"
-                className="w-full rounded-xl bg-terracotta py-2.5 text-sm font-semibold text-white hover:bg-terracottaHover"
+                disabled={busy !== ''}
+                className="w-full rounded-xl bg-terracotta py-2.5 text-sm font-semibold text-white hover:bg-terracottaHover disabled:opacity-60"
               >
-                Publish Webseries
+                {busy === 'series' ? 'Publishing...' : 'Publish Webseries'}
               </button>
             </div>
           </form>
@@ -973,10 +1002,10 @@ export default function CreatorStudioPage() {
 
               <button
                 type="submit"
-                disabled={!selectedSeriesId}
+                disabled={!selectedSeriesId || busy !== ''}
                 className="w-full rounded-xl bg-petrol py-2.5 text-sm font-semibold text-white hover:bg-petrol/90 disabled:opacity-50"
               >
-                Upload Episode
+                {busy === 'episode' ? 'Uploading... keep this page open' : 'Upload Episode'}
               </button>
             </div>
           </form>

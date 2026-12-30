@@ -1,4 +1,4 @@
-import { apiFetch } from './api';
+import { ApiError, apiFetch } from './api';
 
 interface RazorpayResponse {
   razorpay_order_id: string;
@@ -12,7 +12,7 @@ function getRazorpay(): RazorpayCtor | undefined {
   return (window as unknown as { Razorpay?: RazorpayCtor }).Razorpay;
 }
 
-async function loadRazorpay(): Promise<RazorpayCtor> {
+export async function loadRazorpay(): Promise<RazorpayCtor> {
   if (!getRazorpay()) {
     await new Promise<void>((resolve, reject) => {
       const script = document.createElement('script');
@@ -25,6 +25,16 @@ async function loadRazorpay(): Promise<RazorpayCtor> {
   const ctor = getRazorpay();
   if (!ctor) throw new Error('Could not load the payment window. Please try again.');
   return ctor;
+}
+
+// A second tap or a retry within ten minutes reuses the first order instead of making another.
+const orderKeys = new Map<string, { key: string; at: number }>();
+function orderKey(packId: string): string {
+  const known = orderKeys.get(packId);
+  if (known && Date.now() - known.at < 10 * 60_000) return known.key;
+  const key = crypto.randomUUID();
+  orderKeys.set(packId, { key, at: Date.now() });
+  return key;
 }
 
 // Takes the payment for a prompt pack. Resolves to false when the buyer closes the
@@ -45,7 +55,12 @@ export async function buyPromptPack(
   }>('/api/payments/razorpay/create-order', {
     method: 'POST',
     token,
+    idempotencyKey: orderKey(pack._id),
     body: JSON.stringify({ purpose: 'prompt_pack', promptPackId: pack._id }),
+  }).catch((err) => {
+    // Refused, so the next try is a new request. No answer: keep the key.
+    if (err instanceof ApiError && err.status >= 400) orderKeys.delete(pack._id);
+    throw err;
   });
 
   const verify = (response: Partial<RazorpayResponse>) =>

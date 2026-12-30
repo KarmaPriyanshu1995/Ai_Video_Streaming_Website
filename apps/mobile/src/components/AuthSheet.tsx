@@ -32,7 +32,7 @@ export function AuthSheet() {
   const strength =
     password.length >= 10 && /[A-Z]/.test(password) && /\d/.test(password)
       ? 'Strong'
-      : password.length >= 6
+      : password.length >= 8
         ? 'Fair'
         : 'Weak';
 

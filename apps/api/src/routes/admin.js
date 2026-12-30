@@ -608,8 +608,11 @@ router.put('/ad-config', async (req, res) => {
 // Admin: list & moderate self-serve small-business ad campaigns
 router.get('/ad-campaigns', async (req, res) => {
   try {
-    const { items, pagination } = await listPage(req, AdCampaign, {});
-    return res.json({ campaigns: items, pagination });
+    const [{ items, pagination }, pendingReview] = await Promise.all([
+      listPage(req, AdCampaign, {}),
+      AdCampaign.countDocuments({ status: 'pending_review' }),
+    ]);
+    return res.json({ campaigns: items, pagination, pendingReview });
   } catch (err) {
     return fail(res, err, 'Failed to load ad campaigns');
   }

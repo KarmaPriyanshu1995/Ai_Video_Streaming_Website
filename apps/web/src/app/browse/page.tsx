@@ -1,9 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
-import { Eye, Film, Search } from 'lucide-react';
-import { apiFetch, resolveMediaUrl, SeriesItem } from '@/lib/api';
+import { useMemo, useState } from 'react';
+import { Film, Search } from 'lucide-react';
+import { SeriesItem } from '@/lib/api';
+import { useDebounced, usePagedList } from '@/lib/hooks';
+import { EmptyState, LoadError, LoadMoreButton } from '@/components/EmptyState';
+import { SeriesCard } from '@/components/SeriesCard';
+import { CARD_GRID, CardGridSkeleton } from '@/components/Skeleton';
 
 const GENRES = [
   'All',
@@ -18,46 +21,18 @@ const GENRES = [
 ];
 
 export default function BrowseCatalogPage() {
-  const [series, setSeries] = useState<SeriesItem[]>([]);
   const [selectedGenre, setSelectedGenre] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<'featured' | 'views' | 'title'>('featured');
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
+  const settledQuery = useDebounced(searchQuery.trim());
 
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      setLoading(true);
-      setLoadError('');
-      try {
-        const params = new URLSearchParams();
-        if (selectedGenre !== 'All') params.set('genre', selectedGenre);
-        if (searchQuery.trim()) params.set('q', searchQuery.trim());
-        const res = await apiFetch<{ series: SeriesItem[] }>(`/api/series?${params.toString()}`);
-        if (active) setSeries(res.series);
-      } catch (err) {
-        if (active) setLoadError(err instanceof Error ? err.message : 'Failed to load catalog');
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-    load();
-    return () => {
-      active = false;
-    };
-  }, [selectedGenre, searchQuery]);
-
-  const sortedSeries = useMemo(() => {
-    const copy = [...series];
-    if (sortBy === 'views') {
-      return copy.sort((a, b) => (b.totalViews || 0) - (a.totalViews || 0));
-    }
-    if (sortBy === 'title') {
-      return copy.sort((a, b) => a.title.localeCompare(b.title));
-    }
-    return copy;
-  }, [series, sortBy]);
+  const path = useMemo(() => {
+    const params = new URLSearchParams({ limit: '12', sort: sortBy });
+    if (selectedGenre !== 'All') params.set('genre', selectedGenre);
+    if (settledQuery) params.set('q', settledQuery);
+    return `/api/series?${params}`;
+  }, [selectedGenre, settledQuery, sortBy]);
+  const list = usePagedList<SeriesItem>(path, 'series');
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
@@ -95,7 +70,8 @@ export default function BrowseCatalogPage() {
           <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-inkLight" />
             <input
-              type="text"
+              type="search"
+              aria-label="Search webseries"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search title or story..."
@@ -104,6 +80,7 @@ export default function BrowseCatalogPage() {
           </div>
 
           <select
+            aria-label="Sort webseries"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as 'featured' | 'views' | 'title')}
             className="rounded-xl border border-stoneBorder bg-white px-3 py-2 text-sm font-medium text-ink focus:border-terracotta focus:outline-none"
@@ -119,83 +96,36 @@ export default function BrowseCatalogPage() {
       <div className="mt-8">
         <div className="mb-4 flex items-center justify-between">
           <p className="text-xs font-medium text-inkLight">
-            Showing {sortedSeries.length} {sortedSeries.length === 1 ? 'webseries' : 'webseries'}
+            {list.loading ? 'Loading...' : `Showing ${list.items.length} of ${list.total} webseries`}
           </p>
         </div>
 
-        {loading ? (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {[1, 2, 3, 4, 5, 6].map((n) => (
-              <div
-                key={n}
-                className="h-80 animate-pulse rounded-2xl border border-stoneBorder bg-white"
-              />
-            ))}
-          </div>
-        ) : sortedSeries.length === 0 ? (
-          <div className="rounded-2xl border border-stoneBorder bg-white p-12 text-center">
-            <Film className="mx-auto h-10 w-10 text-inkLight" />
-            <p className="mt-3 font-serif text-xl font-medium text-ink">
-              No webseries match your filters
-            </p>
-            <p className="mt-1 text-sm text-inkMuted">
-              Try selecting “All” genres or clearing your search query.
-            </p>
-          </div>
+        {list.error ? (
+          <LoadError message={list.error} onRetry={list.reload} />
+        ) : list.loading ? (
+          <CardGridSkeleton label="Loading webseries" />
+        ) : list.items.length === 0 ? (
+          <EmptyState
+            icon={Film}
+            title="No webseries match your filters"
+            text="Try selecting “All” genres or clearing your search."
+            action={{
+              label: 'Clear filters',
+              onClick: () => {
+                setSearchQuery('');
+                setSelectedGenre('All');
+              },
+            }}
+          />
         ) : (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {sortedSeries.map((item) => (
-              <Link
-                key={item._id}
-                href={`/series/${item.slug}`}
-                className="group flex flex-col overflow-hidden rounded-2xl border border-stoneBorder bg-white transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
-              >
-                <div className="relative aspect-[16/10] w-full overflow-hidden bg-sand">
-                  {item.coverUrl ? (
-                    <img
-                      src={resolveMediaUrl(item.coverUrl)}
-                      alt={item.title}
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
-                  ) : null}
-                  <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-semibold text-ink shadow-xs">
-                    {item.genre}
-                  </span>
-                  {item.aiToolUsed && (
-                    <span className="absolute bottom-3 right-3 rounded-full bg-ink/85 px-2.5 py-0.5 text-[10px] font-medium text-white">
-                      {item.aiToolUsed}
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex flex-1 flex-col justify-between p-5">
-                  <div>
-                    <h2 className="font-serif text-xl font-semibold text-ink transition-colors group-hover:text-terracotta">
-                      {item.title}
-                    </h2>
-                    <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-inkMuted">
-                      {item.synopsis}
-                    </p>
-                  </div>
-
-                  <div className="mt-4 flex items-center justify-between border-t border-stoneBorder pt-3 text-xs text-inkLight">
-                    <span className="font-medium text-inkMuted">
-                      {item.creatorId?.creatorChannelName || item.creatorId?.name}
-                    </span>
-                    <div className="flex items-center gap-3">
-                      <span className="flex items-center gap-1">
-                        <Eye className="h-3.5 w-3.5" />
-                        {item.totalViews.toLocaleString()}
-                      </span>
-                      <span className="font-semibold text-petrol">
-                        {item.episodeCount || 0} eps
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </Link>
+          <div className={CARD_GRID}>
+            {list.items.map((item) => (
+              <SeriesCard key={item._id} item={item} />
             ))}
           </div>
+        )}
+        {list.hasMore && !list.loading && (
+          <LoadMoreButton loading={list.loadingMore} onClick={list.loadMore} />
         )}
       </div>
     </div>

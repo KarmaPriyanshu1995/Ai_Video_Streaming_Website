@@ -88,9 +88,17 @@ export interface EpisodeItem {
   aspectRatio?: AspectRatio;
   accessType: 'free' | 'ad_locked' | 'timer_locked';
   timerHours: number;
+  thumbnailUrl?: string;
   views: number;
   adUnlocks: number;
   isUnlocked?: boolean;
+}
+
+export interface PageInfo {
+  page: number;
+  limit: number;
+  total: number;
+  hasMore: boolean;
 }
 
 export interface AdConfig {
@@ -103,38 +111,96 @@ export interface AdConfig {
   mvpDemoAdDurationSec: number;
 }
 
-export async function apiFetch<T = any>(
-  endpoint: string,
-  options: RequestInit & { token?: string | null } = {}
-): Promise<T> {
-  const { token, headers, ...rest } = options;
-  const finalHeaders: Record<string, string> = {
-    ...(headers as Record<string, string>),
-  };
+/**
+ * What `useAuth().token` holds while someone is signed in. The real token lives in an
+ * HttpOnly cookie that scripts can't read; this value only says "send the cookie".
+ */
+export const COOKIE_SESSION = 'cookie';
 
-  if (!(rest.body instanceof FormData) && !finalHeaders['Content-Type']) {
+const REQUEST_TIMEOUT_MS = 15_000;
+const UPLOAD_TIMEOUT_MS = 15 * 60_000;
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
+  }
+}
+
+type ApiOptions = RequestInit & {
+  token?: string | null;
+  /** Same key on a retry gets the first answer back instead of a second order. */
+  idempotencyKey?: string;
+};
+
+export async function apiFetch<T = any>(endpoint: string, options: ApiOptions = {}): Promise<T> {
+  const { token, idempotencyKey, headers, ...rest } = options;
+  const isUpload = rest.body instanceof FormData;
+  const finalHeaders: Record<string, string> = { ...(headers as Record<string, string>) };
+  let base = API_BASE;
+  let credentials: RequestCredentials = 'omit';
+
+  if (rest.body && !isUpload && !finalHeaders['Content-Type']) {
     finalHeaders['Content-Type'] = 'application/json';
   }
-  if (token) {
+  if (idempotencyKey) finalHeaders['Idempotency-Key'] = idempotencyKey;
+  if (token === COOKIE_SESSION && isUpload) {
+    // Large files skip this website's server and go to the API with a 15-minute upload token.
+    const { uploadToken } = await apiFetch<{ uploadToken: string }>('/api/auth/upload-token', {
+      method: 'POST',
+      token,
+    });
+    finalHeaders.Authorization = `Bearer ${uploadToken}`;
+  } else if (token === COOKIE_SESSION) {
+    base = '';
+    credentials = 'same-origin';
+    finalHeaders['X-Requested-With'] = 'storyloom';
+  } else if (token) {
     finalHeaders.Authorization = `Bearer ${token}`;
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
+  const cancel = () => controller.abort();
+  const timer = setTimeout(cancel, isUpload ? UPLOAD_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
+  if (rest.signal?.aborted) cancel();
+  rest.signal?.addEventListener('abort', cancel, { once: true });
+  let res: Response;
+  let data: any;
   try {
-    const res = await fetch(`${API_BASE}${endpoint}`, {
+    res = await fetch(`${base}${endpoint}`, {
       ...rest,
       headers: finalHeaders,
+      credentials,
       cache: 'no-store',
-      signal: rest.signal || controller.signal,
+      signal: controller.signal,
     });
-
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(data.error || `Request failed (${res.status})`);
-    }
-    return data as T;
+    data = await res.json().catch((err) => {
+      if (controller.signal.aborted) throw err;
+      return {};
+    });
+  } catch (err) {
+    if (rest.signal?.aborted) throw err;
+    throw new ApiError(
+      controller.signal.aborted
+        ? 'This is taking too long. Please try again.'
+        : 'Could not reach StoryLoom. Check your internet connection and try again.',
+      0
+    );
   } finally {
-    clearTimeout(timeout);
+    clearTimeout(timer);
+    rest.signal?.removeEventListener('abort', cancel);
   }
+  if (!res.ok) throw new ApiError(data.error || `Request failed (${res.status})`, res.status);
+  return data as T;
+}
+
+/** Moves a token fresh from sign-in into the HttpOnly cookie. */
+export async function startCookieSession(token: string) {
+  await apiFetch('/api/auth/session', {
+    method: 'POST',
+    token: COOKIE_SESSION,
+    headers: { Authorization: `Bearer ${token}` },
+  });
 }
