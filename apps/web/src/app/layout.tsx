@@ -33,6 +33,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-inkMuted sm:flex-row sm:px-6">
               <p>© {new Date().getFullYear()} StoryLoom. Crafted for AI Storytellers & Viewers.</p>
               <div className="flex flex-wrap items-center gap-4">
+                <a href="/prompts" className="hover:text-ink">
+                  Prompt Store
+                </a>
+                <span>•</span>
                 <a href="/legal/privacy" className="hover:text-ink">
                   Privacy
                 </a>

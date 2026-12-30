@@ -102,7 +102,9 @@ interface OfferRow {
 
 interface PayoutRow {
   _id: string;
-  amountUsd: number;
+  amountUsd?: number;
+  amountMinor?: number;
+  upiId?: string;
   status: 'pending' | 'approved' | 'paid' | 'rejected';
   paymentMethod: string;
   transactionRef: string;
@@ -383,11 +385,16 @@ export default function AdminDashboardPage() {
 
   const handlePayoutAction = async (id: string, status: 'approved' | 'paid' | 'rejected') => {
     if (!token) return;
-    await adminFetch(`/api/admin/payouts/${id}`, token, {
-      method: 'PATCH',
-      body: JSON.stringify({ status, transactionRef: txRefs[id] || '' }),
-    });
-    setNotice(`Payout marked as ${status}.`);
+    try {
+      await adminFetch(`/api/admin/payouts/${id}`, token, {
+        method: 'PATCH',
+        body: JSON.stringify({ status, transactionRef: txRefs[id] || '' }),
+      });
+      setNotice(`Payout marked as ${status}.`);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : 'Could not update the payout.');
+      return;
+    }
     await loadAll(token);
   };
 
@@ -1450,7 +1457,9 @@ export default function AdminDashboardPage() {
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="font-serif text-xl font-semibold text-ink">
-                          ${p.amountUsd.toFixed(2)}
+                          {p.amountMinor
+                            ? `₹${(p.amountMinor / 100).toFixed(2)}`
+                            : `$${(p.amountUsd || 0).toFixed(2)}`}
                         </span>
                         <span className="rounded-full bg-sand px-2.5 py-0.5 text-xs font-semibold capitalize">
                           {p.status}
@@ -1458,6 +1467,7 @@ export default function AdminDashboardPage() {
                       </div>
                       <p className="text-xs text-inkMuted">
                         {p.creatorId?.creatorChannelName || p.creatorId?.name} • {p.paymentMethod}
+                        {p.upiId ? ` • ${p.upiId}` : ''}
                       </p>
                       {p.transactionRef && (
                         <p className="mt-1 text-xs font-medium text-petrol">

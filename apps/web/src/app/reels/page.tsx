@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Gift, Heart, MessageCircle, Play, Share2, Sparkles } from 'lucide-react';
 import { apiFetch, resolveMediaUrl } from '@/lib/api';
+import { buyPromptPack } from '@/lib/razorpay';
 import { useAuth } from '@/context/AuthContext';
 
 interface ReelPromptPack {
@@ -275,24 +276,8 @@ export default function ReelsPage() {
                                   token,
                                 });
                               } else {
-                                const { order } = await apiFetch<{
-                                  order: { razorpayOrderId: string };
-                                }>('/api/payments/razorpay/create-order', {
-                                  method: 'POST',
-                                  token,
-                                  body: JSON.stringify({
-                                    purpose: 'prompt_pack',
-                                    promptPackId: pack._id,
-                                    amountMinor: pack.priceMinor,
-                                  }),
-                                });
-                                await apiFetch('/api/payments/razorpay/verify', {
-                                  method: 'POST',
-                                  token,
-                                  body: JSON.stringify({
-                                    razorpay_order_id: order.razorpayOrderId,
-                                  }),
-                                });
+                                const paid = await buyPromptPack(pack, token, user);
+                                if (!paid) return;
                               }
                               const refreshed = await apiFetch<{ reels: ReelItem[] }>('/api/reels', {
                                 token,

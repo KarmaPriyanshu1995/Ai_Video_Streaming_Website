@@ -17,6 +17,7 @@ import paymentsRoutes from './routes/payments.js';
 import reelsRoutes from './routes/reels.js';
 import rewardsRoutes from './routes/rewards.js';
 import promptsRoutes from './routes/prompts.js';
+import earningsRoutes from './routes/earnings.js';
 import adminRoutes from './routes/admin.js';
 import publicRoutes from './routes/public.js';
 
@@ -107,6 +108,7 @@ export function createApp() {
   app.use('/api/reels', reelsRoutes);
   app.use('/api/rewards', rewardsRoutes);
   app.use('/api/prompts', promptsRoutes);
+  app.use('/api/earnings', earningsRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/public', publicRoutes);
 

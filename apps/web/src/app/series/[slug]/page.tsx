@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, Bookmark, CheckCircle2, Flag, Lock, Play, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { AdConfig, apiFetch, EpisodeItem, resolveMediaUrl, SeriesItem } from '@/lib/api';
+import { buyPromptPack } from '@/lib/razorpay';
 import { useAuth } from '@/context/AuthContext';
 import { RewardedAdModal } from '@/components/RewardedAdModal';
 import { AdSenseBanner } from '@/components/AdSenseBanner';
@@ -384,24 +385,8 @@ export default function SeriesDetailPage() {
                                         token,
                                       });
                                     } else {
-                                      const { order } = await apiFetch<{
-                                        order: { razorpayOrderId: string };
-                                      }>('/api/payments/razorpay/create-order', {
-                                        method: 'POST',
-                                        token,
-                                        body: JSON.stringify({
-                                          purpose: 'prompt_pack',
-                                          promptPackId: pack._id,
-                                          amountMinor: pack.priceMinor,
-                                        }),
-                                      });
-                                      await apiFetch('/api/payments/razorpay/verify', {
-                                        method: 'POST',
-                                        token,
-                                        body: JSON.stringify({
-                                          razorpay_order_id: order.razorpayOrderId,
-                                        }),
-                                      });
+                                      const paid = await buyPromptPack(pack, token, user);
+                                      if (!paid) return;
                                     }
                                     await loadSeries();
                                   } catch (err) {

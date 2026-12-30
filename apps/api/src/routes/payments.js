@@ -69,6 +69,15 @@ router.post('/razorpay/create-order', requireAuth, async (req, res) => {
       if (!pack || pack.status !== 'active' || pack.priceMinor < 2900) {
         return res.status(404).json({ error: 'Paid prompt pack not found' });
       }
+      if (String(pack.creatorId) === String(req.user._id)) {
+        return res.status(400).json({ error: 'This is your own prompt pack' });
+      }
+      const owned = await PromptPurchase.exists({
+        buyerUserId: req.user._id,
+        promptPackId: pack._id,
+        status: 'completed',
+      });
+      if (owned) return res.status(409).json({ error: 'You already own this prompt pack' });
       finalAmt = pack.priceMinor;
     }
 

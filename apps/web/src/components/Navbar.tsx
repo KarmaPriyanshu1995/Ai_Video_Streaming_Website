@@ -81,6 +81,17 @@ export function Navbar() {
           </Link>
 
           <Link
+            href="/prompts"
+            className={`hidden rounded-md px-3 py-1.5 text-sm font-medium transition-colors sm:inline-block ${
+              pathname.startsWith('/prompts')
+                ? 'bg-sand text-ink'
+                : 'text-inkMuted hover:bg-sand/60 hover:text-ink'
+            }`}
+          >
+            Prompts
+          </Link>
+
+          <Link
             href="/rewards"
             className={`hidden rounded-md px-3 py-1.5 text-sm font-medium transition-colors sm:inline-block ${
               pathname.startsWith('/rewards')

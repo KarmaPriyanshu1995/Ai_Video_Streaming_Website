@@ -98,6 +98,26 @@ router.post('/', requireAuth, requireRole('creator', 'admin'), async (req, res) 
   }
 });
 
+// Public: the prompt store. Never includes the paid prompt itself.
+router.get('/', async (_req, res) => {
+  try {
+    const packs = await PromptPack.find({ status: 'active' })
+      .select('title aiTools previewText priceMinor salesCount seriesId creatorId')
+      .populate({
+        path: 'seriesId',
+        match: { status: 'approved' },
+        select: 'title slug coverUrl genre',
+      })
+      .populate('creatorId', 'name creatorChannelName')
+      .sort({ salesCount: -1, createdAt: -1 })
+      .limit(100)
+      .lean();
+    return res.json({ packs: packs.filter((p) => p.seriesId) });
+  } catch {
+    return res.status(500).json({ error: 'Failed to load the prompt store' });
+  }
+});
+
 // Public / Authenticated: get Prompt Pack for a series (strictly redact full prompt unless entitled!)
 router.get('/series/:seriesId', optionalAuth, async (req, res) => {
   try {

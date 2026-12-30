@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { apiFetch, AspectRatio, SeriesItem } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
+import { PromptEarnings } from '@/components/PromptEarnings';
 import {
   AspectRatioSelector,
   detectClosestRatio,
@@ -588,6 +589,8 @@ export default function CreatorStudioPage() {
               </button>
             </div>
           </div>
+
+          {token && <PromptEarnings token={token} />}
 
           {/* Series Catalog Performance */}
           <section>

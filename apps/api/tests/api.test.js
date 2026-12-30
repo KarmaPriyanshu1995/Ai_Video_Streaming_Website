@@ -10,6 +10,7 @@ import { env } from '../src/config/env.js';
 import { User } from '../src/models/User.js';
 import { PolicyDocument } from '../src/models/PolicyDocument.js';
 import { PaymentOrder } from '../src/models/PaymentOrder.js';
+import { CreatorLedger } from '../src/models/CreatorLedger.js';
 import { AdvertiserAccount } from '../src/models/AdvertiserAccount.js';
 
 let server;
@@ -813,6 +814,88 @@ test('Creator Prompt Marketplace: anti-leak projection, Razorpay 80/20 split & P
   const s1ReelBuyer = buyerReels.reels.find((r) => String(r.seriesId?._id) === String(s1._id));
   assert.equal(s1ReelBuyer.promptPack.unlocked, true);
   assert.ok(s1ReelBuyer.promptPack.fullPromptText.includes('Konkan'));
+});
+
+test('prompt selling: store, one purchase per buyer, earnings, payout request and admin payout', async () => {
+  const login = async (email) =>
+    (await (await postJson('/api/auth/login', { email, password: 'Demo@1234' })).json()).token;
+  const [creator, admin] = await Promise.all([
+    login('creator@storyloom.in'),
+    login('admin@storyloom.in'),
+  ]);
+  const get = async (path, token) =>
+    (await fetch(`${baseUrl}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })).json();
+  const buyer = await register('promptbuyer@storyloom.in');
+
+  const { series } = await get('/api/series');
+  const { _id: seriesId } = series.find((s) => s.slug === 'the-monsoon-postman');
+  const created = await postJson(
+    '/api/prompts',
+    {
+      seriesId,
+      title: 'Payout Test Pack',
+      priceMinor: 99900,
+      previewText: 'Preview only',
+      fullPromptText: 'SECRET full prompt text that must only reach a buyer who has paid.',
+      negativePrompt: 'neon, plastic skin, modern cars',
+    },
+    creator
+  );
+  const { pack } = await created.json();
+
+  const storeText = JSON.stringify(await get('/api/prompts'));
+  assert.ok(storeText.includes('Payout Test Pack'));
+  assert.ok(!storeText.includes('SECRET'));
+
+  const order = { purpose: 'prompt_pack', promptPackId: pack._id };
+  const createOrder = (token) => postJson('/api/payments/razorpay/create-order', order, token);
+  assert.equal((await createOrder(creator)).status, 400);
+  const { order: placed } = await (await createOrder(buyer)).json();
+  const before = await get('/api/earnings', creator);
+  await postJson('/api/payments/razorpay/verify', { razorpay_order_id: placed.razorpayOrderId }, buyer);
+  assert.equal((await createOrder(buyer)).status, 409);
+  const mine = await get('/api/prompts/my-purchases', buyer);
+  assert.ok(mine.purchases[0].promptPackId.fullPromptText.includes('SECRET'));
+
+  // 80% of ₹999, held for 7 days, so it cannot be withdrawn yet.
+  const held = await get('/api/earnings', creator);
+  assert.equal(held.onHoldMinor - before.onHoldMinor, 79920);
+  const payoutUrl = '/api/earnings/payouts';
+  assert.equal((await postJson(payoutUrl, { upiId: 'asha@okbank' }, creator)).status, 400);
+
+  await CreatorLedger.updateMany(
+    { sourceChannel: 'prompt_sale' },
+    { $set: { availableAt: new Date(Date.now() - 1000) } }
+  );
+  const { availableMinor } = await get('/api/earnings', creator);
+  assert.equal((await postJson(payoutUrl, { upiId: 'not a upi' }, creator)).status, 400);
+  const tries = await Promise.all(
+    [1, 2, 3].map(() => postJson(payoutUrl, { upiId: 'asha@okbank' }, creator))
+  );
+  const won = tries.filter((r) => r.status === 201);
+  assert.ok(won.length <= 1);
+  // Racing requests can split the entries so that none reaches the minimum; asking again works.
+  const accepted = won[0] || (await postJson(payoutUrl, { upiId: 'asha@okbank' }, creator));
+  assert.equal(accepted.status, 201);
+  const { payout } = await accepted.json();
+  assert.equal(payout.amountMinor, availableMinor);
+
+  const patch = (id, body) =>
+    fetch(`${baseUrl}/api/admin/payouts/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${admin}` },
+      body: JSON.stringify(body),
+    });
+  assert.equal((await patch(payout._id, { status: 'rejected', adminNote: 'Wrong UPI' })).status, 200);
+  assert.equal((await get('/api/earnings', creator)).availableMinor, availableMinor);
+
+  const second = await (await postJson(payoutUrl, { upiId: 'asha@okbank' }, creator)).json();
+  assert.equal((await patch(second.payout._id, { status: 'paid' })).status, 400);
+  assert.equal((await patch(second.payout._id, { status: 'paid', transactionRef: 'UTR1' })).status, 200);
+  assert.equal((await patch(second.payout._id, { status: 'rejected' })).status, 409);
+  const done = await get('/api/earnings', creator);
+  assert.equal(done.paidMinor, availableMinor);
+  assert.equal(done.availableMinor + done.requestedMinor, 0);
 });
 
 test('locked episodes never expose their video link, unlocked ones do', async () => {
