@@ -4,7 +4,7 @@ import { Episode } from '../models/Episode.js';
 import { UnlockRecord } from '../models/UnlockRecord.js';
 import { ContentReport } from '../models/ContentReport.js';
 import { User } from '../models/User.js';
-import { optionalAuth, requireAuth, requireRole } from '../middleware/auth.js';
+import { optionalAuth, requireAuth, requireAuthOrPublishKey, requireRole } from '../middleware/auth.js';
 import { uploadCover } from '../middleware/upload.js';
 import { cleanStagedFile, discardUpload, persistUpload, withPlayableVideo } from '../storage.js';
 
@@ -67,7 +67,7 @@ router.get('/', async (req, res) => {
 });
 
 // Creator: list own series
-router.get('/creator/mine', requireAuth, requireRole('creator', 'admin'), async (req, res) => {
+router.get('/creator/mine', requireAuthOrPublishKey, requireRole('creator', 'admin'), async (req, res) => {
   try {
     const items = await Series.find({ creatorId: req.user._id }).sort({ createdAt: -1 }).lean();
     const seriesIds = items.map((s) => s._id);
@@ -200,7 +200,7 @@ router.get('/:idOrSlug', optionalAuth, async (req, res) => {
 // Creator: create new webseries
 router.post(
   '/',
-  requireAuth,
+  requireAuthOrPublishKey,
   requireRole('creator', 'admin'),
   uploadCover.single('cover'),
   cleanStagedFile,

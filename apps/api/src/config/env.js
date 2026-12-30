@@ -14,6 +14,9 @@ export const env = {
   jwtSecret: process.env.JWT_SECRET || 'storyloom_dev_secret_change_in_production',
   adminEmail: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
   adminPassword: process.env.ADMIN_PASSWORD || '',
+  // Lets the video-making tool publish as one creator account. Off while either is empty.
+  publishKey: (process.env.PUBLISH_KEY || '').trim(),
+  publishCreatorEmail: (process.env.PUBLISH_CREATOR_EMAIL || '').trim().toLowerCase(),
   mongoUri: process.env.MONGODB_URI || '',
   razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',

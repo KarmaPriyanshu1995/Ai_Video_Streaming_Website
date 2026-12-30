@@ -6,7 +6,7 @@ import { Series } from '../models/Series.js';
 import { PromptPack } from '../models/PromptPack.js';
 import { UnlockRecord } from '../models/UnlockRecord.js';
 import { User } from '../models/User.js';
-import { optionalAuth, requireAuth, requireRole } from '../middleware/auth.js';
+import { optionalAuth, requireAuthOrPublishKey, requireRole } from '../middleware/auth.js';
 import { uploadVideo, VIDEOS_DIR } from '../middleware/upload.js';
 import { cleanStagedFile, discardUpload, persistUpload, withPlayableVideo } from '../storage.js';
 import { readPromptFields, savePromptForEpisode } from '../promptPacks.js';
@@ -16,7 +16,7 @@ const router = express.Router();
 // Creator: upload an episode to a series
 router.post(
   '/',
-  requireAuth,
+  requireAuthOrPublishKey,
   requireRole('creator', 'admin'),
   uploadVideo.single('video'),
   cleanStagedFile,
@@ -30,7 +30,6 @@ router.post(
       const {
         seriesId,
         seasonNumber,
-        episodeNumber,
         title,
         description,
         accessType,
@@ -41,6 +40,23 @@ router.post(
         videoHeight,
         videoUrl,
       } = req.body;
+      let { episodeNumber } = req.body;
+
+      // The publishing tool sends its own id instead of an episode number.
+      const sourceId = req.viaPublishKey ? String(req.body.sourceId || '').trim() : '';
+      if (req.viaPublishKey) {
+        if (!sourceId || !req.file) {
+          return res.status(400).json({ error: 'sourceId and a video file are required' });
+        }
+        const existing = await Episode.findOne({ sourceId }).lean();
+        if (existing) {
+          return res.json({ episode: await withPlayableVideo(existing), alreadyPublished: true });
+        }
+        const last = await Episode.findOne({ seriesId, seasonNumber: Number(seasonNumber || 1) })
+          .sort({ episodeNumber: -1 })
+          .lean();
+        episodeNumber = (last?.episodeNumber || 0) + 1;
+      }
 
       if (!seriesId || !episodeNumber || !title) {
         return res.status(400).json({ error: 'seriesId, episodeNumber, and title are required' });
@@ -88,6 +104,7 @@ router.post(
         accessType: accessType || (Number(episodeNumber) === 1 ? 'free' : 'ad_locked'),
         timerHours: Number(timerHours || 2),
         status: 'approved',
+        ...(sourceId ? { sourceId } : {}),
       }).catch(async (err) => {
         if (req.file) await discardUpload(req.file, 'videos');
         throw err;
