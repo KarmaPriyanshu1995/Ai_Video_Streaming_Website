@@ -3,6 +3,8 @@ import { ScratchCard } from '../models/ScratchCard.js';
 import { AdCampaign } from '../models/AdCampaign.js';
 import { User } from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
+import { idempotent } from '../middleware/idempotency.js';
+import { fail } from '../lib/fail.js';
 
 const router = express.Router();
 const SCRATCH_CARD_COST_PTS = 50;
@@ -55,20 +57,20 @@ router.get('/wallet', requireAuth, async (req, res) => {
       scratchCardCostPts: SCRATCH_CARD_COST_PTS,
       scratchCards: sealedCards,
     });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load rewards wallet' });
+  } catch (err) {
+    return fail(res, err, 'Failed to load rewards wallet');
   }
 });
 
 // Redeem 50 Viewer Points for an Unscratched Card using 3-Tier Cold-Start Waterfall
-router.post('/scratch-cards/redeem', requireAuth, async (req, res) => {
+router.post('/scratch-cards/redeem', requireAuth, idempotent, async (req, res) => {
   try {
     const city = String(req.body?.city || '').trim();
 
     const debitedUser = await User.findOneAndUpdate(
       { _id: req.user._id, viewerPoints: { $gte: SCRATCH_CARD_COST_PTS } },
       { $inc: { viewerPoints: -SCRATCH_CARD_COST_PTS } },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!debitedUser) {
       return res.status(400).json({
@@ -162,35 +164,33 @@ router.post('/scratch-cards/redeem', requireAuth, async (req, res) => {
       },
     });
   } catch (err) {
-    console.error('[rewards redeem]', err);
-    return res.status(500).json({ error: 'Could not issue scratch card' });
+    return fail(res, err, 'Could not issue scratch card');
   }
 });
 
 // Touch-reveal a Scratch Card: ONLY NOW deducts Tier 1 campaign inventory & reveals reward!
 router.post('/scratch-cards/:id/reveal', requireAuth, async (req, res) => {
   try {
-    const card = await ScratchCard.findOne({
-      _id: req.params.id,
-      userId: req.user._id,
-    });
+    const mine = { _id: req.params.id, userId: req.user._id };
+    // Only one of several taps may flip the card, so its coins are added once.
+    const card = await ScratchCard.findOneAndUpdate(
+      { ...mine, status: 'unscratched' },
+      { $set: { status: 'revealed', revealedAt: new Date() } },
+      { returnDocument: 'after' }
+    );
     if (!card) {
-      return res.status(404).json({ error: 'Scratch card not found' });
+      const seen = await ScratchCard.findOne(mine);
+      return seen
+        ? res.json({ alreadyRevealed: true, card: seen, coinBalance: req.user.coinBalance || 0 })
+        : res.status(404).json({ error: 'Scratch card not found' });
     }
-    if (card.status !== 'unscratched') {
-      return res.json({ alreadyRevealed: true, card });
-    }
-
-    card.status = 'revealed';
-    card.revealedAt = new Date();
-    await card.save();
 
     // Billing trigger: deduct 1 card from Tier 1 Advertiser inventory ONLY on touch-reveal
     if (card.sourceTier === 'direct_brand' && card.campaignId) {
       const updatedCamp = await AdCampaign.findOneAndUpdate(
         { _id: card.campaignId, scratchInventoryRemaining: { $gt: 0 } },
         { $inc: { scratchInventoryRemaining: -1, impressions: 1 } },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (updatedCamp && updatedCamp.scratchInventoryRemaining <= 0) {
         updatedCamp.status = 'exhausted';
@@ -204,7 +204,7 @@ router.post('/scratch-cards/:id/reveal', requireAuth, async (req, res) => {
       const updatedUser = await User.findByIdAndUpdate(
         req.user._id,
         { $inc: { coinBalance: card.coinsAwarded } },
-        { new: true }
+        { returnDocument: 'after' }
       )
         .select('coinBalance')
         .lean();
@@ -216,8 +216,8 @@ router.post('/scratch-cards/:id/reveal', requireAuth, async (req, res) => {
       coinBalance,
       card,
     });
-  } catch {
-    return res.status(500).json({ error: 'Failed to reveal scratch card' });
+  } catch (err) {
+    return fail(res, err, 'Failed to reveal scratch card');
   }
 });
 

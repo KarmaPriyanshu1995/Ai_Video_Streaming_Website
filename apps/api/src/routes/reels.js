@@ -7,8 +7,11 @@ import { Series } from '../models/Series.js';
 import { PromptPack } from '../models/PromptPack.js';
 import { PromptPurchase } from '../models/PromptPurchase.js';
 import { User } from '../models/User.js';
+import { pageInfo, readPage } from '../lib/paging.js';
 import { optionalAuth, requireAuth, requireRole } from '../middleware/auth.js';
 import { uploadVideo } from '../middleware/upload.js';
+import { cached } from '../lib/cache.js';
+import { fail } from '../lib/fail.js';
 
 const engageSchema = z.object({
   action: z.enum(['like', 'share', 'comment']),
@@ -107,12 +110,22 @@ router.post(
 // Guest-first Reels feed (zero login wall)
 router.get('/', optionalAuth, async (req, res) => {
   try {
-    const reels = await ReelItem.find({ status: 'approved' })
-      .populate('seriesId', 'title slug genre coverUrl aspectRatio')
-      .populate('creatorId', 'name creatorChannelName')
-      .sort({ createdAt: -1 })
-      .limit(30)
-      .lean();
+    const paging = readPage(req.query, { limit: 30, max: 50 });
+    // Only the public part is cached; likes and bought prompts are looked up per person.
+    const { reels, total } = await cached('reels', `${paging.page}:${paging.limit}`, 15, async () => {
+      const filter = { status: 'approved' };
+      const [items, count] = await Promise.all([
+        ReelItem.find(filter)
+          .populate('seriesId', 'title slug genre coverUrl aspectRatio')
+          .populate('creatorId', 'name creatorChannelName')
+          .sort({ createdAt: -1, _id: -1 })
+          .skip(paging.skip)
+          .limit(paging.limit)
+          .lean(),
+        ReelItem.countDocuments(filter),
+      ]);
+      return { reels: items, total: count };
+    });
 
     let likedSet = new Set();
     let purchasedPackSet = new Set();
@@ -121,6 +134,7 @@ router.get('/', optionalAuth, async (req, res) => {
         ReelEngagement.find({
           userId: req.user._id,
           action: 'like',
+          reelId: { $in: reels.map((r) => r._id) },
         })
           .select('reelId')
           .lean(),
@@ -135,20 +149,14 @@ router.get('/', optionalAuth, async (req, res) => {
       purchasedPackSet = new Set(purchases.map((p) => String(p.promptPackId)));
     }
 
-    const seriesIds = reels.map((r) => r.seriesId?._id).filter(Boolean);
     const activePacks = await PromptPack.find({
-      seriesId: { $in: seriesIds },
+      episodeId: { $in: reels.map((r) => r.episodeId).filter(Boolean) },
       status: 'active',
     }).lean();
-    const packBySeries = new Map();
-    for (const p of activePacks) {
-      if (!packBySeries.has(String(p.seriesId))) {
-        packBySeries.set(String(p.seriesId), p);
-      }
-    }
+    const packByEpisode = new Map(activePacks.map((p) => [String(p.episodeId), p]));
 
     const enriched = reels.map((r) => {
-      const rawPack = r.seriesId?._id ? packBySeries.get(String(r.seriesId._id)) : null;
+      const rawPack = r.episodeId ? packByEpisode.get(String(r.episodeId)) : null;
       let promptPack = null;
       if (rawPack) {
         const isOwner = req.user && String(rawPack.creatorId) === String(req.user._id);
@@ -160,17 +168,15 @@ router.get('/', optionalAuth, async (req, res) => {
           aiTools: rawPack.aiTools,
           previewText: rawPack.previewText,
           priceMinor: rawPack.priceMinor,
-          promoCoinsCost:
-            rawPack.priceMinor === 0 ? 0 : Math.max(10, Math.round(rawPack.priceMinor / 500)),
           unlocked,
           ...(unlocked
             ? {
-                fullPromptText: rawPack.fullPromptText,
-                negativePrompt: rawPack.negativePrompt,
-                characterSeed: rawPack.characterSeed,
-                cameraSettings: rawPack.cameraSettings,
-                audioCue: rawPack.audioCue,
-              }
+              fullPromptText: rawPack.fullPromptText,
+              negativePrompt: rawPack.negativePrompt,
+              characterSeed: rawPack.characterSeed,
+              cameraSettings: rawPack.cameraSettings,
+              audioCue: rawPack.audioCue,
+            }
             : {}),
         };
       }
@@ -181,9 +187,9 @@ router.get('/', optionalAuth, async (req, res) => {
       };
     });
 
-    return res.json({ reels: enriched });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load reels' });
+    return res.json({ reels: enriched, pagination: pageInfo(paging, total) });
+  } catch (err) {
+    return fail(res, err, 'Failed to load reels');
   }
 });
 
@@ -192,8 +198,8 @@ router.post('/:id/view', viewRateLimit, async (req, res) => {
   try {
     await ReelItem.updateOne({ _id: req.params.id }, { $inc: { viewsCount: 1 } });
     return res.json({ ok: true });
-  } catch {
-    return res.status(500).json({ error: 'Failed to track reel view' });
+  } catch (err) {
+    return fail(res, err, 'Failed to track reel view');
   }
 });
 
@@ -281,7 +287,7 @@ router.post('/:id/engage', requireAuth, async (req, res) => {
         : {}),
     };
 
-    const updatedUser = await User.findByIdAndUpdate(req.user._id, userUpdate, { new: true })
+    const updatedUser = await User.findByIdAndUpdate(req.user._id, userUpdate, { returnDocument: 'after' })
       .select('viewerPoints dailyPointsEarned')
       .lean();
 
@@ -293,8 +299,7 @@ router.post('/:id/engage', requireAuth, async (req, res) => {
       dailyCap: DAILY_VIEWER_POINTS_CAP,
     });
   } catch (err) {
-    console.error('[reels engage]', err);
-    return res.status(500).json({ error: 'Failed to record engagement' });
+    return fail(res, err, 'Failed to record engagement');
   }
 });
 

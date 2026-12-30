@@ -3,6 +3,8 @@ import mongoose from 'mongoose';
 const reelItemSchema = new mongoose.Schema(
   {
     seriesId: { type: mongoose.Schema.Types.ObjectId, ref: 'Series', required: true, index: true },
+    // The video this reel is cut from. Its prompt can be bought from the reel.
+    episodeId: { type: mongoose.Schema.Types.ObjectId, ref: 'Episode', default: null },
     creatorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     title: { type: String, required: true, trim: true },
     caption: { type: String, default: '', trim: true },
@@ -17,5 +19,7 @@ const reelItemSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+reelItemSchema.index({ status: 1, createdAt: -1 });
 
 export const ReelItem = mongoose.model('ReelItem', reelItemSchema);

@@ -16,8 +16,13 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
-import { API_BASE, apiFetch, resolveMediaUrl } from '@/lib/api';
+import { apiFetch, resolveMediaUrl } from '@/lib/api';
+import { useIdempotencyKey } from '@/lib/hooks';
+import { loadRazorpay } from '@/lib/razorpay';
 import { useAuth } from '@/context/AuthContext';
+import { CoverImage } from '@/components/CoverImage';
+import { EmptyState } from '@/components/EmptyState';
+import { RowsSkeleton, Skeleton, TileRowSkeleton } from '@/components/Skeleton';
 
 interface AdvertiserAccount {
   _id: string;
@@ -65,6 +70,8 @@ const SCRATCH_PACKS = [
 
 export default function BusinessAdManagerPage() {
   const { user, token } = useAuth();
+  const topupKey = useIdempotencyKey();
+  const campaignKey = useIdempotencyKey();
   const [account, setAccount] = useState<AdvertiserAccount | null>(null);
   const [campaigns, setCampaigns] = useState<AdCampaignItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -144,13 +151,10 @@ export default function BusinessAdManagerPage() {
     try {
       const form = new FormData();
       form.append('file', file);
-      const res = await fetch(`${API_BASE}/api/ads/upload-creative`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-        body: form,
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Upload failed');
+      const data = await apiFetch<{ mediaUrl: string; mediaType: 'image' | 'video' }>(
+        '/api/ads/upload-creative',
+        { method: 'POST', token, body: form }
+      );
       setMediaUrl(data.mediaUrl);
       setMediaType(data.mediaType);
       setMessage('Ad creative uploaded! Check your Live Ad Card Preview.');
@@ -187,17 +191,6 @@ export default function BusinessAdManagerPage() {
     loadData();
   }, [loadData]);
 
-  const loadRazorpayScript = () =>
-    new Promise<boolean>((resolve) => {
-      if (typeof window === 'undefined') return resolve(false);
-      if ((window as unknown as { Razorpay?: unknown }).Razorpay) return resolve(true);
-      const script = document.createElement('script');
-      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-      script.onload = () => resolve(true);
-      script.onerror = () => resolve(false);
-      document.body.appendChild(script);
-    });
-
   const handleTopup = async (amountMinor: number) => {
     if (!token) return;
     setError('');
@@ -214,6 +207,7 @@ export default function BusinessAdManagerPage() {
       }>('/api/payments/razorpay/create-order', {
         method: 'POST',
         token,
+        idempotencyKey: topupKey.keyFor(`${amountMinor}:${businessName}:${targetCity}`),
         body: JSON.stringify({
           purpose: 'ad_wallet',
           amountMinor,
@@ -222,14 +216,10 @@ export default function BusinessAdManagerPage() {
         }),
       });
 
+      topupKey.settle();
+
       if (order.mode === 'live' && order.keyId) {
-        const loaded = await loadRazorpayScript();
-        if (!loaded) throw new Error('Could not load Razorpay Checkout');
-        const RazorpayCtor = (
-          window as unknown as {
-            Razorpay: new (opts: Record<string, unknown>) => { open: () => void };
-          }
-        ).Razorpay;
+        const RazorpayCtor = await loadRazorpay();
         const rzp = new RazorpayCtor({
           key: order.keyId,
           amount: order.amountMinor,
@@ -274,6 +264,7 @@ export default function BusinessAdManagerPage() {
         `Added ₹${(amountMinor / 100).toFixed(0)} via Razorpay (Demo Mode — add RAZORPAY_KEY_ID in .env to go live).`
       );
     } catch (err) {
+      topupKey.settleUnlessUnanswered(err);
       setError(err instanceof Error ? err.message : 'Top-up failed');
     }
   };
@@ -288,10 +279,7 @@ export default function BusinessAdManagerPage() {
     const bidMinor = isScratch ? 200 : 1000;
 
     try {
-      await apiFetch('/api/ads/campaigns', {
-        method: 'POST',
-        token,
-        body: JSON.stringify({
+      const body = JSON.stringify({
           businessName: businessName || account?.businessName,
           title:
             title ||
@@ -323,8 +311,14 @@ export default function BusinessAdManagerPage() {
                   : [],
               }
             : {}),
-        }),
       });
+      await apiFetch('/api/ads/campaigns', {
+        method: 'POST',
+        token,
+        idempotencyKey: campaignKey.keyFor(body),
+        body,
+      });
+      campaignKey.settle();
       setMessage('Campaign submitted for quick Admin review! It will go live once approved.');
       setTitle('');
       setHeadline('');
@@ -333,6 +327,7 @@ export default function BusinessAdManagerPage() {
       setMediaType('none');
       await loadData();
     } catch (err) {
+      campaignKey.settleUnlessUnanswered(err);
       setError(err instanceof Error ? err.message : 'Could not launch campaign');
     }
   };
@@ -340,14 +335,17 @@ export default function BusinessAdManagerPage() {
   const handleToggleStatus = async (c: AdCampaignItem) => {
     if (!token) return;
     const nextStatus = c.status === 'active' ? 'paused' : 'active';
+    const show = (status: AdCampaignItem['status']) =>
+      setCampaigns((prev) => prev.map((x) => (x._id === c._id ? { ...x, status } : x)));
+    show(nextStatus);
     try {
       await apiFetch(`/api/ads/campaigns/${c._id}/status`, {
         method: 'PATCH',
         token,
         body: JSON.stringify({ status: nextStatus }),
       });
-      await loadData();
     } catch (err) {
+      show(c.status);
       setError(err instanceof Error ? err.message : 'Could not update status');
     }
   };
@@ -841,11 +839,9 @@ export default function BusinessAdManagerPage() {
                   />
                 )}
                 {mediaUrl && mediaType !== 'video' && (
-                  <img
-                    src={resolveMediaUrl(mediaUrl)}
-                    alt="Ad creative preview"
-                    className="mt-3 aspect-video w-full rounded-xl border border-stoneBorder object-cover"
-                  />
+                  <div className="mt-3 aspect-video overflow-hidden rounded-xl border border-stoneBorder bg-sand">
+                    <CoverImage src={mediaUrl} alt="Ad creative preview" sizes="400px" />
+                  </div>
                 )}
                 <p className="mt-2 font-serif text-lg font-semibold text-ink">
                   {headline || 'Your Offer Headline Appears Here'}
@@ -874,10 +870,18 @@ export default function BusinessAdManagerPage() {
           {/* My Campaigns Table */}
           <section className="mt-8 rounded-2xl border border-stoneBorder bg-white p-6">
             <h2 className="font-serif text-xl font-semibold text-ink">My Ad Campaigns</h2>
-            {campaigns.length === 0 ? (
-              <p className="mt-3 text-sm text-inkMuted">
-                No campaigns yet. Top up ₹99+ and launch your first micro-budget ad above!
-              </p>
+            {loading && campaigns.length === 0 ? (
+              <div className="mt-4">
+                <RowsSkeleton count={3} label="Loading your campaigns" />
+              </div>
+            ) : campaigns.length === 0 ? (
+              <div className="mt-4">
+                <EmptyState
+                  icon={Megaphone}
+                  title="No campaigns yet"
+                  text="Top up ₹99 or more and launch your first ad with the form above."
+                />
+              </div>
             ) : (
               <div className="mt-4 overflow-x-auto">
                 <table className="w-full text-left text-sm">
@@ -976,9 +980,10 @@ export default function BusinessAdManagerPage() {
               </div>
 
               {analyticsLoading || !analyticsData ? (
-                <p className="py-8 text-center text-sm text-inkMuted">
-                  Loading campaign graphs &amp; demographics...
-                </p>
+                <div className="mt-5 space-y-4">
+                  <TileRowSkeleton label="Loading campaign numbers" />
+                  <Skeleton className="h-56 rounded-xl" />
+                </div>
               ) : (
                 <div className="mt-5 space-y-6">
                   {/* 6 KPI Cards */}

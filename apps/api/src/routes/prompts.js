@@ -1,133 +1,182 @@
 import express from 'express';
+import mongoose from 'mongoose';
+import { Episode } from '../models/Episode.js';
 import { PromptPack } from '../models/PromptPack.js';
 import { PromptPurchase } from '../models/PromptPurchase.js';
 import { Series } from '../models/Series.js';
 import { User } from '../models/User.js';
-import { CreatorLedger } from '../models/CreatorLedger.js';
+import { readPromptFields, savePromptForEpisode } from '../promptPacks.js';
+import { pageInfo, readPage } from '../lib/paging.js';
 import { optionalAuth, requireAuth, requireRole } from '../middleware/auth.js';
-import { logger } from '../config/logger.js';
-import {
-  computeCompleteness,
-  validatePrice,
-  promoCoinsCost,
-  buildPackFields,
-  projectPackForViewer,
-} from '../services/promptPackService.js';
+import { cached, invalidate } from '../lib/cache.js';
+import { fail } from '../lib/fail.js';
 
 const router = express.Router();
 
-// Creator: attach or update a Paid/Free Prompt Pack on their Series
+// Creator: add a prompt to one of their videos, or replace the one it has
 router.post('/', requireAuth, requireRole('creator', 'admin'), async (req, res) => {
   try {
-    const {
-      seriesId,
-      episodeId = null,
-      title,
-      aiTools = [],
-      previewText,
-      fullPromptText,
-      negativePrompt = '',
-      characterSeed = '',
-      cameraSettings = '',
-      audioCue = '',
-      priceMinor = 4900,
-    } = req.body || {};
-
-    if (!seriesId || !title || !previewText || !fullPromptText) {
-      return res.status(400).json({
-        error: 'seriesId, title, previewText, and fullPromptText are required.',
-      });
+    if (req.user.role === 'creator' && req.user.creatorStatus !== 'approved') {
+      return res
+        .status(403)
+        .json({ error: 'Your creator account must be approved before you can sell prompts.' });
     }
+    const { fields, error } = readPromptFields(req.body);
+    if (error) return res.status(400).json({ error });
 
-    const series = await Series.findById(seriesId).lean();
-    if (!series) {
-      return res.status(404).json({ error: 'Series not found' });
-    }
+    const { episodeId } = req.body;
+    const episode = mongoose.isValidObjectId(episodeId) ? await Episode.findById(episodeId).lean() : null;
+    if (!episode) return res.status(404).json({ error: 'Choose the video this prompt belongs to.' });
+    const series = await Series.findById(episode.seriesId).lean();
+    if (!series) return res.status(404).json({ error: 'Series not found' });
     if (req.user.role !== 'admin' && String(series.creatorId) !== String(req.user._id)) {
-      return res.status(403).json({ error: 'You can only attach prompt packs to your own series' });
+      return res.status(403).json({ error: 'You can only add prompts to your own videos' });
     }
 
-    const priceError = validatePrice(priceMinor);
-    if (priceError) {
-      return res.status(400).json({ error: priceError });
-    }
-
-    const completeness = computeCompleteness({
-      fullPromptText,
-      negativePrompt,
-      characterSeed,
-      cameraSettings,
-      audioCue,
-    });
-    if (completeness < 60) {
-      return res.status(400).json({
-        error:
-          'Please include a detailed Scene Prompt (40+ chars) and at least Camera/Seed or Negative Prompt details.',
-      });
-    }
-
-    const pack = await PromptPack.findOneAndUpdate(
-      { seriesId: series._id, creatorId: series.creatorId, status: 'active' },
-      {
-        $set: buildPackFields({
-          episodeId,
-          title,
-          aiTools,
-          previewText,
-          fullPromptText,
-          negativePrompt,
-          characterSeed,
-          cameraSettings,
-          audioCue,
-          priceMinor,
-        }),
-      },
-      { upsert: true, new: true }
-    ).lean();
-
-    return res.status(201).json({ pack, completeness });
+    const pack = await savePromptForEpisode(series, episode, fields);
+    await invalidate('prompts');
+    return res.status(201).json({ pack });
   } catch (err) {
-    logger.error({ err }, '[prompts] create failed');
-    return res.status(500).json({ error: 'Failed to save prompt pack' });
+    if (err?.code === 11000) {
+      return res.status(409).json({ error: 'This prompt was just updated. Please try again.' });
+    }
+    return fail(res, err, 'Failed to save the prompt');
   }
 });
 
-// Public / Authenticated: get Prompt Pack for a series (strictly redact full prompt unless entitled!)
+// Public: the prompt store. Never includes the paid prompt itself.
+router.get('/', async (req, res) => {
+  try {
+    const paging = readPage(req.query, { limit: 24, max: 100 });
+    const result = await cached('prompts', `${paging.page}:${paging.limit}`, 60, async () => {
+      // Approval is checked in the query, so every page is full and the total is right.
+      const [found] = await PromptPack.aggregate([
+        { $match: { status: 'active' } },
+        { $sort: { salesCount: -1, createdAt: -1, _id: -1 } },
+        {
+          $lookup: {
+            from: Series.collection.name,
+            localField: 'seriesId',
+            foreignField: '_id',
+            pipeline: [
+              { $match: { status: 'approved' } },
+              { $project: { title: 1, slug: 1, coverUrl: 1, genre: 1, status: 1 } },
+            ],
+            as: 'seriesId',
+          },
+        },
+        { $unwind: '$seriesId' },
+        {
+          $lookup: {
+            from: Episode.collection.name,
+            localField: 'episodeId',
+            foreignField: '_id',
+            pipeline: [{ $project: { title: 1, seasonNumber: 1, episodeNumber: 1, thumbnailUrl: 1 } }],
+            as: 'episodeId',
+          },
+        },
+        { $unwind: '$episodeId' },
+        {
+          $project: {
+            title: 1,
+            aiTools: 1,
+            previewText: 1,
+            priceMinor: 1,
+            salesCount: 1,
+            seriesId: 1,
+            episodeId: 1,
+            creatorId: 1,
+          },
+        },
+        {
+          $facet: {
+            packs: [{ $skip: paging.skip }, { $limit: paging.limit }],
+            total: [{ $count: 'n' }],
+          },
+        },
+      ]);
+      await User.populate(found.packs, { path: 'creatorId', select: 'name creatorChannelName', model: User });
+      return { packs: found.packs, pagination: pageInfo(paging, found.total[0]?.n || 0) };
+    });
+    return res.json(result);
+  } catch (err) {
+    return fail(res, err, 'Failed to load the prompt store');
+  }
+});
+
+// Creator (own packs) or admin: take a pack off sale. Buyers keep what they bought.
+router.post('/:id/archive', requireAuth, requireRole('creator', 'admin'), async (req, res) => {
+  try {
+    const filter = { _id: req.params.id };
+    if (req.user.role !== 'admin') filter.creatorId = req.user._id;
+    const pack = await PromptPack.findOneAndUpdate(filter, { $set: { status: 'archived' } }).lean();
+    if (!pack) return res.status(404).json({ error: 'Prompt pack not found' });
+    await invalidate('prompts');
+    return res.json({ ok: true });
+  } catch (err) {
+    return fail(res, err, 'Could not remove the prompt pack');
+  }
+});
+
+// Public / Authenticated: get the prompts of a series' videos (strictly redact full prompt unless entitled!)
 router.get('/series/:seriesId', optionalAuth, async (req, res) => {
   try {
-    const packs = await PromptPack.find({
-      seriesId: req.params.seriesId,
-      status: 'active',
-    })
+    const active = await PromptPack.find({ seriesId: req.params.seriesId, status: 'active' })
       .sort({ createdAt: -1 })
       .lean();
 
-    if (packs.length === 0) {
-      return res.json({ packs: [] });
-    }
-
-    let purchasedSet = new Set();
+    // A buyer keeps seeing the version they paid for, even after the creator replaces it.
+    const byEpisode = new Map(active.map((p) => [String(p.episodeId), p]));
+    const purchasedSet = new Set();
     if (req.user) {
-      const purchases = await PromptPurchase.find({
+      const ids = await PromptPurchase.distinct('promptPackId', {
         buyerUserId: req.user._id,
-        promptPackId: { $in: packs.map((p) => p._id) },
         status: 'completed',
-      })
-        .select('promptPackId')
+      });
+      const bought = await PromptPack.find({ _id: { $in: ids }, seriesId: req.params.seriesId })
+        .sort({ createdAt: 1 })
         .lean();
-      purchasedSet = new Set(purchases.map((p) => String(p.promptPackId)));
+      for (const p of bought) {
+        purchasedSet.add(String(p._id));
+        byEpisode.set(String(p.episodeId), p);
+      }
     }
+    const packs = [...byEpisode.values()];
 
-    const result = packs.map((p) =>
-      projectPackForViewer(p, {
-        isOwner: req.user && String(p.creatorId) === String(req.user._id),
-        purchasedSet,
-      })
-    );
+    const result = packs.map((p) => {
+      const isOwner = req.user && String(p.creatorId) === String(req.user._id);
+      const isFree = p.priceMinor === 0;
+      const unlocked = Boolean(isOwner || isFree || purchasedSet.has(String(p._id)));
+
+      const base = {
+        _id: p._id,
+        seriesId: p.seriesId,
+        episodeId: p.episodeId,
+        creatorId: p.creatorId,
+        title: p.title,
+        aiTools: p.aiTools,
+        previewText: p.previewText,
+        priceMinor: p.priceMinor,
+        salesCount: p.salesCount,
+        unlocked,
+      };
+
+      if (unlocked) {
+        return {
+          ...base,
+          fullPromptText: p.fullPromptText,
+          negativePrompt: p.negativePrompt,
+          characterSeed: p.characterSeed,
+          cameraSettings: p.cameraSettings,
+          audioCue: p.audioCue,
+        };
+      }
+      return base;
+    });
 
     return res.json({ packs: result });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load prompt packs' });
+  } catch (err) {
+    return fail(res, err, 'Failed to load prompt packs');
   }
 });
 
@@ -140,18 +189,21 @@ router.get('/my-purchases', requireAuth, async (req, res) => {
     })
       .populate({
         path: 'promptPackId',
-        populate: { path: 'seriesId', select: 'title slug' },
+        populate: [
+          { path: 'seriesId', select: 'title slug' },
+          { path: 'episodeId', select: 'title seasonNumber episodeNumber' },
+        ],
       })
       .sort({ createdAt: -1 })
       .lean();
 
     return res.json({ purchases });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load purchased prompts' });
+  } catch (err) {
+    return fail(res, err, 'Failed to load purchased prompts');
   }
 });
 
-// Mobile / Free unlock: unlock Prompt Pack with Promo Coins (or Free if priceMinor === 0)
+// Claim a free pack. The path keeps its old name because the web and mobile apps call it.
 router.post('/:id/unlock-coins', requireAuth, async (req, res) => {
   try {
     const pack = await PromptPack.findById(req.params.id).lean();
@@ -168,60 +220,26 @@ router.post('/:id/unlock-coins', requireAuth, async (req, res) => {
       return res.json({ unlocked: true, alreadyUnlocked: true, pack });
     }
 
-    const coinsCost = promoCoinsCost(pack.priceMinor);
-    if (coinsCost > 0) {
-      const debited = await User.findOneAndUpdate(
-        { _id: req.user._id, coinBalance: { $gte: coinsCost } },
-        { $inc: { coinBalance: -coinsCost } },
-        { new: true }
-      );
-      if (!debited) {
-        return res.status(402).json({
-          error: `You need ${coinsCost} Promo Coins to unlock this pack. Earn coins from Scratch Cards in Reels & Rewards!`,
-        });
-      }
+    // Coins are given away free, so a coin sale would leave the creator with nothing to withdraw.
+    if (pack.priceMinor !== 0) {
+      return res.status(402).json({ error: 'This prompt pack can only be bought with a payment.' });
     }
 
     const purchase = await PromptPurchase.create({
       buyerUserId: req.user._id,
       promptPackId: pack._id,
       creatorId: pack.creatorId,
-      paymentMethod: coinsCost === 0 ? 'free' : 'promo_coins',
+      paymentMethod: 'free',
       priceMinor: 0,
-      coinsSpent: coinsCost,
       status: 'completed',
       firstAccessedAt: new Date(),
     });
 
     await PromptPack.updateOne({ _id: pack._id }, { $inc: { salesCount: 1 } });
 
-    // Credit CreatorLedger if Promo Coins were used (80% of coin value = coinsCost * 40 paise)
-    if (coinsCost > 0 && String(pack.creatorId) !== String(req.user._id)) {
-      const creatorShare = coinsCost * 40;
-      await CreatorLedger.updateOne(
-        { idempotencyKey: `prompt_coin:${purchase._id}` },
-        {
-          $setOnInsert: {
-            entryGroupId: `grp_prompt_${purchase._id}`,
-            creatorId: pack.creatorId,
-            seriesId: pack.seriesId,
-            sourceChannel: 'prompt_sale',
-            direction: 'credit',
-            amountMinor: creatorShare,
-            status: 'pending',
-            availableAt: new Date(Date.now() + 7 * 86400000),
-            idempotencyKey: `prompt_coin:${purchase._id}`,
-            note: `Prompt pack unlock (${pack.title})`,
-          },
-        },
-        { upsert: true }
-      );
-    }
-
     return res.status(201).json({ unlocked: true, purchase, pack });
   } catch (err) {
-    logger.error({ err }, '[prompts] unlock-coins failed');
-    return res.status(500).json({ error: 'Could not unlock prompt pack' });
+    return fail(res, err, 'Could not unlock prompt pack');
   }
 });
 

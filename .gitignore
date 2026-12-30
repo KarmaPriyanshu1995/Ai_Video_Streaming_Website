@@ -21,6 +21,7 @@ build/
 # Local uploaded media
 apps/api/uploads/videos/*
 apps/api/uploads/covers/*
+apps/api/uploads/ads/*
 !apps/api/uploads/.gitkeep
 
 # OS & logs

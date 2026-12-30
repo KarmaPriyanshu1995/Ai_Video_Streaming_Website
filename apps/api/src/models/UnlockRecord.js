@@ -29,6 +29,7 @@ const unlockRecordSchema = new mongoose.Schema(
 );
 
 unlockRecordSchema.index({ userId: 1, episodeId: 1 }, { unique: true });
+unlockRecordSchema.index({ seriesId: 1 });
 unlockRecordSchema.index({ transactionId: 1 }, { unique: true, sparse: true });
 
 export const UnlockRecord = mongoose.model('UnlockRecord', unlockRecordSchema);

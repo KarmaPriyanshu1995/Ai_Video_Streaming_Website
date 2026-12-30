@@ -41,6 +41,9 @@ const seriesSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+seriesSchema.index({ status: 1, featured: -1, createdAt: -1 });
+seriesSchema.index({ status: 1, totalViews: -1 });
+seriesSchema.index({ creatorId: 1, createdAt: -1 });
 seriesSchema.index(
   { title: 'text', synopsis: 'text', tags: 'text' },
   { language_override: 'textLanguageOverride' }

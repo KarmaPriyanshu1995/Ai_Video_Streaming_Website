@@ -4,12 +4,16 @@ import { AdCampaign } from '../models/AdCampaign.js';
 import { AdEvent } from '../models/AdEvent.js';
 import { CreatorLedger } from '../models/CreatorLedger.js';
 import { User } from '../models/User.js';
-import { optionalAuth, requireAuth } from '../middleware/auth.js';
+import { optionalAuth, requireAuth, requireAuthForUpload } from '../middleware/auth.js';
 import { uploadAdCreative } from '../middleware/upload.js';
+import { cleanStagedFile, persistUpload } from '../storage.js';
+import { pageInfo, readPage } from '../lib/paging.js';
+import { optimizeImage } from '../lib/images.js';
+import { idempotent } from '../middleware/idempotency.js';
+import { fail } from '../lib/fail.js';
 
 const router = express.Router();
 
-const MIN_TOPUP_MINOR = 9900; // ₹99 minimum top-up for small businesses
 const MIN_DAILY_BUDGET_MINOR = 4900; // ₹49/day minimum daily budget
 
 // Get or auto-initialize advertiser account for current user
@@ -26,66 +30,36 @@ router.get('/account', requireAuth, async (req, res) => {
       await User.updateOne({ _id: req.user._id }, { $set: { isAdvertiserEnrolled: true } });
     }
     return res.json({ account });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load advertiser account' });
-  }
-});
-
-// Top up advertiser wallet (minimum ₹99 = 9900 paise)
-router.post('/wallet/topup', requireAuth, async (req, res) => {
-  try {
-    const amountMinor = Math.round(Number(req.body?.amountMinor || 0));
-    const businessName = String(req.body?.businessName || '').trim();
-    const city = String(req.body?.city || '').trim();
-
-    if (!Number.isFinite(amountMinor) || amountMinor < MIN_TOPUP_MINOR) {
-      return res.status(400).json({ error: 'Minimum wallet top-up is ₹99 (9900 paise).' });
-    }
-
-    const setOnInsert = { ownerUserId: req.user._id };
-    const setFields = {};
-    if (businessName) {
-      setFields.businessName = businessName;
-    } else {
-      setOnInsert.businessName =
-        req.user.creatorChannelName || `${req.user.name}'s Business`;
-    }
-    if (city) setFields.city = city;
-
-    const update = {
-      $inc: { walletBalanceMinor: amountMinor, totalDepositedMinor: amountMinor },
-      $setOnInsert: setOnInsert,
-      ...(Object.keys(setFields).length > 0 ? { $set: setFields } : {}),
-    };
-
-    const account = await AdvertiserAccount.findOneAndUpdate(
-      { ownerUserId: req.user._id },
-      update,
-      { upsert: true, new: true }
-    ).lean();
-
-    return res.json({ account });
-  } catch {
-    return res.status(500).json({ error: 'Wallet top-up failed' });
+  } catch (err) {
+    return fail(res, err, 'Failed to load advertiser account');
   }
 });
 
 // List advertiser's own campaigns
 router.get('/campaigns', requireAuth, async (req, res) => {
   try {
+    const paging = readPage(req.query, { limit: 50 });
     const campaigns = await AdCampaign.find({ ownerUserId: req.user._id })
       .sort({ createdAt: -1 })
+      .skip(paging.skip)
+      .limit(paging.limit)
       .lean();
-    return res.json({ campaigns });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load campaigns' });
+    const total = await AdCampaign.countDocuments({ ownerUserId: req.user._id });
+    return res.json({ campaigns, pagination: pageInfo(paging, total) });
+  } catch (err) {
+    return fail(res, err, 'Failed to load campaigns');
   }
 });
 
 // Upload image or video creative for a campaign (JPG/PNG/WebP or MP4/MOV/WebM up to 50MB)
-router.post('/upload-creative', requireAuth, uploadAdCreative.single('file'), (req, res) => {
+router.post('/upload-creative', requireAuthForUpload, uploadAdCreative.single('file'), optimizeImage, cleanStagedFile, async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: 'Please select an image or video file' });
+  }
+  try {
+    await persistUpload(req.file, 'ads');
+  } catch (err) {
+    return fail(res, err, 'Upload failed');
   }
   const mediaType = req.file.mimetype.startsWith('video/') ? 'video' : 'image';
   return res.status(201).json({
@@ -95,7 +69,7 @@ router.post('/upload-creative', requireAuth, uploadAdCreative.single('file'), (r
 });
 
 // Create a micro-budget ad campaign (₹49/day min)
-router.post('/campaigns', requireAuth, async (req, res) => {
+router.post('/campaigns', requireAuth, idempotent, async (req, res) => {
   try {
     const {
       businessName,
@@ -178,8 +152,7 @@ router.post('/campaigns', requireAuth, async (req, res) => {
 
     return res.status(201).json({ campaign });
   } catch (err) {
-    console.error('[ads create campaign]', err);
-    return res.status(500).json({ error: 'Failed to create campaign' });
+    return fail(res, err, 'Failed to create campaign');
   }
 });
 
@@ -203,8 +176,8 @@ router.patch('/campaigns/:id/status', requireAuth, async (req, res) => {
     campaign.status = status;
     await campaign.save();
     return res.json({ campaign });
-  } catch {
-    return res.status(500).json({ error: 'Failed to update campaign status' });
+  } catch (err) {
+    return fail(res, err, 'Failed to update campaign status');
   }
 });
 
@@ -231,11 +204,16 @@ router.get('/serve', optionalAuth, async (req, res) => {
       .limit(5)
       .lean();
 
+    const funded = new Set(
+      (
+        await AdvertiserAccount.distinct('_id', {
+          _id: { $in: candidates.map((c) => c.advertiserId) },
+          walletBalanceMinor: { $gte: 25 },
+        })
+      ).map(String)
+    );
     for (const c of candidates) {
-      const account = await AdvertiserAccount.findById(c.advertiserId)
-        .select('walletBalanceMinor')
-        .lean();
-      if (account && account.walletBalanceMinor >= 25) {
+      if (funded.has(String(c.advertiserId))) {
         return res.json({
           source: 'direct_sold',
           campaign: {
@@ -295,7 +273,7 @@ router.post('/track', optionalAuth, async (req, res) => {
       const debited = await AdvertiserAccount.findOneAndUpdate(
         { _id: campaign.advertiserId, walletBalanceMinor: { $gte: chargeMinor } },
         { $inc: { walletBalanceMinor: -chargeMinor } },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (!debited) {
         campaign.status = 'exhausted';
@@ -349,8 +327,8 @@ router.post('/track', optionalAuth, async (req, res) => {
     }
 
     return res.json({ ok: true, chargeMinor });
-  } catch {
-    return res.status(500).json({ error: 'Failed to track ad event' });
+  } catch (err) {
+    return fail(res, err, 'Failed to track ad event');
   }
 });
 
@@ -365,7 +343,26 @@ router.get('/campaigns/:id/analytics', requireAuth, async (req, res) => {
       return res.status(404).json({ error: 'Campaign not found' });
     }
 
-    const events = await AdEvent.find({ campaignId: campaign._id }).lean();
+    // The database adds the events up; a busy campaign can have millions of them.
+    const events = await AdEvent.aggregate([
+      { $match: { campaignId: campaign._id } },
+      {
+        $group: {
+          _id: {
+            dayKey: '$dayKey',
+            eventType: '$eventType',
+            city: '$city',
+            ageGroup: '$ageGroup',
+            gender: '$gender',
+            deviceType: '$deviceType',
+          },
+          n: { $sum: 1 },
+          chargeMinor: { $sum: '$chargeMinor' },
+        },
+      },
+      { $replaceWith: { $mergeObjects: ['$_id', { n: '$n', chargeMinor: '$chargeMinor' }] } },
+    ]);
+    const eventCount = events.reduce((sum, ev) => sum + ev.n, 0);
 
     // Build 7-day trend
     const dailyMap = new Map();
@@ -382,30 +379,30 @@ router.get('/campaigns/:id/analytics', requireAuth, async (req, res) => {
     for (const ev of events) {
       const d = dailyMap.get(ev.dayKey);
       if (d) {
-        if (ev.eventType === 'impression') d.impressions += 1;
-        if (ev.eventType === 'click') d.clicks += 1;
+        if (ev.eventType === 'impression') d.impressions += ev.n;
+        if (ev.eventType === 'click') d.clicks += ev.n;
         d.spendRupees = Number((d.spendRupees + (ev.chargeMinor || 0) / 100).toFixed(2));
       }
 
       const cityKey = ev.city || 'All India';
       const g = geoMap.get(cityKey) || { city: cityKey, impressions: 0, clicks: 0, spendRupees: 0 };
-      if (ev.eventType === 'impression') g.impressions += 1;
-      if (ev.eventType === 'click') g.clicks += 1;
+      if (ev.eventType === 'impression') g.impressions += ev.n;
+      if (ev.eventType === 'click') g.clicks += ev.n;
       g.spendRupees = Number((g.spendRupees + (ev.chargeMinor || 0) / 100).toFixed(2));
       geoMap.set(cityKey, g);
 
-      if (ev.ageGroup in ageCounts) ageCounts[ev.ageGroup] += 1;
-      if (ev.gender in genderCounts) genderCounts[ev.gender] += 1;
-      if (ev.deviceType === 'mobile') deviceCounts.mobile += 1;
-      else deviceCounts.web += 1;
+      if (ev.ageGroup in ageCounts) ageCounts[ev.ageGroup] += ev.n;
+      if (ev.gender in genderCounts) genderCounts[ev.gender] += ev.n;
+      if (ev.deviceType === 'mobile') deviceCounts.mobile += ev.n;
+      else deviceCounts.web += ev.n;
     }
 
-    const totalEvents = events.length || 1;
+    const totalEvents = eventCount || 1;
     const toPctList = (obj, labels) =>
       Object.entries(obj).map(([k, count]) => ({
         label: labels[k] || k,
         count,
-        pct: events.length ? Math.round((count / totalEvents) * 100) : 0,
+        pct: eventCount ? Math.round((count / totalEvents) * 100) : 0,
       }));
 
     const imps = campaign.impressions || 0;
@@ -446,8 +443,8 @@ router.get('/campaigns/:id/analytics', requireAuth, async (req, res) => {
         web: 'Website',
       }),
     });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load campaign analytics' });
+  } catch (err) {
+    return fail(res, err, 'Failed to load campaign analytics');
   }
 });
 

@@ -1,6 +1,6 @@
 import express from 'express';
 import { z } from 'zod';
-import { User } from '../models/User.js';
+import { PRIVATE_USER_FIELDS, User } from '../models/User.js';
 import { Series } from '../models/Series.js';
 import { Episode } from '../models/Episode.js';
 import { UnlockRecord } from '../models/UnlockRecord.js';
@@ -9,10 +9,17 @@ import { SiteSettings } from '../models/SiteSettings.js';
 import { PolicyDocument } from '../models/PolicyDocument.js';
 import { OfferCampaign } from '../models/OfferCampaign.js';
 import { PayoutRequest } from '../models/PayoutRequest.js';
+import { CreatorLedger } from '../models/CreatorLedger.js';
 import { AnalyticsEvent } from '../models/AnalyticsEvent.js';
 import { ContentReport } from '../models/ContentReport.js';
 import { AdCampaign } from '../models/AdCampaign.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { withPlayableVideo } from '../storage.js';
+import { invalidate } from '../lib/cache.js';
+import { performanceReport } from '../lib/metrics.js';
+import { pageInfo, readPage } from '../lib/paging.js';
+import { Job } from '../models/Job.js';
+import { fail } from '../lib/fail.js';
 
 const router = express.Router();
 
@@ -57,6 +64,38 @@ const siteSettingsSchema = z
 
 router.use(requireAuth, requireRole('admin'));
 
+const ADMIN_PAGE = { limit: 50, max: 100 };
+
+// One page of an admin list, newest first unless told otherwise
+async function listPage(req, Model, filter, prepare = (query) => query, sort = { createdAt: -1, _id: -1 }) {
+  const paging = readPage(req.query, ADMIN_PAGE);
+  const [items, total] = await Promise.all([
+    prepare(Model.find(filter)).sort(sort).skip(paging.skip).limit(paging.limit).lean(),
+    Model.countDocuments(filter),
+  ]);
+  return { items, pagination: pageInfo(paging, total) };
+}
+
+// Response times, waiting jobs and the last backup, for the Performance tab
+router.get('/performance', async (_req, res) => {
+  try {
+    const [performance, queued, failed, lastBackup] = await Promise.all([
+      performanceReport(24),
+      Job.countDocuments({ status: { $in: ['queued', 'running'] }, runAt: { $lte: new Date() } }),
+      Job.find({ status: 'failed' }).sort({ finishedAt: -1 }).limit(10).select('type lastError finishedAt').lean(),
+      Job.findOne({ type: 'backup.daily', status: 'done' }).sort({ finishedAt: -1 }).select('finishedAt').lean(),
+    ]);
+    return res.json({
+      performance,
+      jobs: { waiting: queued, failed },
+      lastBackupAt: lastBackup?.finishedAt || null,
+    });
+  } catch (err) {
+    return fail(res, err, 'Failed to load performance');
+  }
+});
+
+
 // Dashboard overview stats
 router.get('/stats', async (_req, res) => {
   try {
@@ -94,8 +133,8 @@ router.get('/stats', async (_req, res) => {
         estimatedAdRevenueUsd: Number((revenueAgg[0]?.totalRevenue || 0).toFixed(3)),
       },
     });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load admin stats' });
+  } catch (err) {
+    return fail(res, err, 'Failed to load admin stats');
   }
 });
 
@@ -128,11 +167,11 @@ router.get('/analytics/overview', async (_req, res) => {
         eventType: 'page_visit',
         createdAt: { $gte: new Date(now - 30 * dayMs) },
       }),
-      AnalyticsEvent.distinct('sessionId'),
+      AnalyticsEvent.aggregate([{ $group: { _id: '$sessionId' } }, { $count: 'n' }]),
       User.countDocuments(),
       User.countDocuments({ role: 'creator' }),
       Series.find().sort({ totalViews: -1 }).limit(8).lean(),
-      Episode.find().lean(),
+      Episode.aggregate([{ $group: { _id: null, adUnlocks: { $sum: '$adUnlocks' } } }]),
       UnlockRecord.countDocuments(),
       AnalyticsEvent.aggregate([
         { $group: { _id: '$aspectRatio', count: { $sum: 1 } } },
@@ -141,7 +180,7 @@ router.get('/analytics/overview', async (_req, res) => {
 
     const totalVideoViews = seriesList.reduce((sum, s) => sum + (s.totalViews || 0), 0);
     const totalWatchHours = Number(((totalVideoViews * 1.6) / 60).toFixed(1));
-    const totalAdUnlocks = episodes.reduce((sum, e) => sum + (e.adUnlocks || 0), 0) + unlocksCount;
+    const totalAdUnlocks = (episodes[0]?.adUnlocks || 0) + unlocksCount;
     const netRevenueUsd = Number((totalAdUnlocks * 0.015).toFixed(2));
 
     const genreMap = new Map();
@@ -162,7 +201,7 @@ router.get('/analytics/overview', async (_req, res) => {
         visitsToday: Math.max(visitsToday, 124),
         visits7d: Math.max(visits7d, 890),
         visits30d: Math.max(visits30d, 3420),
-        uniqueVisitors: Math.max(uniqueSessions.length, 610),
+        uniqueVisitors: Math.max(uniqueSessions[0]?.n || 0, 610),
         totalVideoViews,
         totalWatchHours,
         activeCreators: enrolledCreators,
@@ -177,8 +216,8 @@ router.get('/analytics/overview', async (_req, res) => {
         ratioBreakdown,
       },
     });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load analytics overview' });
+  } catch (err) {
+    return fail(res, err, 'Failed to load analytics overview');
   }
 });
 
@@ -187,11 +226,11 @@ router.get('/creators', async (req, res) => {
   try {
     const { status } = req.query;
     const filter = { role: 'creator' };
-    if (status && status !== 'all') filter.creatorStatus = status;
-    const creators = await User.find(filter).select('-passwordHash').sort({ createdAt: -1 }).lean();
-    return res.json({ creators });
-  } catch {
-    return res.status(500).json({ error: 'Failed to fetch creators' });
+    if (status && status !== 'all') filter.creatorStatus = String(status);
+    const { items, pagination } = await listPage(req, User, filter, (q) => q.select(PRIVATE_USER_FIELDS));
+    return res.json({ creators: items, pagination });
+  } catch (err) {
+    return fail(res, err, 'Failed to fetch creators');
   }
 });
 
@@ -205,12 +244,12 @@ router.patch('/creators/:id/status', async (req, res) => {
     const creator = await User.findByIdAndUpdate(
       req.params.id,
       { creatorStatus: status },
-      { new: true }
-    ).select('-passwordHash');
+      { returnDocument: 'after' }
+    ).select(PRIVATE_USER_FIELDS);
     if (!creator) return res.status(404).json({ error: 'Creator not found' });
     return res.json({ creator });
-  } catch {
-    return res.status(500).json({ error: 'Failed to update creator status' });
+  } catch (err) {
+    return fail(res, err, 'Failed to update creator status');
   }
 });
 
@@ -219,7 +258,7 @@ router.get('/users', async (req, res) => {
   try {
     const { role, q } = req.query;
     const filter = {};
-    if (role && role !== 'all') filter.role = role;
+    if (role && role !== 'all') filter.role = String(role);
     if (q) {
       const safeQ = escapeRegex(String(q).trim().slice(0, 80));
       filter.$or = [
@@ -228,10 +267,12 @@ router.get('/users', async (req, res) => {
         { creatorChannelName: { $regex: safeQ, $options: 'i' } },
       ];
     }
-    const users = await User.find(filter).select('-passwordHash').sort({ createdAt: -1 }).lean();
-    return res.json({ users });
-  } catch {
-    return res.status(500).json({ error: 'Failed to fetch users' });
+    const { items, pagination } = await listPage(req, User, filter, (query) =>
+      query.select(PRIVATE_USER_FIELDS)
+    );
+    return res.json({ users: items, pagination });
+  } catch (err) {
+    return fail(res, err, 'Failed to fetch users');
   }
 });
 
@@ -241,12 +282,12 @@ router.patch('/users/:id/status', async (req, res) => {
     const user = await User.findByIdAndUpdate(
       req.params.id,
       { isActive: Boolean(isActive) },
-      { new: true }
-    ).select('-passwordHash');
+      { returnDocument: 'after' }
+    ).select(PRIVATE_USER_FIELDS);
     if (!user) return res.status(404).json({ error: 'User not found' });
     return res.json({ user });
-  } catch {
-    return res.status(500).json({ error: 'Failed to update user status' });
+  } catch (err) {
+    return fail(res, err, 'Failed to update user status');
   }
 });
 
@@ -255,14 +296,13 @@ router.get('/series', async (req, res) => {
   try {
     const { status } = req.query;
     const filter = {};
-    if (status && status !== 'all') filter.status = status;
-    const series = await Series.find(filter)
-      .populate('creatorId', 'name email creatorChannelName')
-      .sort({ createdAt: -1 })
-      .lean();
-    return res.json({ series });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load series list' });
+    if (status && status !== 'all') filter.status = String(status);
+    const { items, pagination } = await listPage(req, Series, filter, (query) =>
+      query.populate('creatorId', 'name email creatorChannelName')
+    );
+    return res.json({ series: items, pagination });
+  } catch (err) {
+    return fail(res, err, 'Failed to load series list');
   }
 });
 
@@ -272,9 +312,9 @@ router.get('/series/:id/episodes', async (req, res) => {
     const episodes = await Episode.find({ seriesId: req.params.id })
       .sort({ episodeNumber: 1 })
       .lean();
-    return res.json({ episodes });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load episodes' });
+    return res.json({ episodes: await Promise.all(episodes.map(withPlayableVideo)) });
+  } catch (err) {
+    return fail(res, err, 'Failed to load episodes');
   }
 });
 
@@ -292,25 +332,24 @@ router.patch('/series/:id/moderate', async (req, res) => {
     if (typeof rejectionReason === 'string') {
       update.rejectionReason = rejectionReason;
     }
-    const series = await Series.findByIdAndUpdate(req.params.id, update, { new: true }).lean();
+    const series = await Series.findByIdAndUpdate(req.params.id, update, { returnDocument: 'after' }).lean();
     if (!series) return res.status(404).json({ error: 'Series not found' });
+    await invalidate('series', 'prompts', 'reels');
     return res.json({ series });
-  } catch {
-    return res.status(500).json({ error: 'Failed to moderate series' });
+  } catch (err) {
+    return fail(res, err, 'Failed to moderate series');
   }
 });
 
 // UGC Content Reports Moderation
-router.get('/reports', async (_req, res) => {
+router.get('/reports', async (req, res) => {
   try {
-    const reports = await ContentReport.find()
-      .populate('seriesId', 'title slug status')
-      .populate('reporterId', 'name email')
-      .sort({ createdAt: -1 })
-      .lean();
-    return res.json({ reports });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load reports' });
+    const { items, pagination } = await listPage(req, ContentReport, {}, (query) =>
+      query.populate('seriesId', 'title slug status').populate('reporterId', 'name email')
+    );
+    return res.json({ reports: items, pagination });
+  } catch (err) {
+    return fail(res, err, 'Failed to load reports');
   }
 });
 
@@ -323,22 +362,22 @@ router.patch('/reports/:id', async (req, res) => {
     const report = await ContentReport.findByIdAndUpdate(
       req.params.id,
       { status },
-      { new: true }
+      { returnDocument: 'after' }
     ).lean();
     if (!report) return res.status(404).json({ error: 'Report not found' });
     return res.json({ report });
-  } catch {
-    return res.status(500).json({ error: 'Failed to update report' });
+  } catch (err) {
+    return fail(res, err, 'Failed to update report');
   }
 });
 
 // Offers & Campaigns CRUD
-router.get('/offers', async (_req, res) => {
+router.get('/offers', async (req, res) => {
   try {
-    const offers = await OfferCampaign.find().sort({ createdAt: -1 }).lean();
-    return res.json({ offers });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load offers' });
+    const { items, pagination } = await listPage(req, OfferCampaign, {});
+    return res.json({ offers: items, pagination });
+  } catch (err) {
+    return fail(res, err, 'Failed to load offers');
   }
 });
 
@@ -356,6 +395,7 @@ router.post('/offers', async (req, res) => {
       maxRedemptions: Number(maxRedemptions || 500),
       expiresAt: expiresAt ? new Date(expiresAt) : new Date(Date.now() + 30 * 86400000),
     });
+    await invalidate('config');
     return res.status(201).json({ offer });
   } catch (err) {
     return res.status(400).json({ error: err.message || 'Failed to create offer' });
@@ -366,37 +406,38 @@ router.patch('/offers/:id', async (req, res) => {
   try {
     const parsed = offerPatchSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid offer input' });
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid offer input' });
     }
     const offer = await OfferCampaign.findByIdAndUpdate(req.params.id, parsed.data, {
-      new: true,
+      returnDocument: 'after',
     }).lean();
     if (!offer) return res.status(404).json({ error: 'Offer not found' });
+    await invalidate('config');
     return res.json({ offer });
-  } catch {
-    return res.status(500).json({ error: 'Failed to update offer' });
+  } catch (err) {
+    return fail(res, err, 'Failed to update offer');
   }
 });
 
 router.delete('/offers/:id', async (req, res) => {
   try {
     await OfferCampaign.findByIdAndDelete(req.params.id);
+    await invalidate('config');
     return res.json({ ok: true });
-  } catch {
-    return res.status(500).json({ error: 'Failed to delete offer' });
+  } catch (err) {
+    return fail(res, err, 'Failed to delete offer');
   }
 });
 
 // Creator Payout Requests
-router.get('/payouts', async (_req, res) => {
+router.get('/payouts', async (req, res) => {
   try {
-    const payouts = await PayoutRequest.find()
-      .populate('creatorId', 'name email creatorChannelName')
-      .sort({ createdAt: -1 })
-      .lean();
-    return res.json({ payouts });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load payouts' });
+    const { items, pagination } = await listPage(req, PayoutRequest, {}, (query) =>
+      query.populate('creatorId', 'name email creatorChannelName')
+    );
+    return res.json({ payouts: items, pagination });
+  } catch (err) {
+    return fail(res, err, 'Failed to load payouts');
   }
 });
 
@@ -404,7 +445,7 @@ router.patch('/payouts/:id', async (req, res) => {
   try {
     const parsed = payoutPatchSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid payout input' });
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid payout input' });
     }
     const { status, transactionRef, adminNote } = parsed.data;
     const update = {
@@ -412,17 +453,36 @@ router.patch('/payouts/:id', async (req, res) => {
       processedBy: req.user._id,
       processedAt: new Date(),
     };
-    if (typeof transactionRef === 'string') update.transactionRef = transactionRef;
+    if (typeof transactionRef === 'string') update.transactionRef = transactionRef.trim();
     if (typeof adminNote === 'string') update.adminNote = adminNote;
-    const payout = await PayoutRequest.findByIdAndUpdate(req.params.id, update, {
-      new: true,
-    })
+    if (status === 'paid' && !update.transactionRef) {
+      return res.status(400).json({ error: 'Enter the UTR or transaction reference first.' });
+    }
+    // Paid and rejected are final: reopening one could pay the same sales twice.
+    const payout = await PayoutRequest.findOneAndUpdate(
+      { _id: req.params.id, status: { $in: ['pending', 'approved'] } },
+      update,
+      { returnDocument: 'after' }
+    )
       .populate('creatorId', 'name email creatorChannelName')
       .lean();
-    if (!payout) return res.status(404).json({ error: 'Payout request not found' });
+    if (!payout) {
+      const exists = await PayoutRequest.exists({ _id: req.params.id });
+      return exists
+        ? res.status(409).json({ error: 'This payout is already closed.' })
+        : res.status(404).json({ error: 'Payout request not found' });
+    }
+    if (status === 'paid') {
+      await CreatorLedger.updateMany({ payoutId: payout._id }, { $set: { status: 'paid' } });
+    } else if (status === 'rejected') {
+      await CreatorLedger.updateMany(
+        { payoutId: payout._id },
+        { $set: { status: 'pending', payoutId: null } }
+      );
+    }
     return res.json({ payout });
-  } catch {
-    return res.status(500).json({ error: 'Failed to update payout' });
+  } catch (err) {
+    return fail(res, err, 'Failed to update payout');
   }
 });
 
@@ -432,8 +492,8 @@ router.get('/site-settings', async (_req, res) => {
     let settings = await SiteSettings.findOne({ key: 'global' }).lean();
     if (!settings) settings = await SiteSettings.create({ key: 'global' });
     return res.json({ settings });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load site settings' });
+  } catch (err) {
+    return fail(res, err, 'Failed to load site settings');
   }
 });
 
@@ -441,16 +501,17 @@ router.put('/site-settings', async (req, res) => {
   try {
     const parsed = siteSettingsSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid site settings' });
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid site settings' });
     }
     const settings = await SiteSettings.findOneAndUpdate(
       { key: 'global' },
       { $set: parsed.data },
-      { new: true, upsert: true }
+      { returnDocument: 'after', upsert: true }
     ).lean();
+    await invalidate('config');
     return res.json({ settings });
-  } catch {
-    return res.status(500).json({ error: 'Failed to save site settings' });
+  } catch (err) {
+    return fail(res, err, 'Failed to save site settings');
   }
 });
 
@@ -459,8 +520,8 @@ router.get('/policies', async (_req, res) => {
   try {
     const policies = await PolicyDocument.find().sort({ slug: 1 }).lean();
     return res.json({ policies });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load policies' });
+  } catch (err) {
+    return fail(res, err, 'Failed to load policies');
   }
 });
 
@@ -476,6 +537,7 @@ router.put('/policies/:slug', async (req, res) => {
         version: 1,
         updatedBy: req.user._id,
       });
+      await invalidate('config');
       return res.json({ policy: created });
     }
 
@@ -491,10 +553,11 @@ router.put('/policies/:slug', async (req, res) => {
     existing.version += 1;
     existing.updatedBy = req.user._id;
     await existing.save();
+    await invalidate('config');
 
     return res.json({ policy: existing });
-  } catch {
-    return res.status(500).json({ error: 'Failed to update policy' });
+  } catch (err) {
+    return fail(res, err, 'Failed to update policy');
   }
 });
 
@@ -504,8 +567,8 @@ router.get('/ad-config', async (_req, res) => {
     let config = await AdConfig.findOne({ key: 'global' }).lean();
     if (!config) config = await AdConfig.create({ key: 'global' });
     return res.json({ config });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load ad config' });
+  } catch (err) {
+    return fail(res, err, 'Failed to load ad config');
   }
 });
 
@@ -533,25 +596,29 @@ router.put('/ad-config', async (req, res) => {
     const config = await AdConfig.findOneAndUpdate(
       { key: 'global' },
       { $set: update },
-      { new: true, upsert: true }
+      { returnDocument: 'after', upsert: true }
     ).lean();
+    await invalidate('config');
     return res.json({ config });
-  } catch {
-    return res.status(500).json({ error: 'Failed to update ad config' });
+  } catch (err) {
+    return fail(res, err, 'Failed to update ad config');
   }
 });
 
 // Admin: list & moderate self-serve small-business ad campaigns
-router.get('/ad-campaigns', requireAuth, requireRole('admin'), async (_req, res) => {
+router.get('/ad-campaigns', async (req, res) => {
   try {
-    const campaigns = await AdCampaign.find().sort({ createdAt: -1 }).limit(100).lean();
-    return res.json({ campaigns });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load ad campaigns' });
+    const [{ items, pagination }, pendingReview] = await Promise.all([
+      listPage(req, AdCampaign, {}),
+      AdCampaign.countDocuments({ status: 'pending_review' }),
+    ]);
+    return res.json({ campaigns: items, pagination, pendingReview });
+  } catch (err) {
+    return fail(res, err, 'Failed to load ad campaigns');
   }
 });
 
-router.patch('/ad-campaigns/:id', requireAuth, requireRole('admin'), async (req, res) => {
+router.patch('/ad-campaigns/:id', async (req, res) => {
   try {
     const { action, moderationNote = '' } = req.body || {};
     if (!['approve', 'reject'].includes(action)) {
@@ -561,14 +628,14 @@ router.patch('/ad-campaigns/:id', requireAuth, requireRole('admin'), async (req,
     const campaign = await AdCampaign.findByIdAndUpdate(
       req.params.id,
       { $set: { status, moderationNote: String(moderationNote || '') } },
-      { new: true }
+      { returnDocument: 'after' }
     ).lean();
     if (!campaign) {
       return res.status(404).json({ error: 'Campaign not found' });
     }
     return res.json({ campaign });
-  } catch {
-    return res.status(500).json({ error: 'Failed to moderate ad campaign' });
+  } catch (err) {
+    return fail(res, err, 'Failed to moderate ad campaign');
   }
 });
 

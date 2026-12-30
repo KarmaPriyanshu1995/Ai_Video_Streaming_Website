@@ -3,9 +3,13 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Gift, Heart, MessageCircle, Play, Share2, Sparkles } from 'lucide-react';
+import { Film, Gift, Heart, MessageCircle, Play, Share2, Sparkles } from 'lucide-react';
 import { apiFetch, resolveMediaUrl } from '@/lib/api';
+import { buyPromptPack } from '@/lib/razorpay';
+import { usePagedList } from '@/lib/hooks';
 import { useAuth } from '@/context/AuthContext';
+import { EmptyState, LoadError, LoadMoreButton } from '@/components/EmptyState';
+import { LoadingRegion, Skeleton } from '@/components/Skeleton';
 
 interface ReelPromptPack {
   _id: string;
@@ -13,7 +17,6 @@ interface ReelPromptPack {
   aiTools: string[];
   previewText: string;
   priceMinor: number;
-  promoCoinsCost: number;
   unlocked: boolean;
   fullPromptText?: string;
   characterSeed?: string;
@@ -30,16 +33,16 @@ interface ReelItem {
   sharesCount: number;
   commentsCount: number;
   likedByMe?: boolean;
-  seriesId?: { _id: string; title: string; slug: string; genre?: string };
+  seriesId?: { _id: string; title: string; slug: string; genre?: string; coverUrl?: string };
   creatorId?: { _id: string; name: string; creatorChannelName?: string };
   promptPack?: ReelPromptPack | null;
 }
 
 export default function ReelsPage() {
   const router = useRouter();
-  const { user, token } = useAuth();
-  const [reels, setReels] = useState<ReelItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { user, token, loading: authLoading } = useAuth();
+  const feed = usePagedList<ReelItem>('/api/reels?limit=8', 'reels', token);
+  const { items: reels, setItems: setReels } = feed;
   const [viewerPoints, setViewerPoints] = useState<number>(0);
   const [toast, setToast] = useState('');
   const [commentReelId, setCommentReelId] = useState<string | null>(null);
@@ -49,29 +52,39 @@ export default function ReelsPage() {
   const [mountedAt] = useState(() => Date.now());
 
   useEffect(() => {
-    apiFetch<{ reels: ReelItem[] }>('/api/reels', { token })
-      .then((res) => setReels(res.reels || []))
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [token]);
-
-  useEffect(() => {
     if (!token) return;
     apiFetch<{ viewerPoints: number }>('/api/rewards/wallet', { token })
       .then((w) => setViewerPoints(w.viewerPoints || 0))
       .catch(() => {});
   }, [token]);
 
-  const handleEngage = async (
-    reel: ReelItem,
-    action: 'like' | 'share' | 'comment',
-    text = ''
-  ) => {
+  const handleEngage = async (reel: ReelItem, action: 'like' | 'share' | 'comment', text = '') => {
     if (!token) {
       setToast('Sign in to claim Viewer Points & save your progress!');
       router.push('/auth?redirect=/reels');
       return;
     }
+
+    // Show it as done right away; the server's answer confirms it or takes it back.
+    const countKey = {
+      like: 'likesCount',
+      share: 'sharesCount',
+      comment: 'commentsCount',
+    } as const;
+    const change = (by: 1 | -1) =>
+      setReels((prev) =>
+        prev.map((r) =>
+          r._id === reel._id
+            ? {
+                ...r,
+                [countKey[action]]: r[countKey[action]] + by,
+                ...(action === 'like' ? { likedByMe: by === 1 } : {}),
+              }
+            : r,
+        ),
+      );
+    if (action === 'like' && reel.likedByMe) return;
+    change(1);
 
     const watchMs = Math.max(3500, Date.now() - mountedAt);
     try {
@@ -87,21 +100,13 @@ export default function ReelsPage() {
       });
 
       setViewerPoints(res.viewerPoints);
-      setReels((prev) =>
-        prev.map((r) => {
-          if (r._id !== reel._id) return r;
-          if (action === 'like' && !res.alreadyEngaged) {
-            return { ...r, likesCount: r.likesCount + 1, likedByMe: true };
-          }
-          if (action === 'share' && !res.alreadyEngaged) {
-            return { ...r, sharesCount: r.sharesCount + 1 };
-          }
-          if (action === 'comment' && !res.alreadyEngaged) {
-            return { ...r, commentsCount: r.commentsCount + 1 };
-          }
-          return r;
-        })
-      );
+      if (res.alreadyEngaged) {
+        change(-1);
+        // The like itself stands: it was given earlier.
+        if (action === 'like') {
+          setReels((prev) => prev.map((r) => (r._id === reel._id ? { ...r, likedByMe: true } : r)));
+        }
+      }
 
       if (action === 'share' && navigator.share) {
         navigator
@@ -122,6 +127,7 @@ export default function ReelsPage() {
         setCommentText('');
       }
     } catch (err) {
+      change(-1);
       setToast(err instanceof Error ? err.message : 'Engagement failed');
     }
   };
@@ -154,19 +160,40 @@ export default function ReelsPage() {
         </div>
       )}
 
-      {loading ? (
-        <div className="h-[520px] animate-pulse rounded-3xl border border-stoneBorder bg-white" />
+      {feed.error ? (
+        <LoadError message={feed.error} onRetry={feed.reload} />
+      ) : authLoading || feed.loading ? (
+        <LoadingRegion label="Loading reels" className="space-y-6">
+          {[1, 2].map((n) => (
+            <div key={n} className="overflow-hidden rounded-3xl border border-stoneBorder bg-white">
+              <Skeleton className="h-[540px] rounded-none" />
+              <div className="p-5">
+                <Skeleton className="h-6 w-2/3" />
+                <Skeleton className="mt-3 h-4 w-full" />
+                <Skeleton className="mt-5 h-8 w-3/4" />
+              </div>
+            </div>
+          ))}
+        </LoadingRegion>
+      ) : reels.length === 0 ? (
+        <EmptyState
+          icon={Film}
+          title="No reels yet"
+          text="Short trailers will show up here as creators publish them."
+          action={{ label: 'Browse webseries', href: '/browse' }}
+        />
       ) : (
         <div className="space-y-6">
-          {reels.map((reel) => (
+          {reels.map((reel, index) => (
             <article
               key={reel._id}
               className="overflow-hidden rounded-3xl border border-stoneBorder bg-white shadow-xs"
             >
-              <div className="relative mx-auto aspect-[9/16] max-h-[540px] w-full bg-black">
+              <div className="relative h-[540px] w-full bg-black">
                 <video
                   src={resolveMediaUrl(reel.videoUrl)}
-                  poster={resolveMediaUrl(reel.posterUrl)}
+                  poster={resolveMediaUrl(reel.posterUrl || reel.seriesId?.coverUrl) || undefined}
+                  preload={index === 0 ? 'metadata' : 'none'}
                   controls
                   playsInline
                   loop
@@ -275,29 +302,21 @@ export default function ReelsPage() {
                                   token,
                                 });
                               } else {
-                                const { order } = await apiFetch<{
-                                  order: { razorpayOrderId: string };
-                                }>('/api/payments/razorpay/create-order', {
-                                  method: 'POST',
-                                  token,
-                                  body: JSON.stringify({
-                                    purpose: 'prompt_pack',
-                                    promptPackId: pack._id,
-                                    amountMinor: pack.priceMinor,
-                                  }),
-                                });
-                                await apiFetch('/api/payments/razorpay/verify', {
-                                  method: 'POST',
-                                  token,
-                                  body: JSON.stringify({
-                                    razorpay_order_id: order.razorpayOrderId,
-                                  }),
-                                });
+                                const paid = await buyPromptPack(pack, token, user);
+                                if (!paid) return;
                               }
-                              const refreshed = await apiFetch<{ reels: ReelItem[] }>('/api/reels', {
-                                token,
-                              });
-                              setReels(refreshed.reels || []);
+                              const { packs } = await apiFetch<{ packs: ReelPromptPack[] }>(
+                                `/api/prompts/series/${reel.seriesId?._id}`,
+                                { token },
+                              );
+                              const bought = packs.find((p) => p._id === pack._id);
+                              if (bought) {
+                                setReels((prev) =>
+                                  prev.map((r) =>
+                                    r._id === reel._id ? { ...r, promptPack: bought } : r,
+                                  ),
+                                );
+                              }
                               setToast('Director’s Prompt unlocked! You can copy it below.');
                             } catch (err) {
                               setToast(err instanceof Error ? err.message : 'Purchase failed');
@@ -334,6 +353,7 @@ export default function ReelsPage() {
                     <input
                       value={commentText}
                       onChange={(e) => setCommentText(e.target.value)}
+                      aria-label="Comment"
                       placeholder="Write a genuine comment (min 15 chars) for +10 pts..."
                       className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-xs text-ink"
                     />
@@ -348,6 +368,7 @@ export default function ReelsPage() {
               </div>
             </article>
           ))}
+          {feed.hasMore && <LoadMoreButton loading={feed.loadingMore} onClick={feed.loadMore} />}
         </div>
       )}
     </div>

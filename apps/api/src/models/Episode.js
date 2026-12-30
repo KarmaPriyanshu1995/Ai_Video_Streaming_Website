@@ -26,6 +26,8 @@ const episodeSchema = new mongoose.Schema(
     timerHours: { type: Number, default: 2 },
     views: { type: Number, default: 0 },
     adUnlocks: { type: Number, default: 0 },
+    // The publishing tool's own id for a video, so a retry never publishes it twice
+    sourceId: { type: String },
     status: {
       type: String,
       enum: ['pending', 'approved', 'rejected'],
@@ -36,5 +38,10 @@ const episodeSchema = new mongoose.Schema(
 );
 
 episodeSchema.index({ seriesId: 1, seasonNumber: 1, episodeNumber: 1 }, { unique: true });
+
+episodeSchema.index(
+  { sourceId: 1 },
+  { unique: true, partialFilterExpression: { sourceId: { $type: 'string' } } }
+);
 
 export const Episode = mongoose.model('Episode', episodeSchema);

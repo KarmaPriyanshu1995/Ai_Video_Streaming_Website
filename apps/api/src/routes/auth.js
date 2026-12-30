@@ -1,18 +1,33 @@
 import express from 'express';
-import bcrypt from 'bcryptjs';
+import crypto from 'node:crypto';
 import { z } from 'zod';
 import { User } from '../models/User.js';
 import { AdvertiserAccount } from '../models/AdvertiserAccount.js';
 import { UnlockRecord } from '../models/UnlockRecord.js';
 import { AnalyticsEvent } from '../models/AnalyticsEvent.js';
-import { requireAuth, signToken } from '../middleware/auth.js';
+import {
+  clearSessionCookie,
+  requireAuth,
+  setSessionCookie,
+  signToken,
+  signUploadToken,
+} from '../middleware/auth.js';
+import { env } from '../config/env.js';
+import { enqueue } from '../jobs/queue.js';
+import { isEmailConfigured } from '../lib/email.js';
+import { checkPassword, hashPassword } from '../lib/passwords.js';
+import { fail } from '../lib/fail.js';
 
 const router = express.Router();
+const MAX_CODE_TRIES = 5;
+
+const hashCode = (email, code) =>
+  crypto.createHmac('sha256', env.jwtSecret).update(`${email}:${code}`).digest('hex');
 
 const registerSchema = z.object({
   name: z.string().min(2).max(80),
   email: z.string().email(),
-  password: z.string().min(6).max(100),
+  password: z.string().min(8, 'Use at least 8 characters for the password').max(100),
   role: z.enum(['viewer', 'creator']).optional().default('viewer'),
   creatorChannelName: z.string().max(80).optional().default(''),
   creatorBio: z.string().max(400).optional().default(''),
@@ -26,7 +41,7 @@ router.post('/register', async (req, res) => {
       return res.status(409).json({ error: 'Email already registered' });
     }
 
-    const passwordHash = await bcrypt.hash(data.password, 10);
+    const passwordHash = await hashPassword(data.password);
     const isCreatorRequest = data.role === 'creator';
 
     const user = await User.create({
@@ -56,27 +71,30 @@ router.post('/register', async (req, res) => {
     });
   } catch (err) {
     if (err instanceof z.ZodError) {
-      return res.status(400).json({ error: err.errors[0]?.message || 'Invalid input' });
+      return res.status(400).json({ error: err.issues[0]?.message || 'Invalid input' });
     }
-    return res.status(500).json({ error: 'Registration failed' });
+    return fail(res, err, 'Registration failed');
   }
 });
 
 const loginSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(1),
+  password: z.string().min(1).max(200),
 });
 
 router.post('/login', async (req, res) => {
   try {
     const { email, password } = loginSchema.parse(req.body);
     const user = await User.findOne({ email }).select('+passwordHash');
-    if (!user || !user.isActive) {
+    const { ok, needsRehash } = await checkPassword(password, user?.passwordHash);
+    if (!ok || !user.isActive) {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
-    const ok = await bcrypt.compare(password, user.passwordHash);
-    if (!ok) {
-      return res.status(401).json({ error: 'Invalid credentials' });
+    if (needsRehash) {
+      await User.updateOne(
+        { _id: user._id, passwordHash: user.passwordHash },
+        { $set: { passwordHash: await hashPassword(password) } }
+      );
     }
     const token = signToken(user);
     const adv = await AdvertiserAccount.findOne({ ownerUserId: user._id })
@@ -102,43 +120,64 @@ router.post('/login', async (req, res) => {
     if (err instanceof z.ZodError) {
       return res.status(400).json({ error: 'Valid email and password required' });
     }
-    return res.status(500).json({ error: 'Login failed' });
+    return fail(res, err, 'Login failed');
   }
 });
 
+// Websites call this right after signing in: it moves the session into a cookie that
+// scripts on the page can't read. Mobile apps keep using the token itself.
+router.post('/session', requireAuth, (req, res) => {
+  setSessionCookie(res, signToken(req.user));
+  return res.json({ ok: true });
+});
+
+router.delete('/session', (_req, res) => {
+  clearSessionCookie(res);
+  return res.json({ ok: true });
+});
+
+router.post('/upload-token', requireAuth, (req, res) =>
+  res.json({ uploadToken: signUploadToken(req.user) })
+);
+
 router.get('/me', requireAuth, async (req, res) => {
-  await req.user.populate('continueWatching.seriesId', 'title slug coverUrl genre');
-  await req.user.populate('bookmarks', 'title slug coverUrl genre aspectRatio');
-  const unlocks = await UnlockRecord.find({ userId: req.user._id })
-    .populate('episodeId', 'title episodeNumber seasonNumber')
-    .populate('seriesId', 'title slug')
-    .sort({ unlockedAt: -1 })
-    .limit(20)
-    .lean();
+  try {
+    const [, unlocks, adv] = await Promise.all([
+      req.user.populate([
+        { path: 'continueWatching.seriesId', select: 'title slug coverUrl genre' },
+        { path: 'bookmarks', select: 'title slug coverUrl genre aspectRatio' },
+      ]),
+      UnlockRecord.find({ userId: req.user._id })
+        .populate('episodeId', 'title episodeNumber seasonNumber')
+        .populate('seriesId', 'title slug')
+        .sort({ unlockedAt: -1 })
+        .limit(20)
+        .lean(),
+      AdvertiserAccount.findOne({ ownerUserId: req.user._id }).select('businessName').lean(),
+    ]);
 
-  const adv = await AdvertiserAccount.findOne({ ownerUserId: req.user._id })
-    .select('businessName')
-    .lean();
-
-  return res.json({
-    user: {
-      id: req.user._id,
-      name: req.user.name,
-      email: req.user.email,
-      role: req.user.role,
-      isCreatorEnrolled:
-        req.user.isCreatorEnrolled || req.user.role === 'creator' || req.user.role === 'admin',
-      isAdvertiserEnrolled: Boolean(req.user.isAdvertiserEnrolled || adv),
-      advertiserBusinessName: adv?.businessName || '',
-      creatorStatus: req.user.creatorStatus,
-      creatorChannelName: req.user.creatorChannelName,
-      creatorBio: req.user.creatorBio,
-      dailyPassLastUsedAt: req.user.dailyPassLastUsedAt,
-      bookmarks: req.user.bookmarks || [],
-      continueWatching: req.user.continueWatching || [],
-      unlockedEpisodes: unlocks,
-    },
-  });
+    return res.json({
+      user: {
+        id: req.user._id,
+        name: req.user.name,
+        email: req.user.email,
+        role: req.user.role,
+        isCreatorEnrolled:
+          req.user.isCreatorEnrolled || req.user.role === 'creator' || req.user.role === 'admin',
+        isAdvertiserEnrolled: Boolean(req.user.isAdvertiserEnrolled || adv),
+        advertiserBusinessName: adv?.businessName || '',
+        creatorStatus: req.user.creatorStatus,
+        creatorChannelName: req.user.creatorChannelName,
+        creatorBio: req.user.creatorBio,
+        dailyPassLastUsedAt: req.user.dailyPassLastUsedAt,
+        bookmarks: req.user.bookmarks || [],
+        continueWatching: req.user.continueWatching || [],
+        unlockedEpisodes: unlocks,
+      },
+    });
+  } catch (err) {
+    return fail(res, err, 'Could not load your account');
+  }
 });
 
 router.patch('/me', requireAuth, async (req, res) => {
@@ -167,8 +206,8 @@ router.patch('/me', requireAuth, async (req, res) => {
         creatorBio: req.user.creatorBio,
       },
     });
-  } catch {
-    return res.status(500).json({ error: 'Could not update profile' });
+  } catch (err) {
+    return fail(res, err, 'Could not update profile');
   }
 });
 
@@ -176,22 +215,36 @@ router.post('/forgot-password', async (req, res) => {
   try {
     const email = String(req.body?.email || '').toLowerCase().trim();
     if (!email) return res.status(400).json({ error: 'Email is required' });
+    if (env.isProd && !isEmailConfigured()) {
+      return res.status(503).json({ error: 'Password reset by email is not available yet.' });
+    }
 
-    const user = await User.findOne({ email });
-    const otp = String(Math.floor(100000 + Math.random() * 900000));
-    if (user) {
-      user.resetOtpCode = otp;
-      user.resetOtpExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
-      await user.save();
+    const code = String(crypto.randomInt(100000, 1000000));
+    const user = await User.findOneAndUpdate(
+      { email, isActive: true },
+      {
+        $set: {
+          resetOtpCode: hashCode(email, code),
+          resetOtpExpiresAt: new Date(Date.now() + 15 * 60 * 1000),
+          resetOtpAttempts: 0,
+        },
+      }
+    );
+    if (user && isEmailConfigured()) {
+      await enqueue('email.send', {
+        to: email,
+        subject: `${code} is your password reset code`,
+        text: `Your password reset code is ${code}. It works for 15 minutes.\n\nIf you didn't ask for it, ignore this email. Your password stays the same.`,
+      });
     }
 
     return res.json({
       ok: true,
       message: 'If an account exists, a 6-digit verification code has been sent.',
-      ...(process.env.NODE_ENV !== 'production' && user ? { devOtp: otp } : {}),
+      ...(!env.isProd && user ? { devOtp: code } : {}),
     });
-  } catch {
-    return res.status(500).json({ error: 'Could not process forgot-password request' });
+  } catch (err) {
+    return fail(res, err, 'Could not process forgot-password request');
   }
 });
 
@@ -200,26 +253,33 @@ router.post('/reset-password', async (req, res) => {
     const email = String(req.body?.email || '').toLowerCase().trim();
     const otp = String(req.body?.otp || '').trim();
     const newPassword = String(req.body?.newPassword || '');
-    if (!email || !otp || newPassword.length < 6) {
+    if (!email || !otp || newPassword.length < 8 || newPassword.length > 100) {
       return res
         .status(400)
-        .json({ error: 'Email, 6-digit code, and password (min 6 chars) are required' });
+        .json({ error: 'Email, 6-digit code, and a password of 8 to 100 characters are required' });
     }
 
-    const user = await User.findOne({ email }).select('+passwordHash');
-    if (
-      !user ||
-      !user.resetOtpCode ||
-      user.resetOtpCode !== otp ||
-      !user.resetOtpExpiresAt ||
-      user.resetOtpExpiresAt.getTime() < Date.now()
-    ) {
+    // Count the try before checking the code, so many guesses at once can't pass the limit.
+    const user = await User.findOneAndUpdate(
+      {
+        email,
+        isActive: true,
+        resetOtpCode: { $ne: null },
+        resetOtpExpiresAt: { $gt: new Date() },
+        resetOtpAttempts: { $not: { $gte: MAX_CODE_TRIES } },
+      },
+      { $inc: { resetOtpAttempts: 1 } },
+      { returnDocument: 'after' }
+    );
+    if (!user || user.resetOtpCode !== hashCode(email, otp)) {
       return res.status(400).json({ error: 'Invalid or expired verification code' });
     }
 
-    user.passwordHash = await bcrypt.hash(newPassword, 10);
+    user.passwordHash = await hashPassword(newPassword);
     user.resetOtpCode = null;
     user.resetOtpExpiresAt = null;
+    // Whole seconds, because that is how session tokens store their time.
+    user.passwordChangedAt = new Date(Math.floor(Date.now() / 1000) * 1000);
     await user.save();
 
     const token = signToken(user);
@@ -237,8 +297,8 @@ router.post('/reset-password', async (req, res) => {
         creatorChannelName: user.creatorChannelName,
       },
     });
-  } catch {
-    return res.status(500).json({ error: 'Could not reset password' });
+  } catch (err) {
+    return fail(res, err, 'Could not reset password');
   }
 });
 
@@ -248,9 +308,12 @@ router.post('/apply-creator', requireAuth, async (req, res) => {
     if (acceptedTerms === false) {
       return res.status(400).json({ error: 'Please accept the Creator Guidelines to enroll.' });
     }
-    req.user.role = 'creator';
+    // An admin or an approved creator must not lose that by applying again.
+    if (req.user.role !== 'admin') {
+      req.user.role = 'creator';
+      if (req.user.creatorStatus !== 'approved') req.user.creatorStatus = 'pending';
+    }
     req.user.isCreatorEnrolled = true;
-    req.user.creatorStatus = 'pending';
     req.user.creatorTermsAcceptedAt = new Date();
     if (channelName) req.user.creatorChannelName = String(channelName).slice(0, 80);
     if (bio) req.user.creatorBio = String(bio).slice(0, 400);
@@ -273,8 +336,8 @@ router.post('/apply-creator', requireAuth, async (req, res) => {
         creatorChannelName: req.user.creatorChannelName,
       },
     });
-  } catch {
-    return res.status(500).json({ error: 'Could not submit creator application' });
+  } catch (err) {
+    return fail(res, err, 'Could not submit creator application');
   }
 });
 
@@ -301,8 +364,8 @@ router.get('/me/export', requireAuth, async (req, res) => {
       },
       unlocks,
     });
-  } catch {
-    return res.status(500).json({ error: 'Could not export account data' });
+  } catch (err) {
+    return fail(res, err, 'Could not export account data');
   }
 });
 
@@ -315,9 +378,10 @@ router.delete('/me', requireAuth, async (req, res) => {
       AnalyticsEvent.deleteMany({ userId }),
       User.deleteOne({ _id: userId }),
     ]);
+    clearSessionCookie(res);
     return res.json({ ok: true, deleted: true });
-  } catch {
-    return res.status(500).json({ error: 'Could not delete account' });
+  } catch (err) {
+    return fail(res, err, 'Could not delete account');
   }
 });
 

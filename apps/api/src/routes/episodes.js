@@ -3,19 +3,26 @@ import path from 'node:path';
 import express from 'express';
 import { Episode } from '../models/Episode.js';
 import { Series } from '../models/Series.js';
+import { PromptPack } from '../models/PromptPack.js';
 import { UnlockRecord } from '../models/UnlockRecord.js';
 import { User } from '../models/User.js';
-import { optionalAuth, requireAuth, requireRole } from '../middleware/auth.js';
+import { optionalAuth, requireRole, requireUploadAuthOrPublishKey } from '../middleware/auth.js';
 import { uploadVideo, VIDEOS_DIR } from '../middleware/upload.js';
+import { cleanStagedFile, discardUpload, persistUpload, withPlayableVideo } from '../storage.js';
+import { readPromptFields, savePromptForEpisode } from '../promptPacks.js';
+import { enqueue } from '../jobs/queue.js';
+import { invalidate } from '../lib/cache.js';
+import { fail } from '../lib/fail.js';
 
 const router = express.Router();
 
 // Creator: upload an episode to a series
 router.post(
   '/',
-  requireAuth,
+  requireUploadAuthOrPublishKey,
   requireRole('creator', 'admin'),
   uploadVideo.single('video'),
+  cleanStagedFile,
   async (req, res) => {
     try {
       if (req.user.role === 'creator' && req.user.creatorStatus !== 'approved') {
@@ -26,7 +33,6 @@ router.post(
       const {
         seriesId,
         seasonNumber,
-        episodeNumber,
         title,
         description,
         accessType,
@@ -37,6 +43,23 @@ router.post(
         videoHeight,
         videoUrl,
       } = req.body;
+      let { episodeNumber } = req.body;
+
+      // The publishing tool sends its own id instead of an episode number.
+      const sourceId = req.viaPublishKey ? String(req.body.sourceId || '').trim() : '';
+      if (req.viaPublishKey) {
+        if (!sourceId || !req.file) {
+          return res.status(400).json({ error: 'sourceId and a video file are required' });
+        }
+        const existing = await Episode.findOne({ sourceId }).lean();
+        if (existing) {
+          return res.json({ episode: await withPlayableVideo(existing), alreadyPublished: true });
+        }
+        const last = await Episode.findOne({ seriesId, seasonNumber: Number(seasonNumber || 1) })
+          .sort({ episodeNumber: -1 })
+          .lean();
+        episodeNumber = (last?.episodeNumber || 0) + 1;
+      }
 
       if (!seriesId || !episodeNumber || !title) {
         return res.status(400).json({ error: 'seriesId, episodeNumber, and title are required' });
@@ -60,10 +83,15 @@ router.post(
         return res.status(400).json({ error: 'Video file or videoUrl is required' });
       }
 
+      // Every video carries the prompt that made it, so viewers can buy it.
+      const { fields: promptFields, error: promptError } = readPromptFields(req.body);
+      if (promptError) return res.status(400).json({ error: promptError });
+
       const finalRatio = ['16:9', '9:16', '21:9', '4:5', '1:1'].includes(aspectRatio)
         ? aspectRatio
         : series.aspectRatio || '16:9';
 
+      if (req.file) await persistUpload(req.file, 'videos');
       const episode = await Episode.create({
         seriesId: series._id,
         seasonNumber: Number(seasonNumber || 1),
@@ -79,19 +107,43 @@ router.post(
         accessType: accessType || (Number(episodeNumber) === 1 ? 'free' : 'ad_locked'),
         timerHours: Number(timerHours || 2),
         status: 'approved',
+        ...(sourceId ? { sourceId } : {}),
+      }).catch(async (err) => {
+        if (req.file) await discardUpload(req.file, 'videos');
+        throw err;
       });
 
-      return res.status(201).json({ episode });
+      try {
+        await savePromptForEpisode(series, episode, promptFields);
+      } catch (err) {
+        // Don't leave a video behind without its prompt.
+        await Promise.all([
+          PromptPack.deleteMany({ episodeId: episode._id }),
+          Episode.deleteOne({ _id: episode._id }),
+          req.file ? discardUpload(req.file, 'videos') : null,
+        ]);
+        throw err;
+      }
+
+      await invalidate('series', 'prompts', 'reels');
+      if (req.file) {
+        // The video already plays; this only adds a poster and a faster start.
+        await enqueue('video.prepare', { episodeId: String(episode._id) }).catch((err) =>
+          req.log.error({ err }, 'could not queue the video')
+        );
+      }
+
+      return res.status(201).json({ episode: await withPlayableVideo(episode.toObject()) });
     } catch (err) {
       if (err?.code === 11000) {
         return res.status(409).json({ error: 'Episode number already exists in this series' });
       }
-      return res.status(500).json({ error: err.message || 'Failed to upload episode' });
+      return fail(res, err, 'Failed to upload episode');
     }
   }
 );
 
-// HTTP Range streaming for local uploaded videos
+// HTTP Range streaming for videos on local disk (development without R2)
 router.get('/stream/:filename', async (req, res) => {
   try {
     const safeName = path.basename(req.params.filename);
@@ -130,8 +182,8 @@ router.get('/stream/:filename', async (req, res) => {
       });
       fs.createReadStream(filePath).pipe(res);
     }
-  } catch {
-    return res.status(500).json({ error: 'Streaming failed' });
+  } catch (err) {
+    return fail(res, err, 'Streaming failed');
   }
 });
 
@@ -169,8 +221,10 @@ router.get('/:id/watch', optionalAuth, async (req, res) => {
       });
     }
 
-    await Episode.updateOne({ _id: episode._id }, { $inc: { views: 1 } });
-    await Series.updateOne({ _id: series._id }, { $inc: { totalViews: 1 } });
+    await Promise.all([
+      Episode.updateOne({ _id: episode._id }, { $inc: { views: 1 } }),
+      Series.updateOne({ _id: series._id }, { $inc: { totalViews: 1 } }),
+    ]);
 
     if (req.user) {
       await User.updateOne(
@@ -199,9 +253,9 @@ router.get('/:id/watch', optionalAuth, async (req, res) => {
       );
     }
 
-    return res.json({ episode, unlocked: true });
-  } catch {
-    return res.status(500).json({ error: 'Failed to load episode' });
+    return res.json({ episode: await withPlayableVideo(episode), unlocked: true });
+  } catch (err) {
+    return fail(res, err, 'Failed to load episode');
   }
 });
 
