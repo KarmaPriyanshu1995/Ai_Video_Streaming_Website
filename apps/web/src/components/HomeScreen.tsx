@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Bookmark, Clapperboard, Film, Play, Search, Sparkles } from 'lucide-react';
 import { AdConfig, apiFetch, SeriesItem } from '@/lib/api';
-import { useDebounced, usePagedList } from '@/lib/hooks';
+import { FirstPage, useDebounced, usePagedList } from '@/lib/hooks';
 import { useAuth } from '@/context/AuthContext';
 import { AdSenseBanner } from '@/components/AdSenseBanner';
 import { CoverImage } from '@/components/CoverImage';
@@ -14,6 +14,7 @@ import { SeriesCard } from '@/components/SeriesCard';
 import { CARD_GRID, CardGridSkeleton } from '@/components/Skeleton';
 import { UnlockPreviewStrip } from '@/components/UnlockPreviewStrip';
 import { adManagerOpen } from '@/lib/features';
+import { SITE_NAME } from '@/lib/site';
 
 const GENRES = [
   'All',
@@ -27,7 +28,8 @@ const GENRES = [
 ];
 
 // The page's server half already knows the featured series, so the top never jumps.
-export function HomeScreen({ initialFeatured }: { initialFeatured: SeriesItem | null }) {
+export function HomeScreen({ initial }: { initial: FirstPage<SeriesItem> | null }) {
+  const initialFeatured = initial?.items[0] || null;
   const router = useRouter();
   const { user, token, queuePendingAction, toggleBookmark } = useAuth();
   const isCreator = Boolean(user && (user.role === 'creator' || user.role === 'admin'));
@@ -45,17 +47,17 @@ export function HomeScreen({ initialFeatured }: { initialFeatured: SeriesItem | 
     if (settledQuery) params.set('q', settledQuery);
     return `/api/series?${params}`;
   }, [selectedGenre, settledQuery]);
-  const list = usePagedList<SeriesItem>(path, 'series');
+  const list = usePagedList<SeriesItem>(path, 'series', null, initial);
 
   useEffect(() => {
     apiFetch<{ config: AdConfig }>('/api/unlocks/config')
       .then((res) => setAdConfig(res.config))
       .catch(() => {});
-    if (initialFeatured) return;
+    if (initial) return;
     apiFetch<{ series: SeriesItem[] }>('/api/series?limit=1')
       .then((res) => setFeatured(res.series[0] || null))
       .catch(() => {});
-  }, [initialFeatured]);
+  }, [initial]);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
@@ -400,7 +402,7 @@ export function HomeScreen({ initialFeatured }: { initialFeatured: SeriesItem | 
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-inkMuted">
                 Simple packs (₹99 = 10,000 views • ₹249 = 25,000 views). Target your city or PIN code
-                on StoryLoom Web &amp; App—no agency needed.
+                on {SITE_NAME} Web &amp; App—no agency needed.
               </p>
             </div>
             <Link

@@ -6,6 +6,7 @@ import { Clapperboard, Film, LogOut, User as UserIcon } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { Skeleton } from './Skeleton';
 import { adManagerOpen } from '@/lib/features';
+import { SITE_NAME } from '@/lib/site';
 
 const LINKS = [
   { href: '/browse', label: 'Browse' },
@@ -39,7 +40,7 @@ export function Navbar({
           </div>
           <div>
             <span className="font-serif text-xl font-semibold tracking-tight text-ink">
-              StoryLoom
+              {SITE_NAME}
             </span>
             <span className="ml-2 hidden rounded-full bg-sand px-2 py-0.5 text-[11px] font-medium text-inkMuted sm:inline-block">
               AI Webseries

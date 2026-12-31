@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Clock, Gift, Lock, Play, PlayCircle } from 'lucide-react';
+import { SITE_NAME } from '@/lib/site';
 
 type UnlockTab = 'ad_reward' | 'daily_pass' | 'timer';
 
@@ -60,7 +61,7 @@ export function UnlockPreviewStrip() {
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
         <div className="lg:col-span-7">
           <span className="text-xs font-semibold uppercase tracking-wider text-petrol">
-            How StoryLoom Works
+            How {SITE_NAME} Works
           </span>
           <h2 className="mt-1.5 font-serif text-2xl font-semibold text-ink sm:text-3xl">
             No monthly paywall. Unlock chapters your way.

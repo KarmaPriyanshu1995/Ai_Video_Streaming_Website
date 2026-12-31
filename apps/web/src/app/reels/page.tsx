@@ -10,6 +10,7 @@ import { usePagedList } from '@/lib/hooks';
 import { useAuth } from '@/context/AuthContext';
 import { EmptyState, LoadError, LoadMoreButton } from '@/components/EmptyState';
 import { LoadingRegion, Skeleton } from '@/components/Skeleton';
+import { SITE_NAME } from '@/lib/site';
 
 interface ReelPromptPack {
   _id: string;
@@ -137,7 +138,7 @@ export default function ReelsPage() {
       {/* Top Rewards Bar */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stoneBorder bg-white px-4 py-3">
         <div>
-          <h1 className="font-serif text-xl font-semibold text-ink">StoryLoom Reels</h1>
+          <h1 className="font-serif text-xl font-semibold text-ink">{SITE_NAME} Reels</h1>
           <p className="text-xs text-inkMuted">
             Watch trailers, earn points on likes/shares/comments, unlock Scratch Cards!
           </p>

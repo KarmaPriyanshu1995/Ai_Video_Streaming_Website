@@ -1,3 +1,5 @@
+import { SITE_NAME } from './site';
+
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
 
@@ -75,6 +77,22 @@ export interface SeriesItem {
   };
 }
 
+/** A prompt on sale. The five prompt fields come only when the visitor may read them. */
+export interface PromptPackItem {
+  _id: string;
+  episodeId: string;
+  title: string;
+  aiTools: string[];
+  previewText: string;
+  priceMinor: number;
+  unlocked: boolean;
+  fullPromptText?: string;
+  negativePrompt?: string;
+  characterSeed?: string;
+  cameraSettings?: string;
+  audioCue?: string;
+}
+
 export interface EpisodeItem {
   _id: string;
   seriesId: string;
@@ -89,6 +107,7 @@ export interface EpisodeItem {
   accessType: 'free' | 'ad_locked' | 'timer_locked';
   timerHours: number;
   thumbnailUrl?: string;
+  createdAt?: string;
   views: number;
   adUnlocks: number;
   isUnlocked?: boolean;
@@ -185,7 +204,7 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiOptions = 
     throw new ApiError(
       controller.signal.aborted
         ? 'This is taking too long. Please try again.'
-        : 'Could not reach StoryLoom. Check your internet connection and try again.',
+        : `Could not reach ${SITE_NAME}. Check your internet connection and try again.`,
       0
     );
   } finally {

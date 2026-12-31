@@ -7,15 +7,17 @@ import { AuthProvider } from '@/context/AuthContext';
 import { Navbar } from '@/components/Navbar';
 import { ConsentBanner } from '@/components/ConsentBanner';
 import { readPublic } from '@/lib/server';
+import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from '@/lib/site';
 
 interface SiteConfig {
   settings?: { announcementEnabled?: boolean; announcementText?: string; announcementLink?: string };
 }
 
 export const metadata: Metadata = {
-  title: 'StoryLoom — AI Video Story Webseries Platform',
-  description:
-    'Discover original AI-crafted video webseries. Watch free episodes, unlock next chapters with short ads, or publish your own series.',
+  metadataBase: new URL(siteUrl()),
+  title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
+  description: SITE_DESCRIPTION,
+  openGraph: { siteName: SITE_NAME, type: 'website' },
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -47,7 +49,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <ConsentBanner />
                 <footer className="border-t border-stoneBorder bg-white py-8 mt-16">
                   <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-inkMuted sm:flex-row sm:px-6">
-                    <p>© {new Date().getFullYear()} StoryLoom. Crafted for AI Storytellers & Viewers.</p>
+                    <p>© {new Date().getFullYear()} {SITE_NAME}. Crafted for AI Storytellers & Viewers.</p>
                     <div className="flex flex-wrap items-center gap-4">
                       <Link href="/prompts" className="hover:text-ink">
                         Prompt Store

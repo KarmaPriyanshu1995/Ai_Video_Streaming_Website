@@ -27,6 +27,7 @@ import {
   AspectRatioSelector,
   detectClosestRatio,
 } from '@/components/AspectRatioSelector';
+import { SITE_NAME } from '@/lib/site';
 
 const GENRES = ['Mystery', 'Drama', 'Folklore', 'Thriller', 'Sci-Fi', 'Comedy', 'Romance', 'Documentary'];
 const AI_TOOL_CHIPS = ['Sora', 'Runway', 'Kling', 'Midjourney', 'ElevenLabs', 'Suno', 'Luma'];
@@ -584,7 +585,7 @@ export default function CreatorStudioPage() {
               checked={enrollAccepted}
               onChange={(e) => setEnrollAccepted(e.target.checked)}
             />
-            I accept the StoryLoom Creator Monetization &amp; Content Guidelines.
+            I accept the {SITE_NAME} Creator Monetization &amp; Content Guidelines.
           </label>
           <button
             type="submit"
@@ -1441,7 +1442,7 @@ export default function CreatorStudioPage() {
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-inkMuted">Caption / Hashtags (optional)</label>
                       <input value={shortCaption} onChange={(e) => setShortCaption(e.target.value)}
-                        placeholder="#AIfilm #Reels #StoryLoom"
+                        placeholder={`#AIfilm #Reels #${SITE_NAME}`}
                         className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm" />
                     </div>
                     <AspectRatioSelector value={shortAspectRatio} onChange={setShortAspectRatio} label="Aspect Ratio" />
