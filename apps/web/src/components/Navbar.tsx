@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { Clapperboard, Film, LogOut, User as UserIcon } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { Skeleton } from './Skeleton';
+import { adManagerOpen } from '@/lib/features';
 
 const LINKS = [
   { href: '/browse', label: 'Browse' },
@@ -63,13 +64,13 @@ export function Navbar({
                       : isCreator
                         ? 'Creator'
                         : 'Viewer',
-                    user.isAdvertiserEnrolled ? 'Advertiser' : null,
+                    adManagerOpen && user.isAdvertiserEnrolled ? 'Advertiser' : null,
                   ]
                     .filter(Boolean)
                     .join(' • ')}
                 </p>
               </div>
-              {user.isAdvertiserEnrolled && (
+              {adManagerOpen && user.isAdvertiserEnrolled && (
                 <Link
                   href="/ads"
                   className="hidden rounded-md border border-stoneBorder bg-white px-2.5 py-1 text-xs font-semibold text-terracotta hover:bg-sand sm:inline-block"

@@ -1,6 +1,6 @@
 # StoryLoom API Reference
 
-Base URL: `https://storyloom-api.onrender.com` (production) · `http://localhost:5001` (local dev)
+Base URL: `https://storyloom-api-production.up.railway.app` (production) · `http://localhost:5001` (local dev)
 
 All routes are prefixed with `/api`. Authenticated routes require `Authorization: Bearer <jwt>` header.
 

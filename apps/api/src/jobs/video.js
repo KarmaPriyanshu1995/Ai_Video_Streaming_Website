@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import sharp from 'sharp';
 import { logger } from '../lib/logger.js';
 import { Episode } from '../models/Episode.js';
+import { ReelItem } from '../models/ReelItem.js';
 import { deleteStored, fetchStored, storeFile } from '../storage.js';
 
 const run = promisify(execFile);
@@ -72,7 +73,9 @@ export async function prepareVideo({ episodeId }) {
           .webp({ quality: 75 })
           .toFile(poster);
         await storeFile({ path: poster, filename, size, mimetype: 'image/webp' }, 'covers');
-        await Episode.updateOne({ _id: episode._id }, { $set: { thumbnailUrl: `/uploads/covers/${filename}` } });
+        const posterUrl = `/uploads/covers/${filename}`;
+        await Episode.updateOne({ _id: episode._id }, { $set: { thumbnailUrl: posterUrl } });
+        await ReelItem.updateMany({ episodeId: episode._id, posterUrl: '' }, { $set: { posterUrl } });
       }
     }
 
@@ -82,11 +85,17 @@ export async function prepareVideo({ episodeId }) {
       await run(ffmpeg, ['-v', 'error', '-i', source, '-map', '0:v', '-map', '0:a?', '-c', 'copy', '-movflags', '+faststart', output], limits);
       const { size } = await fs.promises.stat(output);
       await storeFile({ path: output, filename, size, mimetype: 'video/mp4' }, 'videos');
+      const newFile = { $set: { videoFilename: filename, videoUrl: `/api/episodes/stream/${filename}` } };
       const changed = await Episode.updateOne(
         { _id: episode._id, videoFilename: episode.videoFilename },
-        { $set: { videoFilename: filename, videoUrl: `/api/episodes/stream/${filename}` } }
+        newFile
       );
       if (changed.modifiedCount) {
+        // An uploaded reel plays the same file.
+        await ReelItem.updateMany(
+          { episodeId: episode._id, videoFilename: episode.videoFilename },
+          newFile
+        );
         await enqueue('media.delete', { folder: 'videos', filename: episode.videoFilename }, { delayMs: OLD_FILE_MS });
       } else {
         await deleteStored('videos', filename);

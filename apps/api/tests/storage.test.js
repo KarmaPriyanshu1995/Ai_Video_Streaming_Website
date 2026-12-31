@@ -249,6 +249,54 @@ test('a failed upload saves no episode, and a rejected episode leaves no file be
   });
 });
 
+test('an uploaded reel is kept in R2, sells its own prompt, and needs one', async () => {
+  const uploadReel = async (fields, withFile = true) => {
+    const login = await fetch(`${baseUrl}/api/auth/upload-token`, {
+      method: 'POST',
+      headers: auth(creatorToken),
+    });
+    const { uploadToken } = await login.json();
+    const form = new FormData();
+    Object.entries(fields).forEach(([key, value]) => form.append(key, value));
+    if (withFile) form.append('video', new Blob([VIDEO], { type: 'video/mp4' }), 'reel.mp4');
+    return fetch(`${baseUrl}/api/reels`, { method: 'POST', headers: auth(uploadToken), body: form });
+  };
+  const fullPromptText = 'Handheld shot of a chai stall at sunrise, steam in the light.';
+
+  await withR2(async () => {
+    const before = bucket.size;
+    assert.equal((await uploadReel({ title: 'No prompt' })).status, 400);
+    assert.equal((await uploadReel({ title: 'Bad link', fullPromptText, videoUrl: 'javascript:1' }, false)).status, 400);
+    assert.equal(bucket.size, before);
+    bucketFails = true;
+    try {
+      assert.equal((await uploadReel({ title: 'Lost', fullPromptText })).status, 502);
+    } finally {
+      bucketFails = false;
+    }
+    assert.equal(await ReelItem.countDocuments({ title: 'Lost' }), 0);
+
+    const res = await uploadReel({ title: 'Chai at Sunrise', fullPromptText });
+    assert.equal(res.status, 201);
+    const { reel } = await res.json();
+    assert.ok(bucket.has(`media/videos/${reel.videoFilename}`) || bucket.has(`videos/${reel.videoFilename}`));
+    await assertNoLocalCopy(reel.videoFilename);
+    assert.equal((await uploadReel({ title: 'Second reel', fullPromptText })).status, 201);
+
+    // A guest can play it, and sees that its prompt is for sale but not the prompt itself.
+    const text = await (await fetch(`${baseUrl}/api/reels`)).text();
+    const listed = JSON.parse(text).reels.find((r) => r._id === reel._id);
+    const played = await fetch(listed.videoUrl);
+    assert.deepEqual(Buffer.from(await played.arrayBuffer()), VIDEO);
+    assert.equal(listed.promptPack.unlocked, false);
+    assert.ok(!text.includes(fullPromptText));
+  });
+  await Promise.all([
+    ReelItem.deleteMany({ title: { $in: ['Chai at Sunrise', 'Second reel'] } }),
+    Episode.deleteMany({ title: { $in: ['Chai at Sunrise', 'Second reel'] } }),
+  ]);
+});
+
 test('production without R2 refuses uploads instead of losing them', async () => {
   await withEnv({ isProd: true }, async () => {
     const number = nextEpisode++;

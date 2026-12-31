@@ -185,12 +185,12 @@ test('repeat visits are served from the cache, and an admin change shows at once
 test('passwords use Argon2id, and an old bcrypt password moves over at the next login', async () => {
   const email = 'argon@example.com';
   await call('POST', '/api/auth/register', { body: { name: 'Argon', email, password: 'Password@123' } });
-  assert.match((await User.findOne({ email })).passwordHash, /^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
+  assert.match((await User.findOne({ email }).select('+passwordHash')).passwordHash, /^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
 
   await User.updateOne({ email }, { $set: { passwordHash: await bcrypt.hash('OldPass@123', 10) } });
   assert.equal((await login(email, 'wrong')).status, 401);
   assert.equal((await login(email, 'OldPass@123')).status, 200);
-  assert.match((await User.findOne({ email })).passwordHash, /^\$argon2id\$/);
+  assert.match((await User.findOne({ email }).select('+passwordHash')).passwordHash, /^\$argon2id\$/);
   assert.equal((await login(email, 'OldPass@123')).status, 200);
 });
 

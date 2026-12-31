@@ -1,17 +1,6 @@
 import type { Metadata } from 'next';
-import { Newsreader, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
-
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-jakarta',
-});
-const newsreader = Newsreader({
-  subsets: ['latin'],
-  weight: ['500', '600'],
-  variable: '--font-newsreader',
-});
+import { fontVariables } from './fonts';
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -21,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${jakarta.variable} ${newsreader.variable}`}>
+    <html lang="en" className={fontVariables}>
       <body className="min-h-screen bg-alabaster font-sans text-ink">{children}</body>
     </html>
   );

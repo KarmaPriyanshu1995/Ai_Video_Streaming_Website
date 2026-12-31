@@ -21,6 +21,7 @@ import { useAuth } from '@/context/AuthContext';
 import { EmptyState } from '@/components/EmptyState';
 import { CardGridSkeleton, Skeleton, TileRowSkeleton } from '@/components/Skeleton';
 import { PromptEarnings } from '@/components/PromptEarnings';
+import { PromptPackCard } from '@/components/PromptPackCard';
 import { EMPTY_PROMPT, PromptDraft, PromptFields } from '@/components/PromptFields';
 import {
   AspectRatioSelector,
@@ -51,7 +52,7 @@ export default function CreatorStudioPage() {
   const [mySeries, setMySeries] = useState<SeriesItem[]>([]);
   const [analytics, setAnalytics] = useState<CreatorAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState<'' | 'series' | 'episode'>('');
+  const [busy, setBusy] = useState<'' | 'series' | 'episode' | 'movie' | 'part' | 'reel' | 'collection'>('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
@@ -124,16 +125,8 @@ export default function CreatorStudioPage() {
   const [reelInSeriesVideoFile, setReelInSeriesVideoFile] = useState<File | null>(null);
   const [reelInSeriesVideoUrl, setReelInSeriesVideoUrl] = useState('');
 
-  // Optional Paid Prompt Pack state
-  const [promptOpen, setPromptOpen] = useState(false);
-  const [promptTitle, setPromptTitle] = useState('');
-  const [promptPriceMinor, setPromptPriceMinor] = useState(4900);
-  const [promptPreview, setPromptPreview] = useState('');
-  const [promptFull, setPromptFull] = useState('');
-  const [promptNeg, setPromptNeg] = useState('');
-  const [promptSeed, setPromptSeed] = useState('');
-  const [promptCamera, setPromptCamera] = useState('');
-  const [promptAudio, setPromptAudio] = useState('');
+  // Goes up after each movie part or reel, so the prompt cards list it
+  const [uploads, setUploads] = useState(0);
   // The prompt that made the video being uploaded, and the one being changed below
   const [uploadPrompt, setUploadPrompt] = useState<PromptDraft>(EMPTY_PROMPT);
   const [changeOpen, setChangeOpen] = useState(false);
@@ -153,6 +146,9 @@ export default function CreatorStudioPage() {
       setMySeries(seriesRes.series);
       if (analyticsRes.analytics) setAnalytics(analyticsRes.analytics);
       setSelectedSeriesId((id) => id || seriesRes.series[0]?._id || '');
+      const firstWith = (tag: string) => seriesRes.series.find((s) => s.tags?.includes(tag))?._id || '';
+      setSelectedMovieId((id) => id || firstWith('movie'));
+      setSelectedReelSeriesId((id) => id || firstWith('reel-series'));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load your studio');
     } finally {
@@ -345,8 +341,9 @@ export default function CreatorStudioPage() {
   // Create Movie (series with tag=movie)
   const handleCreateMovie = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token) return;
+    if (!token || busy) return;
     setError(''); setMessage('');
+    setBusy('movie');
     try {
       const form = new FormData();
       form.append('title', movieTitle);
@@ -365,13 +362,15 @@ export default function CreatorStudioPage() {
       setMessage(`Movie "${res.series.title}" created! Now upload its parts.`);
       await loadCreatorData();
     } catch (err) { setError(err instanceof Error ? err.message : 'Failed to create movie'); }
+    finally { setBusy(''); }
   };
 
   // Upload Part to existing Movie
   const handleUploadPart = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token || !selectedMovieId) return;
+    if (!token || busy || !selectedMovieId) return;
     setError(''); setMessage('');
+    setBusy('part');
     try {
       const form = new FormData();
       form.append('seriesId', selectedMovieId);
@@ -381,39 +380,48 @@ export default function CreatorStudioPage() {
       form.append('description', moviePartDesc);
       form.append('accessType', 'free');
       form.append('aspectRatio', moviePartAspect);
+      Object.entries(uploadPrompt).forEach(([key, value]) => form.append(key, String(value)));
       if (moviePartVideoFile) form.append('video', moviePartVideoFile);
       else if (moviePartVideoUrl) form.append('videoUrl', moviePartVideoUrl);
       await apiFetch('/api/episodes', { method: 'POST', token, body: form });
       setMoviePartTitle(''); setMoviePartDesc(''); setMoviePartVideoFile(null); setMoviePartVideoUrl('');
+      setUploadPrompt(EMPTY_PROMPT); setUploads((n) => n + 1);
       setMoviePartNumber((n) => String(Number(n) + 1));
       setMessage('Part uploaded successfully!');
       await loadCreatorData();
     } catch (err) { setError(err instanceof Error ? err.message : 'Part upload failed'); }
+    finally { setBusy(''); }
   };
 
   // Upload single standalone reel
   const handleUploadShort = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token) return;
+    if (!token || busy) return;
     setError(''); setMessage('');
+    setBusy('reel');
     try {
       const form = new FormData();
       form.append('title', shortTitle);
       form.append('caption', shortCaption);
       form.append('aspectRatio', shortAspectRatio);
+      Object.entries(uploadPrompt).forEach(([key, value]) => form.append(key, String(value)));
       if (shortVideoFile) form.append('video', shortVideoFile);
       else if (shortVideoUrl) form.append('videoUrl', shortVideoUrl);
       await apiFetch('/api/reels', { method: 'POST', token, body: form });
       setShortTitle(''); setShortCaption(''); setShortVideoFile(null); setShortVideoUrl('');
+      setUploadPrompt(EMPTY_PROMPT); setUploads((n) => n + 1);
       setMessage('Reel is live in the feed!');
+      await loadCreatorData();
     } catch (err) { setError(err instanceof Error ? err.message : 'Reel upload failed'); }
+    finally { setBusy(''); }
   };
 
   // Create a Reel Series / Chapter collection
   const handleCreateReelSeries = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token) return;
+    if (!token || busy) return;
     setError(''); setMessage('');
+    setBusy('collection');
     try {
       const form = new FormData();
       form.append('title', reelSeriesTitle);
@@ -430,46 +438,31 @@ export default function CreatorStudioPage() {
       setMessage(`Reel collection "${res.series.title}" created! Now upload reels to it.`);
       await loadCreatorData();
     } catch (err) { setError(err instanceof Error ? err.message : 'Failed to create reel collection'); }
+    finally { setBusy(''); }
   };
 
   // Upload a reel into an existing Reel Series
   const handleUploadReelToSeries = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token || !selectedReelSeriesId) return;
+    if (!token || busy || !selectedReelSeriesId) return;
     setError(''); setMessage('');
+    setBusy('reel');
     try {
       const form = new FormData();
       form.append('title', reelInSeriesTitle);
       form.append('caption', reelInSeriesCaption);
       form.append('seriesId', selectedReelSeriesId);
       form.append('aspectRatio', '9:16');
+      Object.entries(uploadPrompt).forEach(([key, value]) => form.append(key, String(value)));
       if (reelInSeriesVideoFile) form.append('video', reelInSeriesVideoFile);
       else if (reelInSeriesVideoUrl) form.append('videoUrl', reelInSeriesVideoUrl);
       await apiFetch('/api/reels', { method: 'POST', token, body: form });
       setReelInSeriesTitle(''); setReelInSeriesCaption(''); setReelInSeriesVideoFile(null); setReelInSeriesVideoUrl('');
+      setUploadPrompt(EMPTY_PROMPT); setUploads((n) => n + 1);
       setMessage('Reel added to your collection!');
+      await loadCreatorData();
     } catch (err) { setError(err instanceof Error ? err.message : 'Reel upload failed'); }
-  };
-
-  // Submit a Prompt Pack (attached to any series/movie/reel-collection)
-  const handleSavePromptPack = async (e: React.FormEvent, seriesId: string) => {
-    e.preventDefault();
-    if (!token || !seriesId) return;
-    setError(''); setMessage('');
-    try {
-      await apiFetch('/api/prompts', {
-        method: 'POST', token,
-        body: JSON.stringify({
-          seriesId, title: promptTitle, priceMinor: promptPriceMinor,
-          previewText: promptPreview, fullPromptText: promptFull,
-          negativePrompt: promptNeg, characterSeed: promptSeed,
-          cameraSettings: promptCamera, audioCue: promptAudio,
-          aiTools: aiStack,
-        }),
-      });
-      setMessage("Director's Prompt Pack published! Viewers can unlock it.");
-      setPromptOpen(false);
-    } catch (err) { setError(err instanceof Error ? err.message : 'Failed to save prompt pack'); }
+    finally { setBusy(''); }
   };
 
   if (authLoading) {
@@ -1338,8 +1331,9 @@ export default function CreatorStudioPage() {
                     <img src={movieCoverPreviewUrl} alt="Cover" className="mt-2 aspect-video w-48 rounded-xl border border-stoneBorder object-cover" />
                   )}
                 </div>
-                <button type="submit" className="w-full rounded-xl bg-terracotta py-2.5 text-sm font-semibold text-white hover:bg-terracottaHover">
-                  Create Movie
+                <button type="submit" disabled={busy !== ''}
+                  className="w-full rounded-xl bg-terracotta py-2.5 text-sm font-semibold text-white hover:bg-terracottaHover disabled:opacity-50">
+                  {busy === 'movie' ? 'Creating...' : 'Create Movie'}
                 </button>
               </div>
             </form>
@@ -1386,7 +1380,7 @@ export default function CreatorStudioPage() {
                   <AspectRatioSelector value={moviePartAspect} onChange={setMoviePartAspect} label="Part Aspect Ratio" />
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-inkMuted">Upload Video (MP4)</label>
-                    <input type="file" accept="video/mp4,video/*"
+                    <input key={uploads} type="file" accept="video/mp4,video/*"
                       onChange={(e) => setMoviePartVideoFile(e.target.files?.[0] || null)}
                       className="w-full text-xs text-inkMuted" />
                     <p className="mt-1 text-[11px] text-inkLight">Or paste a direct MP4 URL:</p>
@@ -1394,76 +1388,16 @@ export default function CreatorStudioPage() {
                       placeholder="https://.../part.mp4"
                       className="mt-1 w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-1.5 text-xs" />
                   </div>
-                  <button type="submit" disabled={!selectedMovieId}
+                  <PromptFields value={uploadPrompt} onChange={setUploadPrompt} />
+                  <button type="submit" disabled={!selectedMovieId || busy !== ''}
                     className="w-full rounded-xl bg-petrol py-2.5 text-sm font-semibold text-white hover:bg-petrol/90 disabled:opacity-50">
-                    Upload Part
+                    {busy === 'part' ? 'Uploading... keep this page open' : 'Upload Part'}
                   </button>
                 </div>
               </form>
 
               {/* Prompt Pack for Movie */}
-              <div className="rounded-2xl border-2 border-terracotta/30 bg-gradient-to-br from-terracotta/5 to-alabaster p-6">
-                <button type="button" onClick={() => setPromptOpen((p) => !p)}
-                  className="flex w-full items-center justify-between text-left">
-                  <div>
-                    <span className="inline-flex items-center rounded-full bg-terracotta/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-terracotta">
-                      💰 You Keep 80%
-                    </span>
-                    <h2 className="mt-1 font-serif text-xl font-semibold text-ink">Sell Director&apos;s Prompt Pack</h2>
-                    <p className="text-xs text-inkMuted">Attach prompts to your movie — viewers pay to unlock your creative process</p>
-                  </div>
-                  <span className="ml-4 shrink-0 rounded-lg border border-stoneBorder bg-white px-3 py-1.5 text-xs font-semibold text-ink">
-                    {promptOpen ? 'Hide' : 'Configure'}
-                  </span>
-                </button>
-                {promptOpen && (
-                  <form className="mt-5 grid gap-4 border-t border-terracotta/20 pt-5 sm:grid-cols-2"
-                    onSubmit={(e) => handleSavePromptPack(e, selectedMovieId)}>
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-ink">Pack Title</label>
-                      <input required value={promptTitle} onChange={(e) => setPromptTitle(e.target.value)}
-                        placeholder="e.g., Raat Ki Rani Visual Prompts"
-                        className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm" />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-ink">Price (₹)</label>
-                      <div className="flex flex-wrap gap-1.5 mb-2">
-                        {[0, 2900, 4900, 9900, 19900].map((v) => (
-                          <button key={v} type="button" onClick={() => setPromptPriceMinor(v)}
-                            className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${promptPriceMinor === v ? 'border-petrol bg-petrol text-white' : 'border-stoneBorder bg-alabaster text-ink'}`}>
-                            {v === 0 ? 'Free' : `₹${v / 100}`}
-                          </button>
-                        ))}
-                      </div>
-                      <input type="number" min={0} max={999} value={Math.round(promptPriceMinor / 100)}
-                        onChange={(e) => setPromptPriceMinor(Math.max(0, Math.min(999, Number(e.target.value) || 0)) * 100)}
-                        placeholder="Custom ₹" className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm" />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <label className="mb-1 block text-xs font-semibold text-ink">Public Teaser</label>
-                      <input required value={promptPreview} onChange={(e) => setPromptPreview(e.target.value)}
-                        placeholder="Includes 12 prompts, character seed..." className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm" />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <label className="mb-1 block text-xs font-semibold text-ink">Full Prompt (locked)</label>
-                      <textarea required rows={3} value={promptFull} onChange={(e) => setPromptFull(e.target.value)}
-                        placeholder="Macro cinematic shot..." className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 font-mono text-xs" />
-                    </div>
-                    <input value={promptNeg} onChange={(e) => setPromptNeg(e.target.value)} placeholder="Negative Prompt"
-                      className="rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs" />
-                    <input value={promptSeed} onChange={(e) => setPromptSeed(e.target.value)} placeholder="Character Seed"
-                      className="rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs" />
-                    <input value={promptCamera} onChange={(e) => setPromptCamera(e.target.value)} placeholder="Camera / Lens"
-                      className="rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs" />
-                    <input value={promptAudio} onChange={(e) => setPromptAudio(e.target.value)} placeholder="Audio Cue"
-                      className="rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs" />
-                    <button type="submit" disabled={!selectedMovieId}
-                      className="sm:col-span-2 rounded-xl bg-terracotta py-2.5 text-sm font-semibold text-white hover:bg-terracottaHover disabled:opacity-50">
-                      Save &amp; Attach Prompt Pack
-                    </button>
-                  </form>
-                )}
-              </div>
+              <PromptPackCard token={token} seriesId={selectedMovieId} itemName="part" uploads={uploads} />
             </div>
           </div>
         )}
@@ -1513,7 +1447,7 @@ export default function CreatorStudioPage() {
                     <AspectRatioSelector value={shortAspectRatio} onChange={setShortAspectRatio} label="Aspect Ratio" />
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-inkMuted">Upload Short Video</label>
-                      <input type="file" accept="video/mp4,video/*"
+                      <input key={uploads} type="file" accept="video/mp4,video/*"
                         onChange={(e) => setShortVideoFile(e.target.files?.[0] || null)}
                         className="w-full text-xs text-inkMuted" />
                       <p className="mt-1 text-[11px] text-inkLight">Or paste a direct MP4 URL:</p>
@@ -1521,84 +1455,16 @@ export default function CreatorStudioPage() {
                         placeholder="https://.../short.mp4"
                         className="mt-1 w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-1.5 text-xs" />
                     </div>
-                    <button type="submit"
-                      className="w-full rounded-xl bg-petrol py-2.5 text-sm font-semibold text-white hover:bg-petrol/90">
-                      Publish Reel
+                    <PromptFields value={uploadPrompt} onChange={setUploadPrompt} />
+                    <button type="submit" disabled={busy !== ''}
+                      className="w-full rounded-xl bg-petrol py-2.5 text-sm font-semibold text-white hover:bg-petrol/90 disabled:opacity-50">
+                      {busy === 'reel' ? 'Uploading... keep this page open' : 'Publish Reel'}
                     </button>
                   </div>
                 </form>
 
                 {/* Prompt Pack for single reels */}
-                <div className="rounded-2xl border-2 border-terracotta/30 bg-gradient-to-br from-terracotta/5 to-alabaster p-6">
-                  <button type="button" onClick={() => setPromptOpen((p) => !p)}
-                    className="flex w-full items-center justify-between text-left">
-                    <div>
-                      <span className="inline-flex items-center rounded-full bg-terracotta/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-terracotta">
-                        💰 You Keep 80%
-                      </span>
-                      <h2 className="mt-1 font-serif text-xl font-semibold text-ink">Sell Your Director&apos;s Prompt Pack</h2>
-                      <p className="text-xs text-inkMuted">Attach AI prompts to your Shorts collection — viewers pay to unlock</p>
-                    </div>
-                    <span className="ml-4 shrink-0 rounded-lg border border-stoneBorder bg-white px-3 py-1.5 text-xs font-semibold text-ink">
-                      {promptOpen ? 'Hide' : 'Configure'}
-                    </span>
-                  </button>
-                  {promptOpen && (
-                    myShortsSeries ? (
-                      <form className="mt-5 grid gap-4 border-t border-terracotta/20 pt-5 sm:grid-cols-2"
-                        onSubmit={(e) => handleSavePromptPack(e, myShortsSeries._id)}>
-                        <div>
-                          <label className="mb-1 block text-xs font-semibold text-ink">Pack Title</label>
-                          <input required value={promptTitle} onChange={(e) => setPromptTitle(e.target.value)}
-                            placeholder="e.g., Chai at Sunrise — Scene Prompts"
-                            className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm" />
-                        </div>
-                        <div>
-                          <label className="mb-1 block text-xs font-semibold text-ink">Price (₹) — You Keep 80%</label>
-                          <div className="flex flex-wrap gap-1.5 mb-2">
-                            {[0, 2900, 4900, 9900, 19900].map((v) => (
-                              <button key={v} type="button" onClick={() => setPromptPriceMinor(v)}
-                                className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${promptPriceMinor === v ? 'border-petrol bg-petrol text-white' : 'border-stoneBorder bg-alabaster text-ink'}`}>
-                                {v === 0 ? 'Free' : `₹${v / 100}`}
-                              </button>
-                            ))}
-                          </div>
-                          <input type="number" min={0} max={999} value={Math.round(promptPriceMinor / 100)}
-                            onChange={(e) => setPromptPriceMinor(Math.max(0, Math.min(999, Number(e.target.value) || 0)) * 100)}
-                            placeholder="Custom ₹" className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm" />
-                        </div>
-                        <div className="sm:col-span-2">
-                          <label className="mb-1 block text-xs font-semibold text-ink">Public Teaser (shown before purchase)</label>
-                          <input required value={promptPreview} onChange={(e) => setPromptPreview(e.target.value)}
-                            placeholder="Includes 8 scene prompts, lighting setup & audio cues..."
-                            className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm" />
-                        </div>
-                        <div className="sm:col-span-2">
-                          <label className="mb-1 block text-xs font-semibold text-ink">Full Prompt (locked until purchased)</label>
-                          <textarea required rows={3} value={promptFull} onChange={(e) => setPromptFull(e.target.value)}
-                            placeholder="Macro cinematic shot at golden hour..."
-                            className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 font-mono text-xs" />
-                        </div>
-                        <input value={promptNeg} onChange={(e) => setPromptNeg(e.target.value)} placeholder="Negative Prompt"
-                          className="rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs" />
-                        <input value={promptSeed} onChange={(e) => setPromptSeed(e.target.value)} placeholder="Character Seed / Ref ID"
-                          className="rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs" />
-                        <input value={promptCamera} onChange={(e) => setPromptCamera(e.target.value)} placeholder="Camera / Lens Settings"
-                          className="rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs" />
-                        <input value={promptAudio} onChange={(e) => setPromptAudio(e.target.value)} placeholder="Audio / Voice Cue"
-                          className="rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs" />
-                        <button type="submit"
-                          className="sm:col-span-2 rounded-xl bg-terracotta py-2.5 text-sm font-semibold text-white hover:bg-terracottaHover">
-                          Save &amp; Publish Prompt Pack
-                        </button>
-                      </form>
-                    ) : (
-                      <div className="mt-5 border-t border-terracotta/20 pt-5 text-center text-sm text-inkMuted">
-                        Upload your first reel above — your Shorts collection is auto-created on first upload, then prompt packs become available here.
-                      </div>
-                    )
-                  )}
-                </div>
+                <PromptPackCard token={token} seriesId={myShortsSeries?._id || ''} itemName="reel" uploads={uploads} />
               </div>
             )}
 
@@ -1641,8 +1507,9 @@ export default function CreatorStudioPage() {
                         <img src={reelSeriesCoverPreview} alt="Cover" className="mt-2 aspect-square w-24 rounded-xl border border-stoneBorder object-cover" />
                       )}
                     </div>
-                    <button type="submit" className="w-full rounded-xl bg-terracotta py-2.5 text-sm font-semibold text-white hover:bg-terracottaHover">
-                      Create Reel Collection
+                    <button type="submit" disabled={busy !== ''}
+                      className="w-full rounded-xl bg-terracotta py-2.5 text-sm font-semibold text-white hover:bg-terracottaHover disabled:opacity-50">
+                      {busy === 'collection' ? 'Creating...' : 'Create Reel Collection'}
                     </button>
                   </div>
                 </form>
@@ -1680,7 +1547,7 @@ export default function CreatorStudioPage() {
                       </div>
                       <div>
                         <label className="mb-1 block text-xs font-semibold text-inkMuted">Upload Video</label>
-                        <input type="file" accept="video/mp4,video/*"
+                        <input key={uploads} type="file" accept="video/mp4,video/*"
                           onChange={(e) => setReelInSeriesVideoFile(e.target.files?.[0] || null)}
                           className="w-full text-xs text-inkMuted" />
                         <p className="mt-1 text-[11px] text-inkLight">Or paste a direct MP4 URL:</p>
@@ -1688,76 +1555,16 @@ export default function CreatorStudioPage() {
                           placeholder="https://.../reel.mp4"
                           className="mt-1 w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-1.5 text-xs" />
                       </div>
-                      <button type="submit" disabled={!selectedReelSeriesId}
+                      <PromptFields value={uploadPrompt} onChange={setUploadPrompt} />
+                      <button type="submit" disabled={!selectedReelSeriesId || busy !== ''}
                         className="w-full rounded-xl bg-petrol py-2.5 text-sm font-semibold text-white hover:bg-petrol/90 disabled:opacity-50">
-                        Upload Reel to Collection
+                        {busy === 'reel' ? 'Uploading... keep this page open' : 'Upload Reel to Collection'}
                       </button>
                     </div>
                   </form>
 
                   {/* Prompt Pack for Reel Series */}
-                  <div className="rounded-2xl border-2 border-terracotta/30 bg-gradient-to-br from-terracotta/5 to-alabaster p-6">
-                    <button type="button" onClick={() => setPromptOpen((p) => !p)}
-                      className="flex w-full items-center justify-between text-left">
-                      <div>
-                        <span className="inline-flex items-center rounded-full bg-terracotta/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-terracotta">
-                          💰 You Keep 80%
-                        </span>
-                        <h2 className="mt-1 font-serif text-xl font-semibold text-ink">Sell Director&apos;s Prompt Pack</h2>
-                        <p className="text-xs text-inkMuted">Attach prompts to your reel collection</p>
-                      </div>
-                      <span className="ml-4 shrink-0 rounded-lg border border-stoneBorder bg-white px-3 py-1.5 text-xs font-semibold text-ink">
-                        {promptOpen ? 'Hide' : 'Configure'}
-                      </span>
-                    </button>
-                    {promptOpen && (
-                      <form className="mt-5 grid gap-4 border-t border-terracotta/20 pt-5 sm:grid-cols-2"
-                        onSubmit={(e) => handleSavePromptPack(e, selectedReelSeriesId)}>
-                        <div>
-                          <label className="mb-1 block text-xs font-semibold text-ink">Pack Title</label>
-                          <input required value={promptTitle} onChange={(e) => setPromptTitle(e.target.value)}
-                            placeholder="e.g., Chapter Reels Prompt Pack"
-                            className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm" />
-                        </div>
-                        <div>
-                          <label className="mb-1 block text-xs font-semibold text-ink">Price (₹)</label>
-                          <div className="flex flex-wrap gap-1.5 mb-2">
-                            {[0, 2900, 4900, 9900, 19900].map((v) => (
-                              <button key={v} type="button" onClick={() => setPromptPriceMinor(v)}
-                                className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${promptPriceMinor === v ? 'border-petrol bg-petrol text-white' : 'border-stoneBorder bg-alabaster text-ink'}`}>
-                                {v === 0 ? 'Free' : `₹${v / 100}`}
-                              </button>
-                            ))}
-                          </div>
-                          <input type="number" min={0} max={999} value={Math.round(promptPriceMinor / 100)}
-                            onChange={(e) => setPromptPriceMinor(Math.max(0, Math.min(999, Number(e.target.value) || 0)) * 100)}
-                            placeholder="Custom ₹" className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm" />
-                        </div>
-                        <div className="sm:col-span-2">
-                          <label className="mb-1 block text-xs font-semibold text-ink">Public Teaser</label>
-                          <input required value={promptPreview} onChange={(e) => setPromptPreview(e.target.value)}
-                            placeholder="Includes 12 prompts, character seed..." className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm" />
-                        </div>
-                        <div className="sm:col-span-2">
-                          <label className="mb-1 block text-xs font-semibold text-ink">Full Prompt (locked)</label>
-                          <textarea required rows={3} value={promptFull} onChange={(e) => setPromptFull(e.target.value)}
-                            placeholder="Macro cinematic shot..." className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 font-mono text-xs" />
-                        </div>
-                        <input value={promptNeg} onChange={(e) => setPromptNeg(e.target.value)} placeholder="Negative Prompt"
-                          className="rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs" />
-                        <input value={promptSeed} onChange={(e) => setPromptSeed(e.target.value)} placeholder="Character Seed"
-                          className="rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs" />
-                        <input value={promptCamera} onChange={(e) => setPromptCamera(e.target.value)} placeholder="Camera / Lens"
-                          className="rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs" />
-                        <input value={promptAudio} onChange={(e) => setPromptAudio(e.target.value)} placeholder="Audio Cue"
-                          className="rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs" />
-                        <button type="submit" disabled={!selectedReelSeriesId}
-                          className="sm:col-span-2 rounded-xl bg-terracotta py-2.5 text-sm font-semibold text-white hover:bg-terracottaHover disabled:opacity-50">
-                          Save &amp; Attach Prompt Pack
-                        </button>
-                      </form>
-                    )}
-                  </div>
+                  <PromptPackCard token={token} seriesId={selectedReelSeriesId} itemName="reel" uploads={uploads} />
                 </div>
               </div>
             )}
