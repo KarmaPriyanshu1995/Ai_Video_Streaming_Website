@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -14,7 +14,13 @@ import { apiFetch, MobileUser } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { colors, typography } from '../theme/tokens';
 
-type AuthMode = 'login' | 'signup' | 'forgot' | 'reset';
+type AuthMode = 'login' | 'signup' | 'verify' | 'forgot' | 'reset';
+
+interface SignupAnswer {
+  signupId: string;
+  resendAfterSeconds: number;
+  devOtp?: string;
+}
 
 export function AuthSheet() {
   const { authPromptVisible, setAuthPromptVisible, setSession } = useAuth();
@@ -28,6 +34,21 @@ export function AuthSheet() {
   const [devOtpHint, setDevOtpHint] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [signupId, setSignupId] = useState('');
+  const [resendIn, setResendIn] = useState(0);
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = setTimeout(() => setResendIn((s) => s - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
+
+  const showCodeStep = (res: SignupAnswer) => {
+    setSignupId(res.signupId);
+    setResendIn(res.resendAfterSeconds);
+    setDevOtpHint(res.devOtp || '');
+    setOtp('');
+  };
 
   const strength =
     password.length >= 10 && /[A-Z]/.test(password) && /\d/.test(password)
@@ -65,13 +86,48 @@ export function AuthSheet() {
     }
     setLoading(true);
     try {
-      const res = await apiFetch<{ token: string; user: MobileUser }>('/api/auth/register', {
-        method: 'POST',
-        body: JSON.stringify({ name: name.trim(), email: email.trim(), password }),
-      });
-      await setSession(res.token, res.user);
+      showCodeStep(
+        await apiFetch<SignupAnswer>('/api/auth/register', {
+          method: 'POST',
+          body: JSON.stringify({ name: name.trim(), email: email.trim(), password }),
+        })
+      );
+      setMode('verify');
     } catch (err) {
       Alert.alert('Sign Up Failed', err instanceof Error ? err.message : 'Could not register');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerify = async () => {
+    setLoading(true);
+    try {
+      const res = await apiFetch<{ token: string; user: MobileUser }>('/api/auth/register/verify', {
+        method: 'POST',
+        body: JSON.stringify({ signupId, otp: otp.trim() }),
+      });
+      await setSession(res.token, res.user);
+      setMode('login');
+    } catch (err) {
+      Alert.alert('Sign Up Failed', err instanceof Error ? err.message : 'Invalid code');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResend = async () => {
+    setLoading(true);
+    try {
+      showCodeStep(
+        await apiFetch<SignupAnswer>('/api/auth/register/resend', {
+          method: 'POST',
+          body: JSON.stringify({ signupId }),
+        })
+      );
+      Alert.alert('Code Sent', 'We sent a new code. The old one no longer works.');
+    } catch (err) {
+      Alert.alert('Error', err instanceof Error ? err.message : 'Could not send a new code');
     } finally {
       setLoading(false);
     }
@@ -128,9 +184,11 @@ export function AuthSheet() {
                 ? 'Sign In to Continue'
                 : mode === 'signup'
                   ? 'Create Free Account'
-                  : mode === 'forgot'
-                    ? 'Forgot Password'
-                    : 'Create New Password'}
+                  : mode === 'verify'
+                    ? 'Check Your Email'
+                    : mode === 'forgot'
+                      ? 'Forgot Password'
+                      : 'Create New Password'}
             </Text>
             <Pressable onPress={() => setAuthPromptVisible(false)}>
               <Ionicons name="close" size={24} color={colors.ink} />
@@ -148,17 +206,24 @@ export function AuthSheet() {
               />
             )}
 
-            <TextInput
-              placeholder="Email Address"
-              placeholderTextColor={colors.inkLight}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              value={email}
-              onChangeText={setEmail}
-              style={styles.input}
-            />
+            {mode === 'verify' ? (
+              <Text style={styles.termsText}>
+                We sent a 6-digit code to {email.trim()}. It works for 10 minutes. Check your spam
+                folder too.
+              </Text>
+            ) : (
+              <TextInput
+                placeholder="Email Address"
+                placeholderTextColor={colors.inkLight}
+                autoCapitalize="none"
+                keyboardType="email-address"
+                value={email}
+                onChangeText={setEmail}
+                style={styles.input}
+              />
+            )}
 
-            {mode === 'reset' && (
+            {(mode === 'reset' || mode === 'verify') && (
               <>
                 {devOtpHint ? (
                   <Text style={styles.otpHint}>Verification Code (Dev): {devOtpHint}</Text>
@@ -167,6 +232,8 @@ export function AuthSheet() {
                   placeholder="6-Digit Verification Code"
                   placeholderTextColor={colors.inkLight}
                   keyboardType="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
                   value={otp}
                   onChangeText={setOtp}
                   style={styles.input}
@@ -174,7 +241,7 @@ export function AuthSheet() {
               </>
             )}
 
-            {mode !== 'forgot' && (
+            {mode !== 'forgot' && mode !== 'verify' && (
               <View style={styles.passWrap}>
                 <TextInput
                   placeholder={mode === 'reset' ? 'New Password' : 'Password'}
@@ -209,18 +276,13 @@ export function AuthSheet() {
             )}
 
             {mode === 'signup' && (
-              <Pressable
-                style={styles.termsRow}
-                onPress={() => setAcceptedTerms((t) => !t)}
-              >
+              <Pressable style={styles.termsRow} onPress={() => setAcceptedTerms((t) => !t)}>
                 <Ionicons
                   name={acceptedTerms ? 'checkbox' : 'square-outline'}
                   size={18}
                   color={colors.petrol}
                 />
-                <Text style={styles.termsText}>
-                  I accept the Terms &amp; Privacy Policy
-                </Text>
+                <Text style={styles.termsText}>I accept the Terms &amp; Privacy Policy</Text>
               </Pressable>
             )}
 
@@ -236,6 +298,7 @@ export function AuthSheet() {
               onPress={() => {
                 if (mode === 'login') handleLogin();
                 else if (mode === 'signup') handleSignup();
+                else if (mode === 'verify') handleVerify();
                 else if (mode === 'forgot') handleForgot();
                 else handleReset();
               }}
@@ -247,16 +310,29 @@ export function AuthSheet() {
                     ? 'Sign In'
                     : mode === 'signup'
                       ? 'Create Account'
-                      : mode === 'forgot'
-                        ? 'Send Verification Code'
-                        : 'Save New Password'}
+                      : mode === 'verify'
+                        ? 'Verify & Create Account'
+                        : mode === 'forgot'
+                          ? 'Send Verification Code'
+                          : 'Save New Password'}
               </Text>
             </Pressable>
 
+            {mode === 'verify' && (
+              <View style={styles.switchRow}>
+                <Pressable onPress={() => setMode('signup')}>
+                  <Text style={styles.linkText}>Change Email</Text>
+                </Pressable>
+                <Pressable disabled={loading || resendIn > 0} onPress={handleResend}>
+                  <Text style={resendIn > 0 ? styles.mutedLink : styles.linkText}>
+                    {resendIn > 0 ? `Send again in ${resendIn}s` : 'Send Code Again'}
+                  </Text>
+                </Pressable>
+              </View>
+            )}
+
             <View style={styles.switchRow}>
-              <Pressable
-                onPress={() => setMode(mode === 'login' ? 'signup' : 'login')}
-              >
+              <Pressable onPress={() => setMode(mode === 'login' ? 'signup' : 'login')}>
                 <Text style={styles.linkText}>
                   {mode === 'login' ? 'Create Account' : 'Back to Sign In'}
                 </Text>
@@ -298,7 +374,12 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     padding: 22,
   },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
   input: {
     marginTop: 10,
     backgroundColor: colors.alabaster,
@@ -337,6 +418,12 @@ const styles = StyleSheet.create({
   primaryBtnText: { color: '#FFF', fontSize: 14, fontWeight: '700' },
   switchRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 },
   demoRow: { flexDirection: 'row', gap: 10, marginTop: 16, paddingBottom: 12 },
-  demoBtn: { flex: 1, backgroundColor: colors.sand, paddingVertical: 10, borderRadius: 10, alignItems: 'center' },
+  demoBtn: {
+    flex: 1,
+    backgroundColor: colors.sand,
+    paddingVertical: 10,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
   demoText: { fontSize: 12, fontWeight: '700', color: colors.ink },
 });

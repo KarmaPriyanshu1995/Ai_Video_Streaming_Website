@@ -1,16 +1,22 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Clapperboard, Eye, EyeOff, User } from 'lucide-react';
 import { apiFetch, User as UserType } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 
+interface SignupAnswer {
+  signupId: string;
+  resendAfterSeconds: number;
+  devOtp?: string;
+}
+
 export default function AuthPage() {
   const router = useRouter();
   const { setSession } = useAuth();
-  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'verify' | 'forgot' | 'reset'>('login');
   const [role, setRole] = useState<'viewer' | 'creator'>('viewer');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -23,7 +29,16 @@ export default function AuthPage() {
   const [channelName, setChannelName] = useState('');
   const [bio, setBio] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
+  const [signupId, setSignupId] = useState('');
+  const [resendIn, setResendIn] = useState(0);
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = setTimeout(() => setResendIn((s) => s - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
 
   const strength =
     password.length >= 10 && /[A-Z]/.test(password) && /\d/.test(password)
@@ -44,9 +59,36 @@ export default function AuthPage() {
     }
   };
 
+  const showCodeStep = (res: SignupAnswer) => {
+    setSignupId(res.signupId);
+    setResendIn(res.resendAfterSeconds);
+    setDevOtpHint(res.devOtp || '');
+    setOtp('');
+  };
+
+  const resendCode = async () => {
+    setError('');
+    setNotice('');
+    setLoading(true);
+    try {
+      showCodeStep(
+        await apiFetch<SignupAnswer>('/api/auth/register/resend', {
+          method: 'POST',
+          body: JSON.stringify({ signupId }),
+        })
+      );
+      setNotice('We sent a new code. The old one no longer works.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not send a new code');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setNotice('');
 
     if ((mode === 'register' || mode === 'reset') && password !== confirmPassword) {
       setError('Passwords do not match.');
@@ -78,16 +120,31 @@ export default function AuthPage() {
         return;
       }
 
-      const endpoint = mode === 'login' ? '/api/auth/login' : '/api/auth/register';
-      const body =
-        mode === 'login'
-          ? { email, password }
-          : { name, email, password, role, creatorChannelName: channelName, creatorBio: bio };
+      if (mode === 'register') {
+        showCodeStep(
+          await apiFetch<SignupAnswer>('/api/auth/register', {
+            method: 'POST',
+            body: JSON.stringify({
+              name,
+              email,
+              password,
+              role,
+              creatorChannelName: channelName,
+              creatorBio: bio,
+            }),
+          })
+        );
+        setMode('verify');
+        return;
+      }
 
-      const res = await apiFetch<{ token: string; user: UserType }>(endpoint, {
-        method: 'POST',
-        body: JSON.stringify(body),
-      });
+      const res = await apiFetch<{ token: string; user: UserType }>(
+        mode === 'verify' ? '/api/auth/register/verify' : '/api/auth/login',
+        {
+          method: 'POST',
+          body: JSON.stringify(mode === 'verify' ? { signupId, otp } : { email, password }),
+        }
+      );
       await finishAuth(res.token, res.user);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed');
@@ -143,23 +200,36 @@ export default function AuthPage() {
             ? 'Welcome back to StoryLoom'
             : mode === 'register'
               ? 'Join StoryLoom'
-              : mode === 'forgot'
-                ? 'Forgot Password'
-                : 'Create New Password'}
+              : mode === 'verify'
+                ? 'Check your email'
+                : mode === 'forgot'
+                  ? 'Forgot Password'
+                  : 'Create New Password'}
         </h1>
         <p className="mt-1 text-sm text-inkMuted">
           {mode === 'login'
             ? 'Sign in to sync your watchlist, unlocks, or creator studio.'
             : mode === 'register'
               ? 'Choose whether you want to watch series or publish your own.'
-              : mode === 'forgot'
-                ? 'Enter your email to receive a 6-digit verification code.'
-                : 'Enter your verification code and choose a new password.'}
+              : mode === 'verify'
+                ? `We sent a 6-digit code to ${email}. It works for 10 minutes. Check your spam folder too.`
+                : mode === 'forgot'
+                  ? 'Enter your email to receive a 6-digit verification code.'
+                  : 'Enter your verification code and choose a new password.'}
         </p>
 
         {error && (
           <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
             {error}
+          </div>
+        )}
+
+        {notice && (
+          <div
+            role="status"
+            className="mt-4 rounded-xl border border-stoneBorder bg-sand px-3.5 py-2.5 text-sm text-ink"
+          >
+            {notice}
           </div>
         )}
 
@@ -239,30 +309,39 @@ export default function AuthPage() {
             </>
           )}
 
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-inkMuted">Email</label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2.5 text-sm focus:border-terracotta focus:outline-none"
-            />
-          </div>
+          {mode !== 'verify' && (
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-inkMuted">Email</label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2.5 text-sm focus:border-terracotta focus:outline-none"
+              />
+            </div>
+          )}
 
-          {mode === 'reset' && (
+          {(mode === 'reset' || mode === 'verify') && (
             <div>
               {devOtpHint && (
                 <p className="mb-1.5 text-xs font-semibold text-terracotta">
                   Verification Code (Dev): {devOtpHint}
                 </p>
               )}
-              <label className="mb-1 block text-xs font-semibold text-inkMuted">
+              <label
+                htmlFor="verification-code"
+                className="mb-1 block text-xs font-semibold text-inkMuted"
+              >
                 6-Digit Verification Code
               </label>
               <input
+                id="verification-code"
                 required
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
                 value={otp}
                 onChange={(e) => setOtp(e.target.value)}
                 placeholder="123456"
@@ -271,7 +350,7 @@ export default function AuthPage() {
             </div>
           )}
 
-          {mode !== 'forgot' && (
+          {mode !== 'forgot' && mode !== 'verify' && (
             <div>
               <label className="mb-1 block text-xs font-semibold text-inkMuted">
                 {mode === 'reset' ? 'New Password' : 'Password'}
@@ -356,10 +435,36 @@ export default function AuthPage() {
                 ? 'Sign In'
                 : mode === 'register'
                   ? 'Create Account'
-                  : mode === 'forgot'
-                    ? 'Send Verification Code'
-                    : 'Save New Password'}
+                  : mode === 'verify'
+                    ? 'Verify & Create Account'
+                    : mode === 'forgot'
+                      ? 'Send Verification Code'
+                      : 'Save New Password'}
           </button>
+
+          {mode === 'verify' && (
+            <div className="flex items-center justify-between text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setError('');
+                  setNotice('');
+                  setMode('register');
+                }}
+                className="font-semibold text-inkMuted hover:text-ink"
+              >
+                ← Change email
+              </button>
+              <button
+                type="button"
+                onClick={resendCode}
+                disabled={loading || resendIn > 0}
+                className="font-semibold text-petrol hover:underline disabled:text-inkMuted disabled:no-underline"
+              >
+                {resendIn > 0 ? `Send again in ${resendIn}s` : 'Send code again'}
+              </button>
+            </div>
+          )}
 
           {(mode === 'forgot' || mode === 'reset') && (
             <button

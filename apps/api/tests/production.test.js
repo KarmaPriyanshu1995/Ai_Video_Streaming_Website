@@ -27,6 +27,7 @@ import { Episode } from '../src/models/Episode.js';
 import { Job } from '../src/models/Job.js';
 import { PaymentOrder } from '../src/models/PaymentOrder.js';
 import { Series } from '../src/models/Series.js';
+import { SignupRequest } from '../src/models/SignupRequest.js';
 import { User } from '../src/models/User.js';
 import adminRoutes from '../src/routes/admin.js';
 import { seedDatabaseIfEmpty } from '../src/seed.js';
@@ -49,6 +50,12 @@ const call = (method, url, { token, body, headers = {} } = {}) =>
 
 const login = (email, password = 'Demo@1234') =>
   call('POST', '/api/auth/login', { body: { email, password } });
+
+// Signs up and enters the emailed code, which development answers include.
+async function signUp(body) {
+  const { signupId, devOtp } = await (await call('POST', '/api/auth/register', { body })).json();
+  return call('POST', '/api/auth/register/verify', { body: { signupId, otp: devOtp } });
+}
 
 async function makeSeries(count, prefix) {
   const creator = await User.findOne({ email: 'creator@storyloom.in' });
@@ -184,7 +191,7 @@ test('repeat visits are served from the cache, and an admin change shows at once
 
 test('passwords use Argon2id, and an old bcrypt password moves over at the next login', async () => {
   const email = 'argon@example.com';
-  await call('POST', '/api/auth/register', { body: { name: 'Argon', email, password: 'Password@123' } });
+  await signUp({ name: 'Argon', email, password: 'Password@123' });
   assert.match((await User.findOne({ email }).select('+passwordHash')).passwordHash, /^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
 
   await User.updateOne({ email }, { $set: { passwordHash: await bcrypt.hash('OldPass@123', 10) } });
@@ -233,7 +240,7 @@ test('database operators in a request are refused', async () => {
 
 test('ten wrong passwords lock that address out for a while', async () => {
   const email = 'guess@example.com';
-  await call('POST', '/api/auth/register', { body: { name: 'Guess', email, password: 'Password@123' } });
+  await signUp({ name: 'Guess', email, password: 'Password@123' });
   for (let i = 0; i < 10; i += 1) assert.equal((await login(email, `wrong${i}`)).status, 401);
   assert.equal((await login(email, 'Password@123')).status, 429);
   assert.equal((await login('viewer@storyloom.in')).status, 200);
@@ -263,9 +270,99 @@ test('the website session is a cookie that scripts and other sites cannot use', 
   assert.match((await call('DELETE', '/api/auth/session')).headers.get('set-cookie'), /Expires=Thu, 01 Jan 1970/);
 });
 
+test('a sign-up makes an account only after its emailed code is entered', async () => {
+  const body = { name: 'New Person', email: 'New.Person@example.com', password: 'Password@123' };
+  const email = body.email.toLowerCase();
+  const register = (extra) => call('POST', '/api/auth/register', { body: { ...body, ...extra } });
+  const verify = (signupId, otp) =>
+    call('POST', '/api/auth/register/verify', { body: { signupId, otp } });
+  const resend = (signupId) => call('POST', '/api/auth/register/resend', { body: { signupId } });
+
+  const asked = await register();
+  assert.equal(asked.status, 202);
+  const first = await asked.json();
+  assert.equal(first.token, undefined);
+  assert.equal(await User.countDocuments({ email }), 0);
+  assert.equal((await login(email, body.password)).status, 401);
+  const stored = JSON.stringify(await SignupRequest.findById(first.signupId).lean());
+  assert.ok(!stored.includes(first.devOtp) && !stored.includes(body.password));
+
+  // Someone else signing up with the same address can't use, or spoil, this person's code.
+  const other = await (await register({ password: 'Attacker@123' })).json();
+  if (other.devOtp !== first.devOtp) {
+    assert.equal((await verify(other.signupId, first.devOtp)).status, 400);
+  }
+
+  // Five wrong tries use the code up, even when they arrive together.
+  const wrong = first.devOtp === '111111' ? '222222' : '111111';
+  await Promise.all(Array.from({ length: 5 }, () => verify(first.signupId, wrong)));
+  assert.equal((await verify(first.signupId, first.devOtp)).status, 400);
+
+  assert.equal((await resend(first.signupId)).status, 429);
+  const minuteAgo = new Date(Date.now() - 61 * 1000);
+  await SignupRequest.updateOne({ _id: first.signupId }, { $set: { lastSentAt: minuteAgo } });
+  const second = await (await resend(first.signupId)).json();
+
+  await SignupRequest.updateOne({ _id: first.signupId }, { $set: { codeExpiresAt: minuteAgo } });
+  assert.equal((await verify(first.signupId, second.devOtp)).status, 400);
+  await SignupRequest.updateOne(
+    { _id: first.signupId },
+    { $set: { codeExpiresAt: new Date(Date.now() + 60 * 1000) } }
+  );
+
+  const done = await verify(first.signupId, second.devOtp);
+  assert.equal(done.status, 201);
+  const { token, user } = await done.json();
+  assert.equal(user.email, email);
+  assert.equal((await call('GET', '/api/auth/me', { token })).status, 200);
+  assert.equal((await login(email, body.password)).status, 200);
+  assert.equal((await verify(other.signupId, other.devOtp)).status, 400);
+  assert.equal((await register()).status, 409);
+});
+
+test('one address gets at most five sign-up codes an hour', async () => {
+  const body = { name: 'Many Codes', email: 'many@example.com', password: 'Password@123' };
+  const register = () => call('POST', '/api/auth/register', { body });
+  for (let i = 0; i < 5; i += 1) assert.equal((await register()).status, 202);
+  assert.equal((await register()).status, 429);
+});
+
+test('production emails the sign-up code and never shows it, and refuses sign-ups without email', async () => {
+  const saved = { ...env };
+  const realFetch = globalThis.fetch;
+  const sent = [];
+  const body = { name: 'Real Person', email: 'real@example.com', password: 'Password@123' };
+  try {
+    Object.assign(env, { isProd: true, brevoApiKey: '', resendApiKey: '', emailFrom: '' });
+    assert.equal((await call('POST', '/api/auth/register', { body })).status, 503);
+
+    Object.assign(env, { brevoApiKey: 'test-key', emailFrom: 'StoryLoom <hello@example.com>' });
+    globalThis.fetch = async (url, options) => {
+      if (!String(url).startsWith('https://api.brevo.com/')) return realFetch(url, options);
+      sent.push({ headers: options.headers, ...JSON.parse(options.body) });
+      return new Response('{}', { status: 201 });
+    };
+    const answer = await (await call('POST', '/api/auth/register', { body })).json();
+    assert.equal(answer.devOtp, undefined);
+    for (let i = 0; i < 50 && sent.length === 0 && (await runNextJob()); i += 1);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].headers['api-key'], 'test-key');
+    assert.deepEqual(sent[0].sender, { email: 'hello@example.com', name: 'StoryLoom' });
+    assert.deepEqual(sent[0].to, [{ email: body.email }]);
+    const otp = sent[0].textContent.match(/\b\d{6}\b/)[0];
+    const done = await call('POST', '/api/auth/register/verify', {
+      body: { signupId: answer.signupId, otp },
+    });
+    assert.equal(done.status, 201);
+  } finally {
+    globalThis.fetch = realFetch;
+    Object.assign(env, saved);
+  }
+});
+
 test('a reset code allows five tries, and a new password ends old sessions', async () => {
   const email = 'reset@example.com';
-  const made = await call('POST', '/api/auth/register', { body: { name: 'Reset', email, password: 'Password@123' } });
+  const made = await signUp({ name: 'Reset', email, password: 'Password@123' });
   const { token } = await made.json();
   const forgot = async () =>
     (await (await call('POST', '/api/auth/forgot-password', { body: { email } })).json()).devOtp;

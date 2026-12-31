@@ -1,6 +1,7 @@
 import express from 'express';
 import crypto from 'node:crypto';
 import { z } from 'zod';
+import { SignupRequest } from '../models/SignupRequest.js';
 import { User } from '../models/User.js';
 import { AdvertiserAccount } from '../models/AdvertiserAccount.js';
 import { UnlockRecord } from '../models/UnlockRecord.js';
@@ -20,6 +21,9 @@ import { fail } from '../lib/fail.js';
 
 const router = express.Router();
 const MAX_CODE_TRIES = 5;
+const CODE_MS = 10 * 60 * 1000;
+const RESEND_WAIT_MS = 60 * 1000;
+const MAX_CODES_PER_HOUR = 5;
 
 const hashCode = (email, code) =>
   crypto.createHmac('sha256', env.jwtSecret).update(`${email}:${code}`).digest('hex');
@@ -33,31 +37,140 @@ const registerSchema = z.object({
   creatorBio: z.string().max(400).optional().default(''),
 });
 
+const newCode = () => String(crypto.randomInt(100000, 1000000));
+// The sign-up id is part of the hash, so a code works only for the sign-up it was sent for.
+const hashSignupCode = (signupId, code) => hashCode(`signup:${signupId}`, code);
+
+async function codesSentLastHour(email) {
+  const requests = await SignupRequest.find({
+    email,
+    createdAt: { $gt: new Date(Date.now() - 60 * 60 * 1000) },
+  })
+    .select('sentCount')
+    .lean();
+  return requests.reduce((total, r) => total + r.sentCount, 0);
+}
+
+async function sendSignupCode(email, code) {
+  if (!isEmailConfigured()) return;
+  await enqueue('email.send', {
+    to: email,
+    subject: `${code} is your StoryLoom sign-up code`,
+    text: `Your StoryLoom sign-up code is ${code}. It works for 10 minutes.\n\nIf you didn't try to sign up, ignore this email. No account will be made.`,
+  });
+}
+
+const signupAnswer = (signupId, code) => ({
+  verificationRequired: true,
+  signupId,
+  resendAfterSeconds: RESEND_WAIT_MS / 1000,
+  ...(!env.isProd ? { devOtp: code } : {}),
+});
+
+const TOO_MANY_CODES = 'Too many codes were sent to this email. Please try again in an hour.';
+
+// Step 1: keeps the details and emails a code. No account exists until /register/verify.
 router.post('/register', async (req, res) => {
   try {
     const data = registerSchema.parse(req.body);
-    const existing = await User.findOne({ email: data.email });
-    if (existing) {
+    const email = data.email.toLowerCase();
+    if (env.isProd && !isEmailConfigured()) {
+      return res
+        .status(503)
+        .json({ error: 'New sign-ups are not open yet. Please try again later.' });
+    }
+    if (await User.exists({ email })) {
       return res.status(409).json({ error: 'Email already registered' });
     }
+    if ((await codesSentLastHour(email)) >= MAX_CODES_PER_HOUR) {
+      return res.status(429).json({ error: TOO_MANY_CODES });
+    }
 
-    const passwordHash = await hashPassword(data.password);
     const isCreatorRequest = data.role === 'creator';
-
-    const user = await User.create({
-      name: data.name,
-      email: data.email,
-      passwordHash,
-      role: isCreatorRequest ? 'creator' : 'viewer',
-      isCreatorEnrolled: isCreatorRequest,
-      creatorStatus: isCreatorRequest ? 'pending' : 'none',
-      creatorChannelName: data.creatorChannelName || `${data.name} Studios`,
-      creatorBio: data.creatorBio,
+    const signupId = crypto.randomBytes(24).toString('hex');
+    const code = newCode();
+    await SignupRequest.create({
+      _id: signupId,
+      email,
+      account: {
+        name: data.name,
+        passwordHash: await hashPassword(data.password),
+        role: isCreatorRequest ? 'creator' : 'viewer',
+        isCreatorEnrolled: isCreatorRequest,
+        creatorStatus: isCreatorRequest ? 'pending' : 'none',
+        creatorChannelName: data.creatorChannelName || `${data.name} Studios`,
+        creatorBio: data.creatorBio,
+      },
+      codeHash: hashSignupCode(signupId, code),
+      codeExpiresAt: new Date(Date.now() + CODE_MS),
+      lastSentAt: new Date(),
     });
+    await sendSignupCode(email, code);
+    return res.status(202).json(signupAnswer(signupId, code));
+  } catch (err) {
+    if (err instanceof z.ZodError) {
+      return res.status(400).json({ error: err.issues[0]?.message || 'Invalid input' });
+    }
+    return fail(res, err, 'Registration failed');
+  }
+});
 
-    const token = signToken(user);
+router.post('/register/resend', async (req, res) => {
+  try {
+    const signupId = String(req.body?.signupId || '');
+    const pending = await SignupRequest.findById(signupId).lean();
+    if (!pending) {
+      return res.status(400).json({ error: 'This sign-up has expired. Please start again.' });
+    }
+    if ((await codesSentLastHour(pending.email)) >= MAX_CODES_PER_HOUR) {
+      return res.status(429).json({ error: TOO_MANY_CODES });
+    }
+    const code = newCode();
+    const updated = await SignupRequest.findOneAndUpdate(
+      { _id: signupId, lastSentAt: { $lte: new Date(Date.now() - RESEND_WAIT_MS) } },
+      {
+        $set: {
+          codeHash: hashSignupCode(signupId, code),
+          codeExpiresAt: new Date(Date.now() + CODE_MS),
+          lastSentAt: new Date(),
+          attempts: 0,
+        },
+        $inc: { sentCount: 1 },
+      }
+    );
+    if (!updated) {
+      return res.status(429).json({ error: 'Please wait a minute before asking for another code.' });
+    }
+    await sendSignupCode(pending.email, code);
+    return res.json(signupAnswer(signupId, code));
+  } catch (err) {
+    return fail(res, err, 'Could not send a new code');
+  }
+});
+
+// Step 2: the right code makes the account and signs the person in.
+router.post('/register/verify', async (req, res) => {
+  try {
+    const signupId = String(req.body?.signupId || '');
+    const code = String(req.body?.otp || '').trim();
+    // Count the try before checking the code, so many guesses at once can't pass the limit.
+    const pending = await SignupRequest.findOneAndUpdate(
+      {
+        _id: signupId,
+        codeExpiresAt: { $gt: new Date() },
+        attempts: { $lt: MAX_CODE_TRIES },
+      },
+      { $inc: { attempts: 1 } },
+      { returnDocument: 'after' }
+    ).lean();
+    if (!pending || pending.codeHash !== hashSignupCode(signupId, code)) {
+      return res.status(400).json({ error: 'Invalid or expired verification code' });
+    }
+
+    const user = await User.create({ ...pending.account, email: pending.email });
+    await SignupRequest.deleteMany({ email: pending.email });
     return res.status(201).json({
-      token,
+      token: signToken(user),
       user: {
         id: user._id,
         name: user.name,
@@ -70,8 +183,8 @@ router.post('/register', async (req, res) => {
       },
     });
   } catch (err) {
-    if (err instanceof z.ZodError) {
-      return res.status(400).json({ error: err.issues[0]?.message || 'Invalid input' });
+    if (err?.code === 11000) {
+      return res.status(409).json({ error: 'Email already registered' });
     }
     return fail(res, err, 'Registration failed');
   }

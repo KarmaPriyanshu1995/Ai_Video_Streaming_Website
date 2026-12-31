@@ -29,7 +29,8 @@ export const env = {
   r2Endpoint: (process.env.R2_ENDPOINT || '').trim(),
   // Optional: a Redis shared by all instances for the cache and the rate limits.
   redisUrl: (process.env.REDIS_URL || '').trim(),
-  // Optional: sends the password reset code and alerts. Both are needed.
+  // Sends sign-up codes, password reset codes and alerts: EMAIL_FROM and one of the two keys.
+  brevoApiKey: (process.env.BREVO_API_KEY || '').trim(),
   resendApiKey: (process.env.RESEND_API_KEY || '').trim(),
   emailFrom: (process.env.EMAIL_FROM || '').trim(),
   // "off" when a separate worker service (npm run worker) does the background jobs.

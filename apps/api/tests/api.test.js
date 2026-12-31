@@ -27,8 +27,16 @@ function postJson(path, body, token) {
   });
 }
 
+// Signs up and enters the emailed code, which development answers include.
+async function signUp(details) {
+  const asked = await postJson('/api/auth/register', details);
+  assert.equal(asked.status, 202);
+  const { signupId, devOtp } = await asked.json();
+  return postJson('/api/auth/register/verify', { signupId, otp: devOtp });
+}
+
 async function register(email, password = 'Password@123') {
-  const res = await postJson('/api/auth/register', { name: 'Safety Tester', email, password });
+  const res = await signUp({ name: 'Safety Tester', email, password });
   assert.equal(res.status, 201);
   return (await res.json()).token;
 }
@@ -177,14 +185,10 @@ test('public CMS endpoints work and user can self-delete account', async () => {
   const polRes = await fetch(`${baseUrl}/api/public/policies/privacy`);
   assert.equal(polRes.status, 200);
 
-  const regRes = await fetch(`${baseUrl}/api/auth/register`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      name: 'Temp User',
-      email: 'tempdelete@storyloom.in',
-      password: 'Password123',
-    }),
+  const regRes = await signUp({
+    name: 'Temp User',
+    email: 'tempdelete@storyloom.in',
+    password: 'Password123',
   });
   assert.equal(regRes.status, 201);
   const { token } = await regRes.json();
@@ -245,14 +249,10 @@ test('UGC content reporting and AdMob SSV deduplication work end-to-end', async 
 
 test('UX parity: forgot/reset password OTP, profile update, bookmark toggle, and public studio', async () => {
   // Register a dedicated user for password reset & profile flow
-  const regRes = await fetch(`${baseUrl}/api/auth/register`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      name: 'UX Flow Viewer',
-      email: 'uxflow@storyloom.in',
-      password: 'Password@123',
-    }),
+  const regRes = await signUp({
+    name: 'UX Flow Viewer',
+    email: 'uxflow@storyloom.in',
+    password: 'Password@123',
   });
   assert.equal(regRes.status, 201);
 
@@ -328,14 +328,10 @@ test('UX parity: forgot/reset password OTP, profile update, bookmark toggle, and
 });
 
 test('Phase 1 monetization: viral Share-to-Unlock, anti-self-click, and CreatorLedger Growth Pool', async () => {
-  const regRes = await fetch(`${baseUrl}/api/auth/register`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      name: 'Share Tester',
-      email: 'sharer@storyloom.in',
-      password: 'Password@123',
-    }),
+  const regRes = await signUp({
+    name: 'Share Tester',
+    email: 'sharer@storyloom.in',
+    password: 'Password@123',
   });
   assert.equal(regRes.status, 201);
   const { token: viewerToken } = await regRes.json();
@@ -405,14 +401,10 @@ test('Phase 1 monetization: viral Share-to-Unlock, anti-self-click, and CreatorL
 });
 
 test('Micro-Business Ad Manager: ₹99 topup, ₹49/day campaign, admin approval, serve & track', async () => {
-  const bizRes = await fetch(`${baseUrl}/api/auth/register`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      name: 'Jaipur Chai Owner',
-      email: 'chai@storyloom.in',
-      password: 'Password@123',
-    }),
+  const bizRes = await signUp({
+    name: 'Jaipur Chai Owner',
+    email: 'chai@storyloom.in',
+    password: 'Password@123',
   });
   assert.equal(bizRes.status, 201);
   const { token: bizToken } = await bizRes.json();
@@ -594,14 +586,10 @@ test('Reels & Scratch Card Rewards: guest feed, engagement anti-fraud, sealed re
   assert.ok(reels.length >= 3);
 
   // 2. Register user and test engagement rules
-  const regRes = await fetch(`${baseUrl}/api/auth/register`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      name: 'Reels Fan',
-      email: 'reelsfan@storyloom.in',
-      password: 'Password@123',
-    }),
+  const regRes = await signUp({
+    name: 'Reels Fan',
+    email: 'reelsfan@storyloom.in',
+    password: 'Password@123',
   });
   const { token: fanToken } = await regRes.json();
 
