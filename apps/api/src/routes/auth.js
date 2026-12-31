@@ -52,7 +52,7 @@ async function codesSentLastHour(email) {
 }
 
 async function sendSignupCode(email, code) {
-  if (!isEmailConfigured()) return;
+  if (!(await isEmailConfigured())) return;
   await enqueue('email.send', {
     to: email,
     subject: `${code} is your StoryLoom sign-up code`,
@@ -74,7 +74,7 @@ router.post('/register', async (req, res) => {
   try {
     const data = registerSchema.parse(req.body);
     const email = data.email.toLowerCase();
-    if (env.isProd && !isEmailConfigured()) {
+    if (env.isProd && !(await isEmailConfigured())) {
       return res
         .status(503)
         .json({ error: 'New sign-ups are not open yet. Please try again later.' });
@@ -328,7 +328,7 @@ router.post('/forgot-password', async (req, res) => {
   try {
     const email = String(req.body?.email || '').toLowerCase().trim();
     if (!email) return res.status(400).json({ error: 'Email is required' });
-    if (env.isProd && !isEmailConfigured()) {
+    if (env.isProd && !(await isEmailConfigured())) {
       return res.status(503).json({ error: 'Password reset by email is not available yet.' });
     }
 
@@ -343,7 +343,7 @@ router.post('/forgot-password', async (req, res) => {
         },
       }
     );
-    if (user && isEmailConfigured()) {
+    if (user && (await isEmailConfigured())) {
       await enqueue('email.send', {
         to: email,
         subject: `${code} is your password reset code`,

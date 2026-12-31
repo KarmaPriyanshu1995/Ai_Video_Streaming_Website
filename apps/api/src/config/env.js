@@ -29,8 +29,10 @@ export const env = {
   r2Endpoint: (process.env.R2_ENDPOINT || '').trim(),
   // Optional: a Redis shared by all instances for the cache and the rate limits.
   redisUrl: (process.env.REDIS_URL || '').trim(),
-  // Sends sign-up codes, password reset codes and alerts: EMAIL_FROM and one of the two keys.
-  brevoApiKey: (process.env.BREVO_API_KEY || '').trim(),
+  // The website sends sign-up codes, password reset codes and alerts over SMTP (see lib/email.js).
+  // Left empty, it is the first address in CLIENT_ORIGIN.
+  websiteUrl: (process.env.WEBSITE_URL || (process.env.CLIENT_ORIGIN || '').split(',')[0]).trim(),
+  // Optional: resend.com instead, which needs its key, EMAIL_FROM and your own domain.
   resendApiKey: (process.env.RESEND_API_KEY || '').trim(),
   emailFrom: (process.env.EMAIL_FROM || '').trim(),
   // "off" when a separate worker service (npm run worker) does the background jobs.

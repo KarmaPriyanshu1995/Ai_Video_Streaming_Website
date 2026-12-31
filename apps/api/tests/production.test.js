@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -333,23 +334,39 @@ test('production emails the sign-up code and never shows it, and refuses sign-up
   const sent = [];
   const body = { name: 'Real Person', email: 'real@example.com', password: 'Password@123' };
   try {
-    Object.assign(env, { isProd: true, brevoApiKey: '', resendApiKey: '', emailFrom: '' });
+    Object.assign(env, { isProd: true, websiteUrl: 'https://site.example', resendApiKey: '' });
+    // The website answers whether its SMTP login is set, and gets the emails.
+    let ready = false;
+    globalThis.fetch = async (url, options = {}) => {
+      if (String(url) !== 'https://site.example/internal/mail') return realFetch(url, options);
+      if (options.method !== 'POST') return Response.json({ ready });
+      sent.push({ headers: options.headers, raw: options.body });
+      return Response.json({ ok: true });
+    };
     assert.equal((await call('POST', '/api/auth/register', { body })).status, 503);
 
-    Object.assign(env, { brevoApiKey: 'test-key', emailFrom: 'StoryLoom <hello@example.com>' });
-    globalThis.fetch = async (url, options) => {
-      if (!String(url).startsWith('https://api.brevo.com/')) return realFetch(url, options);
-      sent.push({ headers: options.headers, ...JSON.parse(options.body) });
-      return new Response('{}', { status: 201 });
-    };
+    ready = true;
     const answer = await (await call('POST', '/api/auth/register', { body })).json();
     assert.equal(answer.devOtp, undefined);
     for (let i = 0; i < 50 && sent.length === 0 && (await runNextJob()); i += 1);
     assert.equal(sent.length, 1);
-    assert.equal(sent[0].headers['api-key'], 'test-key');
-    assert.deepEqual(sent[0].sender, { email: 'hello@example.com', name: 'StoryLoom' });
-    assert.deepEqual(sent[0].to, [{ email: body.email }]);
-    const otp = sent[0].textContent.match(/\b\d{6}\b/)[0];
+
+    // Only a request signed by this API passes, and only unchanged.
+    const { publicKey } = await (await call('GET', '/api/mail-key')).json();
+    const key = crypto.createPublicKey({
+      key: Buffer.from(publicKey, 'base64'),
+      format: 'der',
+      type: 'spki',
+    });
+    const signature = Buffer.from(sent[0].headers['X-Mail-Signature'], 'base64');
+    const signed = (text) =>
+      crypto.verify(null, Buffer.from(`${sent[0].headers['X-Mail-Timestamp']}\n${text}`), key, signature);
+    assert.equal(signed(sent[0].raw), true);
+    assert.equal(signed(sent[0].raw.replace(body.email, 'other@example.com')), false);
+
+    const mail = JSON.parse(sent[0].raw);
+    assert.equal(mail.to, body.email);
+    const otp = mail.text.match(/\b\d{6}\b/)[0];
     const done = await call('POST', '/api/auth/register/verify', {
       body: { signupId: answer.signupId, otp },
     });
