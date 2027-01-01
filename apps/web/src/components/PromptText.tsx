@@ -18,19 +18,17 @@ export function PromptText({ prompt }: { prompt: Fields }) {
         ['Audio', prompt.audioCue],
       ].map(([label, value]) =>
         value ? (
-          <div key={label} className="mt-3">
+          <div key={label} className="mt-4 border-t border-borderStrong pt-2">
             <div className="flex items-center justify-between gap-4">
-              <p className="text-xs font-semibold text-inkMuted">{label}</p>
+              <h3 className="text-lg">{label}</h3>
               <CopyButton
                 text={value}
                 label="Copy"
                 done="Copied"
-                className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-semibold text-ink hover:bg-sand"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-ink hover:bg-sand"
               />
             </div>
-            <p className="mt-1 whitespace-pre-wrap break-words rounded-lg bg-alabaster p-3 text-sm text-ink">
-              {value}
-            </p>
+            <p className="script max-w-[70ch] text-base">{value}</p>
           </div>
         ) : null
       )}

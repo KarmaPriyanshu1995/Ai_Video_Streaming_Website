@@ -26,11 +26,11 @@ export function Toggle({
             haptic('light');
             onChange(e.target.checked);
           }}
-          className="peer absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-full bg-ink/20 transition-colors checked:bg-petrol focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-petrol"
+          className="peer absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-full bg-ink/20 transition-colors checked:bg-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         />
         <span className="pointer-events-none absolute left-0.5 top-0.5 transition-transform duration-500 peer-checked:translate-x-5">
           <span
-            className={`block h-[27px] w-[27px] rounded-full bg-white shadow-sm transition-transform duration-500 group-active:scale-x-[1.25] group-active:scale-y-90 ${
+            className={`block h-[27px] w-[27px] rounded-full bg-white transition-transform duration-500 group-active:scale-x-[1.25] group-active:scale-y-90 ${
               checked ? 'origin-right' : 'origin-left'
             }`}
           />

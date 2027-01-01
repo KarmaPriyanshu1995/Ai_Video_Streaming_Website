@@ -352,16 +352,16 @@ export default function BusinessAdManagerPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
       {/* Micro-Business Hero Banner */}
-      <section className="rounded-3xl border border-stoneBorder bg-white p-6 shadow-xs sm:p-8">
+      <section className="border-t-2 border-ink pt-5">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
           <div className="max-w-2xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-sand px-3 py-1 text-xs font-semibold text-terracotta">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-sand px-3 py-1 text-xs font-semibold text-accent">
               <Megaphone className="h-3.5 w-3.5" />
               {SITE_NAME} Ads Manager • Web Portal Only
             </span>
-            <h1 className="mt-3 font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+            <h1 className="mt-3 text-3xl text-ink sm:text-4xl">
               Show your shop ad to 10,000 people for just ₹99
             </h1>
             <p className="mt-2 text-sm text-inkMuted sm:text-base">
@@ -370,18 +370,18 @@ export default function BusinessAdManagerPage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 rounded-2xl border border-stoneBorder bg-alabaster p-4 text-center">
+          <div className="border-t-2 border-ink pt-5 grid grid-cols-3 gap-3 text-center">
             <div>
               <p className="text-lg font-bold text-ink">₹99</p>
-              <p className="text-[11px] text-inkMuted">10,000 Views</p>
+              <p className="text-xs text-inkMuted">10,000 Views</p>
             </div>
             <div>
-              <p className="text-lg font-bold text-terracotta">₹249</p>
-              <p className="text-[11px] text-inkMuted">25,000 Views</p>
+              <p className="text-lg font-bold text-accent">₹249</p>
+              <p className="text-xs text-inkMuted">25,000 Views</p>
             </div>
             <div>
-              <p className="text-lg font-bold text-petrol">₹499</p>
-              <p className="text-[11px] text-inkMuted">50,000 Views</p>
+              <p className="text-lg font-bold text-ink">₹499</p>
+              <p className="text-xs text-inkMuted">50,000 Views</p>
             </div>
           </div>
         </div>
@@ -397,10 +397,10 @@ export default function BusinessAdManagerPage() {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="rounded-full bg-[#1877F2]/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#1877F2]">
+              <span className="rounded-full bg-[#1877F2]/10 px-2.5 py-0.5 text-xs font-bold text-[#1877F2]">
                 Phase 2
               </span>
-              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700">
+              <span className="rounded-full bg-sand px-2.5 py-0.5 text-xs font-bold text-ink">
                 Coming Soon
               </span>
             </div>
@@ -418,8 +418,8 @@ export default function BusinessAdManagerPage() {
       </section>
 
       {!user ? (
-        <div className="mt-6 rounded-2xl border border-stoneBorder bg-white p-8 text-center">
-          <h2 className="font-serif text-2xl font-semibold text-ink">
+        <div className="border-t-2 border-ink pt-5 mt-6 text-center">
+          <h2 className="text-2xl text-ink">
             Sign in to launch your first ₹49/day ad
           </h2>
           <p className="mt-2 text-sm text-inkMuted">
@@ -428,7 +428,7 @@ export default function BusinessAdManagerPage() {
           </p>
           <Link
             href="/auth?redirect=/ads"
-            className="mt-5 inline-flex items-center gap-2 rounded-xl bg-terracotta px-5 py-2.5 text-sm font-semibold text-white hover:bg-terracottaHover"
+            className="btn btn-accent mt-5"
           >
             Sign In / Create Business Account
           </Link>
@@ -436,26 +436,26 @@ export default function BusinessAdManagerPage() {
       ) : (
         <>
           {error && (
-            <div className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            <div className="mt-5 rounded-xl border border-danger/30 bg-dangerSoft px-4 py-3 text-sm text-danger">
               {error}
             </div>
           )}
           {message && (
-            <div className="mt-5 flex items-center gap-2 rounded-xl border border-petrol/25 bg-alabaster px-4 py-3 text-sm font-medium text-petrol">
+            <div className="mt-5 flex items-center gap-2 rounded-xl border border-ink/25 bg-alabaster px-4 py-3 text-sm font-medium text-ink">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               <span>{message}</span>
             </div>
           )}
 
           {/* Wallet Strip */}
-          <section className="mt-6 flex flex-col justify-between gap-4 rounded-2xl border border-stoneBorder bg-white p-5 sm:flex-row sm:items-center">
+          <section className="border-t-2 border-ink pt-5 mt-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sand text-terracotta">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sand text-accent">
                 <Wallet className="h-5 w-5" />
               </div>
               <div>
                 <p className="text-xs font-medium text-inkMuted">
-                  Prepaid Ad Wallet Balance • <span className="text-petrol font-semibold">Razorpay Enabled</span>
+                  Prepaid Ad Wallet Balance • <span className="text-ink font-semibold">Razorpay Enabled</span>
                 </p>
                 <p className="text-2xl font-bold text-ink">
                   ₹{((account?.walletBalanceMinor || 0) / 100).toFixed(2)}
@@ -469,7 +469,7 @@ export default function BusinessAdManagerPage() {
                   key={amt}
                   type="button"
                   onClick={() => handleTopup(amt)}
-                  className="rounded-lg border border-stoneBorder bg-alabaster px-3 py-1.5 text-xs font-semibold text-ink hover:border-terracotta hover:text-terracotta"
+                  className="btn btn-line px-4 text-sm"
                 >
                   + ₹{amt / 100}
                 </button>
@@ -481,11 +481,11 @@ export default function BusinessAdManagerPage() {
           <section className="mt-6 grid gap-6 lg:grid-cols-3">
             <form
               onSubmit={handleCreateCampaign}
-              className="space-y-5 rounded-2xl border border-stoneBorder bg-white p-6 lg:col-span-2"
+              className="border-t-2 border-ink pt-5 space-y-5 lg:col-span-2"
             >
               <div className="flex items-center gap-2">
-                <Plus className="h-5 w-5 text-terracotta" />
-                <h2 className="font-serif text-xl font-semibold text-ink">
+                <Plus className="h-5 w-5 text-accent" />
+                <h2 className="text-xl text-ink">
                   Create Micro-Budget Campaign
                 </h2>
               </div>
@@ -498,7 +498,7 @@ export default function BusinessAdManagerPage() {
                     onChange={(e) => setBusinessName(e.target.value)}
                     placeholder="e.g., Jaipur Chai House"
                     required
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm text-ink outline-none focus:border-terracotta"
+                    className="field outline-none"
                   />
                 </div>
                 <div>
@@ -508,7 +508,7 @@ export default function BusinessAdManagerPage() {
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="e.g., Weekend Monsoon Offer"
                     required
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm text-ink outline-none focus:border-terracotta"
+                    className="field outline-none"
                   />
                 </div>
               </div>
@@ -522,7 +522,7 @@ export default function BusinessAdManagerPage() {
                     onChange={(e) =>
                       setPlacement(e.target.value as 'both' | 'web' | 'mobile_app')
                     }
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm text-ink"
+                    className="field"
                   >
                     <option value="both">Web + Mobile App (Recommended)</option>
                     <option value="mobile_app">Mobile App Only</option>
@@ -542,7 +542,7 @@ export default function BusinessAdManagerPage() {
                           | 'scratch_card'
                       )
                     }
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm text-ink"
+                    className="field"
                   >
                     <option value="banner">Photo / Poster Banner</option>
                     <option value="video_rewarded">Full-Screen Video Ad</option>
@@ -553,8 +553,8 @@ export default function BusinessAdManagerPage() {
               </div>
 
               {format === 'scratch_card' && (
-                <div className="space-y-3 rounded-xl border border-terracotta/30 bg-sand/40 p-4">
-                  <p className="text-xs font-semibold text-terracotta">
+                <div className="space-y-3 rounded-xl border border-accent/30 bg-sand/40 p-4">
+                  <p className="text-xs font-semibold text-accent">
                     Scratch Card Coupon Setup (Billed only when user scratches!)
                   </p>
                   <div className="grid gap-2.5 sm:grid-cols-2">
@@ -565,7 +565,7 @@ export default function BusinessAdManagerPage() {
                         onClick={() => setScratchPackId(sp.id)}
                         className={`rounded-xl border p-3 text-left text-xs ${
                           scratchPackId === sp.id
-                            ? 'border-terracotta bg-terracotta text-white'
+                            ? 'border-accent bg-accent text-white'
                             : 'border-stoneBorder bg-white text-ink'
                         }`}
                       >
@@ -579,13 +579,13 @@ export default function BusinessAdManagerPage() {
                       value={scratchOfferHeadline}
                       onChange={(e) => setScratchOfferHeadline(e.target.value)}
                       placeholder="Offer (e.g., Flat ₹150 Off)"
-                      className="rounded-lg border border-stoneBorder bg-white px-3 py-2 text-xs text-ink"
+                      className="field text-sm"
                     />
                     <input
                       value={scratchCouponCode}
                       onChange={(e) => setScratchCouponCode(e.target.value)}
                       placeholder="Coupon Code(s), e.g., CHAI150"
-                      className="rounded-lg border border-stoneBorder bg-white px-3 py-2 text-xs text-ink"
+                      className="field text-sm"
                     />
                   </div>
                 </div>
@@ -593,7 +593,7 @@ export default function BusinessAdManagerPage() {
 
               {/* Hyper-Local Targeting */}
               <div className="rounded-xl border border-stoneBorder bg-alabaster p-4">
-                <div className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-petrol">
+                <div className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-ink">
                   <MapPin className="h-3.5 w-3.5" />
                   <span>Hyper-Local Geo-Targeting</span>
                 </div>
@@ -604,7 +604,7 @@ export default function BusinessAdManagerPage() {
                       value={targetCity}
                       onChange={(e) => setTargetCity(e.target.value)}
                       placeholder="All India or Jaipur"
-                      className="w-full rounded-lg border border-stoneBorder bg-white px-3 py-1.5 text-sm text-ink"
+                      className="field"
                     />
                   </div>
                   <div>
@@ -615,7 +615,7 @@ export default function BusinessAdManagerPage() {
                       value={targetPostalCode}
                       onChange={(e) => setTargetPostalCode(e.target.value)}
                       placeholder="e.g., 302001"
-                      className="w-full rounded-lg border border-stoneBorder bg-white px-3 py-1.5 text-sm text-ink"
+                      className="field"
                     />
                   </div>
                   <div>
@@ -628,7 +628,7 @@ export default function BusinessAdManagerPage() {
                       max={50}
                       value={radiusKm}
                       onChange={(e) => setRadiusKm(Number(e.target.value))}
-                      className="mt-2 w-full accent-terracotta"
+                      className="mt-2 w-full accent-accent"
                     />
                   </div>
                 </div>
@@ -640,7 +640,7 @@ export default function BusinessAdManagerPage() {
                     <select
                       value={targetAgeGroup}
                       onChange={(e) => setTargetAgeGroup(e.target.value)}
-                      className="w-full rounded-lg border border-stoneBorder bg-white px-3 py-1.5 text-sm text-ink"
+                      className="field"
                     >
                       <option value="all">All Ages (18+)</option>
                       <option value="18-24">18–24 yrs</option>
@@ -656,7 +656,7 @@ export default function BusinessAdManagerPage() {
                     <select
                       value={targetGender}
                       onChange={(e) => setTargetGender(e.target.value)}
-                      className="w-full rounded-lg border border-stoneBorder bg-white px-3 py-1.5 text-sm text-ink"
+                      className="field"
                     >
                       <option value="all">All Genders</option>
                       <option value="male">Male</option>
@@ -671,7 +671,7 @@ export default function BusinessAdManagerPage() {
                 <label className="mb-1 block text-xs font-semibold text-ink">
                   Choose Your Ad Pack (Fixed Price, No Hidden Math)
                 </label>
-                <p className="mb-2.5 text-[11px] text-inkMuted">
+                <p className="mb-2.5 text-xs text-inkMuted">
                   Pick how many people should see your ad. Your ad runs until all views are delivered.
                 </p>
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -684,13 +684,13 @@ export default function BusinessAdManagerPage() {
                         onClick={() => setSelectedPackId(pack.id)}
                         className={`rounded-xl border p-3 text-left transition-colors ${
                           active
-                            ? 'border-terracotta bg-terracotta text-white'
-                            : 'border-stoneBorder bg-alabaster text-ink hover:border-terracotta/60'
+                            ? 'border-accent bg-accent text-white'
+                            : 'border-stoneBorder bg-alabaster text-ink hover:border-accent/60'
                         }`}
                       >
                         <p
-                          className={`text-[10px] font-semibold uppercase ${
-                            active ? 'text-white/85' : 'text-petrol'
+                          className={`text-xs font-semibold ${
+                            active ? 'text-white/85' : 'text-ink'
                           }`}
                         >
                           {pack.tag}
@@ -718,7 +718,7 @@ export default function BusinessAdManagerPage() {
                     onChange={(e) => setHeadline(e.target.value)}
                     placeholder="Flat 20% Off Masala Chai Today!"
                     required
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm text-ink"
+                    className="field"
                   />
                 </div>
                 <div>
@@ -727,7 +727,7 @@ export default function BusinessAdManagerPage() {
                     value={ctaText}
                     onChange={(e) => setCtaText(e.target.value)}
                     placeholder="Visit Store"
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm text-ink"
+                    className="field"
                   />
                 </div>
               </div>
@@ -740,9 +740,9 @@ export default function BusinessAdManagerPage() {
                   <input
                     value={destinationUrl}
                     onChange={(e) => setDestinationUrl(e.target.value)}
-                    placeholder="https://wa.me/9198..."
+                    placeholder="https://wa.me/9198…"
                     required
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm text-ink"
+                    className="field"
                   />
                 </div>
 
@@ -753,13 +753,13 @@ export default function BusinessAdManagerPage() {
                       <p className="text-xs font-semibold text-ink">
                         Upload Ad Image or Video (Recommended)
                       </p>
-                      <p className="text-[11px] text-inkMuted">
+                      <p className="text-xs text-inkMuted">
                         JPG, PNG, WebP (16:9) or MP4, MOV, WebM (9:16 / 16:9, max 50MB)
                       </p>
                     </div>
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs font-semibold text-ink border border-stoneBorder hover:border-terracotta hover:text-terracotta">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs font-semibold text-ink border border-stoneBorder hover:border-accent hover:text-accent">
                       <Upload className="h-3.5 w-3.5" />
-                      <span>{uploadingMedia ? 'Uploading...' : 'Choose Image / Video'}</span>
+                      <span>{uploadingMedia ? 'Uploading…' : 'Choose Image / Video'}</span>
                       <input
                         type="file"
                         accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm"
@@ -788,7 +788,7 @@ export default function BusinessAdManagerPage() {
                         );
                       }}
                       placeholder="Or paste direct image / video URL (optional)"
-                      className="w-full rounded-lg border border-stoneBorder bg-white px-3 py-1.5 text-xs text-ink"
+                      className="field text-sm"
                     />
                     {mediaUrl && (
                       <button
@@ -797,7 +797,7 @@ export default function BusinessAdManagerPage() {
                           setMediaUrl('');
                           setMediaType('none');
                         }}
-                        className="shrink-0 rounded-lg border border-stoneBorder bg-white px-2.5 py-1.5 text-xs font-semibold text-inkMuted hover:text-ink"
+                        className="btn btn-line px-4 text-sm shrink-0"
                       >
                         Clear
                       </button>
@@ -809,7 +809,7 @@ export default function BusinessAdManagerPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-xl bg-terracotta px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-terracottaHover disabled:opacity-60"
+                className="btn btn-accent w-full"
               >
                 Launch Ad — Pay ₹{selectedPack.priceRupees} ({selectedPack.viewsLabel})
               </button>
@@ -817,7 +817,7 @@ export default function BusinessAdManagerPage() {
 
             {/* Live Ad Preview */}
             <aside className="rounded-2xl border border-stoneBorder bg-white p-6">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-petrol">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-ink">
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>Live Ad Card Preview</span>
               </div>
@@ -825,8 +825,8 @@ export default function BusinessAdManagerPage() {
                 How viewers will see your ad inside {SITE_NAME} ({placement.replace('_', ' ')}):
               </p>
 
-              <div className="mt-4 rounded-2xl border border-stoneBorder bg-alabaster p-4">
-                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-petrol">
+              <div className="border-t-2 border-ink pt-5 mt-4">
+                <div className="flex items-center justify-between text-xs font-bold text-ink">
                   <span>Sponsored • {targetCity || 'All India'}</span>
                   <span>{format.replace('_', ' ')}</span>
                 </div>
@@ -844,13 +844,13 @@ export default function BusinessAdManagerPage() {
                     <CoverImage src={mediaUrl} alt="Ad creative preview" sizes="400px" />
                   </div>
                 )}
-                <p className="mt-2 font-serif text-lg font-semibold text-ink">
+                <p className="mt-2 font-display text-lg font-semibold text-ink">
                   {headline || 'Your Offer Headline Appears Here'}
                 </p>
                 <p className="mt-1 text-xs text-inkMuted">
                   By {businessName || account?.businessName || 'Your Business'}
                 </p>
-                <div className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-terracotta px-3.5 py-2 text-xs font-semibold text-white">
+                <div className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-semibold text-white">
                   <span>{ctaText || 'Visit Store'}</span>
                   <ExternalLink className="h-3.5 w-3.5" />
                 </div>
@@ -869,8 +869,8 @@ export default function BusinessAdManagerPage() {
           </section>
 
           {/* My Campaigns Table */}
-          <section className="mt-8 rounded-2xl border border-stoneBorder bg-white p-6">
-            <h2 className="font-serif text-xl font-semibold text-ink">My Ad Campaigns</h2>
+          <section className="border-t-2 border-ink pt-5 mt-8">
+            <h2 className="text-xl text-ink">My Ad Campaigns</h2>
             {loading && campaigns.length === 0 ? (
               <div className="mt-4">
                 <RowsSkeleton count={3} label="Loading your campaigns" />
@@ -878,7 +878,6 @@ export default function BusinessAdManagerPage() {
             ) : campaigns.length === 0 ? (
               <div className="mt-4">
                 <EmptyState
-                  icon={Megaphone}
                   title="No campaigns yet"
                   text="Top up ₹99 or more and launch your first ad with the form above."
                 />
@@ -928,7 +927,7 @@ export default function BusinessAdManagerPage() {
                               onClick={() => loadCampaignAnalytics(c._id)}
                               className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold ${
                                 selectedAnalyticsId === c._id
-                                  ? 'border-petrol bg-petrol text-white'
+                                  ? 'border-ink bg-ink text-white'
                                   : 'border-stoneBorder text-ink hover:bg-sand'
                               }`}
                             >
@@ -937,7 +936,7 @@ export default function BusinessAdManagerPage() {
                             {(c.status === 'active' || c.status === 'paused') && (
                               <button
                                 onClick={() => handleToggleStatus(c)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-stoneBorder px-2.5 py-1 text-xs font-semibold text-ink hover:bg-sand"
+                                className="btn btn-line px-4 text-sm"
                               >
                                 {c.status === 'active' ? (
                                   <>
@@ -962,15 +961,15 @@ export default function BusinessAdManagerPage() {
 
           {/* Campaign Analytics: Graphs, Geo, Age & Gender Breakdown */}
           {selectedAnalyticsId && (
-            <section className="mt-6 rounded-2xl border border-stoneBorder bg-white p-6">
+            <section className="border-t-2 border-ink pt-5 mt-6">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stoneBorder pb-4">
                 <div>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-petrol">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
                     <BarChart3 className="h-3.5 w-3.5" />
                     Campaign Performance &amp; Audience Insights
                   </span>
-                  <h2 className="mt-1 font-serif text-2xl font-semibold text-ink">
-                    {analyticsData?.campaign.title || 'Loading Analytics...'}
+                  <h2 className="mt-1 text-2xl text-ink">
+                    {analyticsData?.campaign.title || 'Loading Analytics…'}
                   </h2>
                 </div>
                 {analyticsData && (
@@ -1007,7 +1006,7 @@ export default function BusinessAdManagerPage() {
                         key={kpi.label}
                         className="rounded-xl border border-stoneBorder bg-alabaster p-3.5"
                       >
-                        <p className="text-[11px] font-medium text-inkMuted">{kpi.label}</p>
+                        <p className="text-xs font-medium text-inkMuted">{kpi.label}</p>
                         <p className="mt-1 text-lg font-bold text-ink">{kpi.val}</p>
                       </div>
                     ))}
@@ -1019,12 +1018,12 @@ export default function BusinessAdManagerPage() {
                       <p className="text-xs font-semibold text-ink">
                         7-Day Impressions &amp; Clicks Trend
                       </p>
-                      <div className="flex items-center gap-3 text-[11px] text-inkMuted">
+                      <div className="flex items-center gap-3 text-xs text-inkMuted">
                         <span className="inline-flex items-center gap-1">
-                          <span className="h-2.5 w-2.5 rounded-xs bg-terracotta" /> Impressions
+                          <span className="h-2.5 w-2.5 rounded-xs bg-accent" /> Impressions
                         </span>
                         <span className="inline-flex items-center gap-1">
-                          <span className="h-2.5 w-2.5 rounded-xs bg-petrol" /> Clicks
+                          <span className="h-2.5 w-2.5 rounded-xs bg-ink" /> Clicks
                         </span>
                       </div>
                     </div>
@@ -1040,15 +1039,15 @@ export default function BusinessAdManagerPage() {
                               <div
                                 title={`${d.impressions} impressions`}
                                 style={{ height: `${Math.max(6, Math.round((d.impressions / maxVal) * 100))}%` }}
-                                className="w-3 rounded-t bg-terracotta/85"
+                                className="w-3 rounded-t bg-accent/85"
                               />
                               <div
                                 title={`${d.clicks} clicks`}
                                 style={{ height: `${Math.max(6, Math.round((d.clicks / maxVal) * 100))}%` }}
-                                className="w-3 rounded-t bg-petrol"
+                                className="w-3 rounded-t bg-ink"
                               />
                             </div>
-                            <span className="text-[10px] text-inkMuted">{d.day}</span>
+                            <span className="text-xs text-inkMuted">{d.day}</span>
                           </div>
                         ));
                       })()}
@@ -1060,7 +1059,7 @@ export default function BusinessAdManagerPage() {
                     {/* Geo Breakdown */}
                     <div className="rounded-xl border border-stoneBorder bg-alabaster p-4">
                       <div className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-ink">
-                        <MapPin className="h-3.5 w-3.5 text-terracotta" />
+                        <MapPin className="h-3.5 w-3.5 text-accent" />
                         <span>Geographical Breakdown</span>
                       </div>
                       {analyticsData.geoBreakdown.length === 0 ? (
@@ -1087,7 +1086,7 @@ export default function BusinessAdManagerPage() {
                     {/* Age Group Breakdown */}
                     <div className="rounded-xl border border-stoneBorder bg-alabaster p-4">
                       <div className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-ink">
-                        <Users className="h-3.5 w-3.5 text-petrol" />
+                        <Users className="h-3.5 w-3.5 text-ink" />
                         <span>Age Group Distribution</span>
                       </div>
                       <div className="space-y-2">
@@ -1102,7 +1101,7 @@ export default function BusinessAdManagerPage() {
                             <div className="h-1.5 w-full overflow-hidden rounded-full bg-sand">
                               <div
                                 style={{ width: `${a.pct}%` }}
-                                className="h-full rounded-full bg-petrol"
+                                className="h-full rounded-full bg-ink"
                               />
                             </div>
                           </div>
@@ -1126,7 +1125,7 @@ export default function BusinessAdManagerPage() {
                               <div className="h-1.5 w-full overflow-hidden rounded-full bg-sand">
                                 <div
                                   style={{ width: `${g.pct}%` }}
-                                  className="h-full rounded-full bg-terracotta"
+                                  className="h-full rounded-full bg-accent"
                                 />
                               </div>
                             </div>
@@ -1142,7 +1141,7 @@ export default function BusinessAdManagerPage() {
                               className="flex-1 rounded-lg border border-stoneBorder bg-white p-2 text-center"
                             >
                               <p className="font-bold text-ink">{d.pct}%</p>
-                              <p className="text-[11px] text-inkMuted">{d.label}</p>
+                              <p className="text-xs text-inkMuted">{d.label}</p>
                             </div>
                           ))}
                         </div>

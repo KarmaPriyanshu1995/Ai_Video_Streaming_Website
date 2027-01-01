@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Clock, Gift, PlayCircle, Share2, Sparkles } from 'lucide-react';
 import { AdConfig, apiFetch, EpisodeItem } from '@/lib/api';
 import { SITE_NAME } from '@/lib/site';
 import { failed, Notice, NoticeValue } from './motion/Notice';
@@ -88,7 +87,7 @@ export function RewardedAdModal({
       if (navigator.share) {
         await navigator.share({
           title: `Watch Episode 1 free on ${SITE_NAME}`,
-          text: `I'm watching this AI webseries on ${SITE_NAME} — open Ep 1 free here:`,
+          text: `I'm watching this AI webseries on ${SITE_NAME}, open Ep 1 free here:`,
           url: fullUrl,
         }).catch(() => {});
       } else if (navigator.clipboard) {
@@ -147,96 +146,59 @@ export function RewardedAdModal({
     setWatchingAd(true);
   };
 
+  const option = (title: string, text: string, onClick: () => void, main = false) => (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={loading}
+      className={
+        main
+          ? 'block w-full rounded-lg bg-accent px-4 py-3.5 text-left text-white transition-colors hover:bg-accentHover disabled:opacity-60'
+          : 'block w-full border-b border-stoneBorder py-3.5 text-left transition-colors hover:bg-alabaster disabled:opacity-60'
+      }
+    >
+      <span className="block text-lg font-semibold">{title}</span>
+      <span className={`block text-sm ${main ? '' : 'text-inkMuted'}`}>{text}</span>
+    </button>
+  );
+
   return (
     <Sheet label={`Unlock ${episode.title}`} onClose={onClose} done={done}>
-          <div className="pr-10">
-            <span className="inline-block rounded-full bg-sand px-2.5 py-0.5 text-xs font-semibold text-terracotta">
-              Episode {episode.episodeNumber}
-            </span>
-            <h3 className="mt-2 font-serif text-2xl font-semibold text-ink">
-              Unlock “{episode.title}”
-            </h3>
-          </div>
+        <p className="text-base text-inkMuted">Episode {episode.episodeNumber}</p>
+        <h2 className="mt-1 pr-10 text-3xl">Unlock “{episode.title}”</h2>
 
         <Notice value={error} className="mt-4" />
 
         {watchingAd ? (
-          <div className="mt-5 rounded-xl border border-stoneBorder bg-alabaster p-5 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-terracotta/10 text-terracotta">
-              <PlayCircle className="h-6 w-6" />
-            </div>
-            <p className="mt-3 text-sm font-semibold text-ink">
-              {adConfig?.adsensePublisherId
-                ? 'Sponsored Ad Playing (Google AdSense)'
-                : 'Sponsored Ad Preview (MVP Mode)'}
+          <div className="mt-5 border-t-2 border-ink pt-5">
+            <p className="text-base font-semibold">{adConfig?.adsensePublisherId ? 'Ad playing' : 'Ad preview'}</p>
+            <p role="status" className="mt-2 font-display text-3xl font-bold">
+              {countdown > 0 ? `Unlocking in ${countdown}s…` : 'Unlocking episode…'}
             </p>
-            <p className="mt-1 text-xs text-inkMuted">
-              Your episode unlocks automatically when the countdown finishes.
-            </p>
-            <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-white px-4 py-1.5 text-sm font-bold text-ink border border-stoneBorder">
-              {countdown > 0 ? `Unlocking in ${countdown}s...` : 'Unlocking episode...'}
-            </div>
+            <p className="mt-2 text-base text-inkMuted">The episode opens by itself when the time is up.</p>
           </div>
         ) : (
-          <div className="mt-5 space-y-3">
-            <button
-              onClick={handleStartRewardedAd}
-              disabled={loading}
-              className="flex w-full items-center justify-between rounded-xl bg-terracotta px-4 py-3.5 text-left text-white transition-colors hover:bg-terracottaHover disabled:opacity-60"
-            >
-              <div className="flex items-center gap-3">
-                <PlayCircle className="h-5 w-5 shrink-0" />
-                <div>
-                  <p className="text-sm font-semibold">Watch Short Ad to Unlock</p>
-                  <p className="text-xs text-white/85">
-                    Supports the creator & unlocks Episode {episode.episodeNumber} instantly
-                  </p>
-                </div>
-              </div>
-              <span className="rounded-md bg-white/20 px-2 py-1 text-xs font-semibold">
-                Free
-              </span>
-            </button>
-
-            <button
-              onClick={handleShareToUnlock}
-              disabled={loading}
-              className="flex w-full items-center justify-between rounded-xl border border-stoneBorder bg-white px-4 py-3 text-left transition-colors hover:bg-sand disabled:opacity-60"
-            >
-              <div className="flex items-center gap-3">
-                <Share2 className="h-5 w-5 shrink-0 text-terracotta" />
-                <div>
-                  <p className="text-sm font-semibold text-ink">Share with 1 Friend to Unlock</p>
-                  <p className="text-xs text-inkMuted">
-                    Unlocks as soon as 1 friend opens your link (2 / day)
-                  </p>
-                </div>
-              </div>
-              <span className="rounded-md bg-sand px-2 py-1 text-xs font-semibold text-terracotta">
-                Free
-              </span>
-            </button>
+          <div className="mt-5">
+            {option('Watch Short Ad to Unlock', 'Free, opens the episode right away', handleStartRewardedAd, true)}
+            {option('Ask one friend to open your link', 'Free, up to 2 times a day', handleShareToUnlock)}
 
             {shareUrl && (
-              <div className="rounded-xl border border-petrol/20 bg-alabaster p-3.5 text-xs">
-                <div className="flex items-center gap-1.5 font-semibold text-petrol">
-                  <CheckCircle2 className="h-4 w-4" />
-                  <span>Link ready — waiting for friend to open...</span>
-                </div>
+              <div className="border-b border-stoneBorder py-3.5 text-sm">
+                <p className="font-semibold">Link ready. Waiting for your friend to open it.</p>
                 <p className="mt-1 truncate text-inkMuted">{shareUrl}</p>
                 <div className="mt-2 flex gap-2">
                   <a
                     href={`https://wa.me/?text=${encodeURIComponent(`Watch Episode 1 free on ${SITE_NAME}: ${shareUrl}`)}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="rounded-lg bg-petrol px-3 py-1.5 font-semibold text-white"
+                    className="btn"
                   >
                     Send on WhatsApp
                   </a>
                   <button
                     type="button"
                     onClick={() => navigator.clipboard?.writeText(shareUrl)}
-                    className="rounded-lg border border-stoneBorder bg-white px-3 py-1.5 font-semibold text-ink"
+                    className="btn btn-line"
                   >
                     Copy Link
                   </button>
@@ -244,44 +206,9 @@ export function RewardedAdModal({
               </div>
             )}
 
-            <button
-              onClick={() => completeUnlock('daily_pass', 'none')}
-              disabled={loading}
-              className="flex w-full items-center justify-between rounded-xl border border-stoneBorder bg-alabaster px-4 py-3 text-left transition-colors hover:bg-sand disabled:opacity-60"
-            >
-              <div className="flex items-center gap-3">
-                <Gift className="h-5 w-5 shrink-0 text-petrol" />
-                <div>
-                  <p className="text-sm font-semibold text-ink">Use Daily Free Pass</p>
-                  <p className="text-xs text-inkMuted">1 ad-free episode unlock every 24 hours</p>
-                </div>
-              </div>
-              <span className="text-xs font-semibold text-petrol">1 / day</span>
-            </button>
-
-            {episode.accessType === 'timer_locked' && (
-              <button
-                onClick={() => completeUnlock('timer', 'none')}
-                disabled={loading}
-                className="flex w-full items-center justify-between rounded-xl border border-stoneBorder bg-white px-4 py-3 text-left transition-colors hover:bg-sand disabled:opacity-60"
-              >
-                <div className="flex items-center gap-3">
-                  <Clock className="h-5 w-5 shrink-0 text-inkMuted" />
-                  <div>
-                    <p className="text-sm font-semibold text-ink">
-                      Claim Timed Release ({episode.timerHours}h Window)
-                    </p>
-                    <p className="text-xs text-inkMuted">Scheduled free unlock</p>
-                  </div>
-                </div>
-                <span className="text-xs font-medium text-inkMuted">Claim</span>
-              </button>
-            )}
-
-            <div className="flex items-center gap-2 pt-2 text-xs text-inkLight">
-              <Sparkles className="h-3.5 w-3.5 text-terracotta" />
-              <span>Phase 2 will also add instant Season Passes & Coin Bundles.</span>
-            </div>
+            {option('Use Daily Free Pass', 'One episode without an ad every 24 hours', () => completeUnlock('daily_pass'))}
+            {episode.accessType === 'timer_locked' &&
+              option('Open the timed release', `Free within ${episode.timerHours} hours`, () => completeUnlock('timer'))}
           </div>
         )}
     </Sheet>

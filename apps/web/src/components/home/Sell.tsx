@@ -17,31 +17,26 @@ export function Sell({ href }: { href: string }) {
   const earn = price * 0.8;
 
   return (
-    <section className="mt-16 bg-ink text-white sm:mt-24">
-      <div className="mx-auto grid max-w-6xl gap-12 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:gap-20 lg:py-20">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Sell the prompts you already have</h2>
-          <ol className="mt-8 space-y-6">
-            {STEPS.map(([title, text], i) => (
-              <li key={title} className="flex gap-4">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm font-bold">
-                  {i + 1}
-                </span>
-                <div>
-                  <h3 className="text-lg font-semibold">{title}</h3>
-                  <p className="mt-0.5 text-base text-white/70">{text}</p>
-                </div>
+    <section className="bg-sand">
+      <div className="wrap grid gap-x-8 gap-y-14 py-16 sm:py-28 lg:grid-cols-12">
+        <div className="lg:col-span-5">
+          <h2 className="text-4xl sm:text-5xl">Sell the prompts you already have</h2>
+          <ol className="mt-8 border-t border-borderStrong">
+            {STEPS.map(([title, text]) => (
+              <li key={title} className="border-b border-stoneBorder py-5">
+                <h3 className="text-xl">{title}</h3>
+                <p className="mt-1 text-base text-inkMuted">{text}</p>
               </li>
             ))}
           </ol>
         </div>
 
-        <div className="self-center rounded-2xl bg-white p-6 text-ink sm:p-8">
+        <div className="lg:col-span-6 lg:col-start-7">
           <div className="flex items-baseline justify-between gap-4">
-            <label htmlFor="price" className="text-base font-medium">
-              Your prompt’s price
+            <label htmlFor="price" className="text-lg font-semibold">
+              If your prompt costs
             </label>
-            <output htmlFor="price" className="text-2xl font-bold tabular-nums">
+            <output htmlFor="price" className="font-display text-3xl font-bold">
               <NumberMorph value={rupees(price)} />
             </output>
           </div>
@@ -53,26 +48,28 @@ export function Sell({ href }: { href: string }) {
             step={10}
             value={price}
             onChange={(e) => setPrice(Number(e.target.value))}
-            className="mt-4 h-6 w-full cursor-pointer accent-terracotta"
+            className="mt-3 h-11 w-full cursor-pointer accent-accent"
           />
-          <dl className="mt-6 divide-y divide-stoneBorder border-y border-stoneBorder">
-            {[
-              ['You get per sale', earn],
-              ['You get from 100 sales', earn * 100],
-            ].map(([label, value]) => (
-              <div key={label} className="flex items-baseline justify-between gap-4 py-4">
-                <dt className="text-base text-inkMuted">{label}</dt>
-                <dd className="text-xl font-bold tabular-nums"><NumberMorph value={rupees(Number(value))} /></dd>
-              </div>
-            ))}
+          <dl className="mt-6 border-t-2 border-ink">
+            <div className="flex items-baseline justify-between gap-4 border-b border-borderStrong py-5">
+              <dt className="text-lg text-inkMuted">You keep from one sale</dt>
+              <dd className="font-display text-3xl font-bold">
+                <NumberMorph value={rupees(earn)} />
+              </dd>
+            </div>
+            <div className="py-5 sm:flex sm:items-end sm:justify-between sm:gap-4">
+              <dt className="text-lg text-inkMuted">You keep from 100 sales</dt>
+              <dd className="font-display text-[clamp(72px,20vw,128px)] font-bold leading-[0.9] tracking-[-0.02em]">
+                <NumberMorph value={rupees(earn * 100)} />
+              </dd>
+            </div>
           </dl>
-          <p className="mt-4 text-sm text-inkLight">An example, not a promise. Sales depend on your video.</p>
-          <Link
-            href={href}
-            className="mt-6 block rounded-lg bg-terracotta px-6 py-3.5 text-center text-base font-semibold text-white transition-colors hover:bg-terracottaHover"
-          >
-            Start selling
-          </Link>
+          <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-4">
+            <Link href={href} className="btn btn-accent px-6 py-3 text-lg">
+              Start selling
+            </Link>
+            <p className="max-w-[30ch] text-sm text-inkMuted">An example, not a promise. Sales depend on your video.</p>
+          </div>
         </div>
       </div>
     </section>

@@ -2,18 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Bookmark, CheckCircle2, Flag, Lock, Play, Sparkles } from 'lucide-react';
+import { Bookmark, Flag, Lock, Plus } from 'lucide-react';
 import Link from 'next/link';
-import {
-  AdConfig,
-  ApiError,
-  apiFetch,
-  EpisodeItem,
-  PromptPackItem,
-  resolveMediaUrl,
-  SeriesItem,
-} from '@/lib/api';
+import { AdConfig, ApiError, apiFetch, EpisodeItem, PromptPackItem, resolveMediaUrl, SeriesItem } from '@/lib/api';
 import { episodeSlug, findEpisode, promptPath, videoPath } from '@/lib/paths';
+import { PromptText } from '@/components/PromptText';
 import { RefundNote } from '@/components/Refunds';
 import { buyPromptPack } from '@/lib/razorpay';
 import { useAuth } from '@/context/AuthContext';
@@ -56,8 +49,7 @@ export function SeriesView({
   episode?: string;
   initial?: SeriesViewData;
 }) {
-  const firstEp =
-    (initial && ((episode && findEpisode(initial.episodes, episode)) || initial.episodes[0])) || null;
+  const firstEp = (initial && ((episode && findEpisode(initial.episodes, episode)) || initial.episodes[0])) || null;
   // The episode to stay on when the series is loaded again.
   const chosen = useRef(episode);
   const seasonShown = useRef(false);
@@ -65,7 +57,6 @@ export function SeriesView({
   const { user, token, loading: authLoading, queuePendingAction, toggleBookmark } = useAuth();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [playbackRate, setPlaybackRate] = useState(1);
-  const [showPromptNote, setShowPromptNote] = useState(false);
 
   const [series, setSeries] = useState<SeriesItem | null>(initial?.series || null);
   const [episodes, setEpisodes] = useState<EpisodeItem[]>(initial?.episodes || []);
@@ -89,7 +80,7 @@ export function SeriesView({
       }).catch(() => null);
       if (res) setPromptPacks(res.packs);
     },
-    [token]
+    [token],
   );
 
   // Only the first load shows the skeleton; after an unlock the page stays as it is.
@@ -99,7 +90,7 @@ export function SeriesView({
       const [detailRes, adRes] = await Promise.all([
         apiFetch<{ series: SeriesItem; episodes: EpisodeItem[]; seasons?: number[] }>(
           `/api/series/${encodeURIComponent(slug)}`,
-          { token }
+          { token },
         ),
         apiFetch<{ config: AdConfig }>('/api/unlocks/config').catch(() => ({ config: null })),
       ]);
@@ -113,15 +104,11 @@ export function SeriesView({
       if (!chosen.current) {
         // Older links name the video as ?ep=, by its id or, in friend-unlock links, its number.
         const wanted = new URLSearchParams(window.location.search).get('ep');
-        const linked = detailRes.episodes.find(
-          (e) => e._id === wanted || String(e.episodeNumber) === wanted
-        );
+        const linked = detailRes.episodes.find((e) => e._id === wanted || String(e.episodeNumber) === wanted);
         if (linked) chosen.current = episodeSlug(linked);
       }
       const current =
-        (chosen.current && findEpisode(detailRes.episodes, chosen.current)) ||
-        detailRes.episodes[0] ||
-        null;
+        (chosen.current && findEpisode(detailRes.episodes, chosen.current)) || detailRes.episodes[0] || null;
       setActiveEp(current);
       setSelectedSeason((prev) => {
         const season = seasonShown.current ? prev : current?.seasonNumber || 1;
@@ -173,7 +160,7 @@ export function SeriesView({
 
   if (loadError && !series) {
     return (
-      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+      <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
         <LoadError message={loadError} onRetry={loadSeries} />
       </div>
     );
@@ -181,53 +168,44 @@ export function SeriesView({
 
   if (!series) {
     return (
-      <div className="mx-auto max-w-6xl px-4 py-16 text-center sm:px-6">
-        <h1 className="font-serif text-2xl font-semibold text-ink">Series not found</h1>
-        <Link href="/" className="mt-4 inline-block text-sm font-semibold text-terracotta">
-          ← Back to Browse
+      <div className="wrap py-16">
+        <h1 className="text-4xl">Series not found</h1>
+        <Link href="/browse" className="link mt-4 inline-block">
+          See all videos
         </Link>
       </div>
     );
   }
 
-  return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <Link
-        href="/"
-        className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-inkMuted hover:text-ink"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to Webseries
-      </Link>
+  const saved = user?.bookmarks?.some((b) => b._id === series._id);
+  const studio = series.creatorId?.creatorChannelName || series.creatorId?.name;
 
-      <div className="mt-2 grid grid-cols-1 gap-8 lg:grid-cols-12">
-        {/* Video Player Area */}
+  return (
+    <div className="wrap pb-20 pt-6 sm:pb-28 sm:pt-8">
+      <div className="grid grid-cols-1 gap-x-10 gap-y-10 lg:grid-cols-12">
         <div className="lg:col-span-8">
-          <div className="rounded-2xl border border-stoneBorder bg-white">
+          <div className="rounded-lg">
             <SharedPhoto
               id={`series:${series.slug}`}
               side="page"
-              className={`relative overflow-hidden rounded-t-[23px] bg-sand ${
-                activeEp?.isUnlocked ? '' : 'min-h-72'
-              } ${getPlayerAspectClass(
-                activeEp?.aspectRatio || series.aspectRatio
-              )}`}
+              className={`relative overflow-hidden rounded-lg bg-sand ${
+                activeEp?.isUnlocked ? '' : 'min-h-80'
+              } ${getPlayerAspectClass(activeEp?.aspectRatio || series.aspectRatio)}`}
             >
               {activeEp && activeEp.isUnlocked ? (
                 videoError || (loadError && !activeEp.videoUrl) ? (
-                  <div className="flex h-full flex-col items-center justify-center p-6 text-center bg-alabaster">
-                    <p className="font-serif text-xl font-semibold text-ink">
-                      Video failed to load
-                    </p>
+                  <div role="alert" className="flex h-full flex-col items-start justify-end p-6 sm:p-10">
+                    <p className="font-display text-2xl font-bold">The video did not load</p>
                     <button
+                      type="button"
                       onClick={() => {
                         // Video links expire, so fetch a fresh one before trying again.
                         setVideoError(false);
                         loadSeries();
                       }}
-                      className="mt-4 rounded-xl bg-terracotta px-4 py-2 text-xs font-semibold text-white"
+                      className="btn mt-4"
                     >
-                      Retry Playback
+                      Try again
                     </button>
                   </div>
                 ) : !activeEp.videoUrl ? (
@@ -250,184 +228,136 @@ export function SeriesView({
                   />
                 )
               ) : (
-                <div className="flex h-full flex-col items-center justify-center p-6 text-center bg-alabaster">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-terracotta/10 text-terracotta">
-                    <Lock className="h-6 w-6" />
-                  </div>
-                  <h3 className="mt-4 font-serif text-2xl font-semibold text-ink">
+                <div className="flex h-full flex-col items-start justify-end p-6 sm:p-10">
+                  <Lock className="h-7 w-7 text-accent" aria-hidden />
+                  <h2 className="mt-4 text-3xl sm:text-4xl">
+                    {activeEp ? `Episode ${activeEp.episodeNumber}: ${activeEp.title}` : 'No episodes yet'}
+                  </h2>
+                  <p className="mt-2 max-w-[46ch] text-base text-inkMuted">
                     {activeEp
-                      ? `Episode ${activeEp.episodeNumber}: ${activeEp.title}`
-                      : 'No episodes yet'}
-                  </h3>
-                  <p className="mt-1.5 max-w-md text-sm text-inkMuted">
-                    {activeEp
-                      ? 'Watch a short sponsored ad or use your daily free pass to unlock this episode instantly.'
+                      ? 'Watch a short ad or use your daily free pass to open this episode.'
                       : 'The creator is still working on the first episode.'}
                   </p>
                   {activeEp && (
-                    <button
-                      onClick={() => setUnlockModalEp(activeEp)}
-                      className="mt-5 inline-flex items-center gap-2 rounded-xl bg-terracotta px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-terracottaHover"
-                    >
-                      <Play className="h-4 w-4 fill-current" />
+                    <button type="button" onClick={() => setUnlockModalEp(activeEp)} className="btn btn-accent mt-5">
                       Unlock Episode {activeEp.episodeNumber}
                     </button>
                   )}
                 </div>
               )}
             </SharedPhoto>
+          </div>
 
-            {activeEp?.isUnlocked && !videoError && (
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stoneBorder bg-alabaster px-6 py-2.5 text-xs">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (videoRef.current) {
-                        videoRef.current.currentTime = Math.max(
-                          0,
-                          videoRef.current.currentTime - 10
-                        );
-                      }
-                    }}
-                    className="rounded-lg border border-stoneBorder bg-white px-2.5 py-1 font-semibold text-ink hover:bg-sand"
-                  >
-                    « 10s
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (videoRef.current) {
-                        videoRef.current.currentTime += 10;
-                      }
-                    }}
-                    className="rounded-lg border border-stoneBorder bg-white px-2.5 py-1 font-semibold text-ink hover:bg-sand"
-                  >
-                    10s »
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const rates = [1, 1.25, 1.5, 2];
-                      const next = rates[(rates.indexOf(playbackRate) + 1) % rates.length];
-                      setPlaybackRate(next);
-                      if (videoRef.current) videoRef.current.playbackRate = next;
-                    }}
-                    className="rounded-lg border border-stoneBorder bg-white px-2.5 py-1 font-semibold text-petrol hover:bg-sand"
-                  >
-                    Speed: {playbackRate}x
-                  </button>
-                </div>
+          {activeEp?.isUnlocked && !videoError && (
+            <div className="mt-2 flex gap-1 text-sm font-semibold">
+              <button
+                type="button"
+                onClick={() => {
+                  if (videoRef.current) videoRef.current.currentTime = Math.max(0, videoRef.current.currentTime - 10);
+                }}
+                className="min-h-11 rounded-lg px-3 hover:bg-sand"
+              >
+                Back 10s
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (videoRef.current) videoRef.current.currentTime += 10;
+                }}
+                className="min-h-11 rounded-lg px-3 hover:bg-sand"
+              >
+                Forward 10s
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const rates = [1, 1.25, 1.5, 2];
+                  const next = rates[(rates.indexOf(playbackRate) + 1) % rates.length];
+                  setPlaybackRate(next);
+                  if (videoRef.current) videoRef.current.playbackRate = next;
+                }}
+                className="min-h-11 rounded-lg px-3 hover:bg-sand"
+              >
+                Speed {playbackRate}x
+              </button>
+            </div>
+          )}
 
-                {series.creatorId?._id && (
-                  <Link
-                    href={`/studios/${series.creatorId._id}`}
-                    className="inline-flex min-h-11 items-center font-semibold text-petrol hover:underline"
-                  >
-                    Studio: {series.creatorId.creatorChannelName || series.creatorId.name} →
-                  </Link>
-                )}
-              </div>
+          <div className="mt-5">
+            <h1 className="text-4xl sm:text-5xl">{series.title}</h1>
+            {activeEp && (
+              <p className="mt-2 text-lg font-semibold">
+                Episode {activeEp.episodeNumber}: {activeEp.title}
+              </p>
             )}
-
-            <div className="p-6">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-terracotta/10 px-3 py-0.5 text-xs font-semibold text-terracotta">
-                  {series.genre}
-                </span>
-                <span className="rounded-full bg-sand px-3 py-0.5 text-xs font-medium text-inkMuted">
-                  {series.language}
-                </span>
-                <span className="inline-flex items-center gap-1 text-xs text-inkLight">
-                  <Sparkles className="h-3.5 w-3.5 text-petrol" />
-                  {series.aiToolUsed}
-                </span>
-              </div>
-
-              <h1 className="mt-3 font-serif text-3xl font-semibold text-ink">
-                {series.title}
-                {activeEp && (
-                  <span className="mt-1 block font-sans text-sm font-semibold text-petrol">
-                    Now Playing: Ep {activeEp.episodeNumber} — {activeEp.title}
-                  </span>
-                )}
-              </h1>
-              {activeEp?.description && (
-                <p className="mt-3 text-sm leading-relaxed text-ink">{activeEp.description}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-x-5 text-base text-inkMuted">
+              {series.creatorId?._id && (
+                <Link href={`/studios/${series.creatorId._id}`} className="link inline-flex min-h-11 items-center">
+                  {studio}
+                </Link>
               )}
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm leading-relaxed text-inkMuted">{series.synopsis}</p>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      if (!token) {
-                        queuePendingAction({
-                          type: 'bookmark',
-                          seriesId: series._id,
-                          returnTo: window.location.pathname,
-                        });
-                        router.push('/auth');
-                        return;
-                      }
-                      setNotice(null);
-                      await toggleBookmark(series).catch((err) => setNotice(failed(err, 'Could not save it')));
-                    }}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-stoneBorder bg-alabaster px-3.5 text-sm font-semibold text-ink hover:bg-sand"
-                  >
-                    <Bookmark
-                      className={`h-4 w-4 text-terracotta ${user?.bookmarks?.some((b) => b._id === series._id) ? 'fill-current' : ''}`}
-                      aria-hidden
-                    />
-                    {user?.bookmarks?.some((b) => b._id === series._id) ? 'Saved' : 'Watchlist'}
-                  </button>
-                  <Menu
-                    label="Why are you reporting this?"
-                    options={REPORT_REASONS}
-                    onChoose={(reason) =>
-                      apiFetch(`/api/series/${series._id}/report`, {
-                        method: 'POST',
-                        token,
-                        body: JSON.stringify({ reason, episodeId: activeEp?._id }),
-                      }).then(
-                        () => setNotice({ tone: 'success', text: 'Report submitted. Our team will look at it.' }),
-                        (err) => setNotice(failed(err, 'Could not send the report'))
-                      )
-                    }
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-stoneBorder px-3.5 text-sm font-medium text-inkMuted hover:bg-sand"
-                    trigger={
-                      <>
-                        <Flag className="h-4 w-4" aria-hidden />
-                        Report
-                      </>
-                    }
-                  />
-                </div>
-              </div>
-              <Notice value={notice} className="mt-4" />
-              {promptPacks
-                .filter((pack) => pack.episodeId === activeEp?._id)
-                .map((pack) => (
-                <div
-                  key={pack._id}
-                  className="mt-4 rounded-xl border border-petrol/30 bg-alabaster p-4"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>{series.genre}</span>
+              <span>{series.language}</span>
+              {series.aiToolUsed && <span>Made with {series.aiToolUsed}</span>}
+            </div>
+            {activeEp?.description && <p className="mt-5 max-w-[65ch] text-base">{activeEp.description}</p>}
+            <p className="mt-3 max-w-[65ch] text-base text-inkMuted">{series.synopsis}</p>
+            <div className="mt-5 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!token) {
+                    queuePendingAction({
+                      type: 'bookmark',
+                      seriesId: series._id,
+                      returnTo: window.location.pathname,
+                    });
+                    router.push('/auth');
+                    return;
+                  }
+                  setNotice(null);
+                  await toggleBookmark(series).catch((err) => setNotice(failed(err, 'Could not save it')));
+                }}
+                className="btn btn-line px-4 text-sm"
+              >
+                <Bookmark className={`h-4 w-4 ${saved ? 'fill-current' : ''}`} aria-hidden />
+                {saved ? 'Saved' : 'Watchlist'}
+              </button>
+              <Menu
+                label="Why are you reporting this?"
+                options={REPORT_REASONS}
+                onChoose={(reason) =>
+                  apiFetch(`/api/series/${series._id}/report`, {
+                    method: 'POST',
+                    token,
+                    body: JSON.stringify({ reason, episodeId: activeEp?._id }),
+                  }).then(
+                    () => setNotice({ tone: 'success', text: 'Report submitted. Our team will look at it.' }),
+                    (err) => setNotice(failed(err, 'Could not send the report')),
+                  )
+                }
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-4 text-sm font-semibold text-inkMuted hover:bg-sand"
+                trigger={
+                  <>
+                    <Flag className="h-4 w-4" aria-hidden />
+                    Report
+                  </>
+                }
+              />
+            </div>
+            <Notice value={notice} className="mt-4" />
+            {promptPacks
+              .filter((pack) => pack.episodeId === activeEp?._id)
+              .map((pack) => (
+                <section key={pack._id} className="mt-10 border-t-2 border-ink pt-5">
+                  <div className="flex flex-wrap items-end justify-between gap-4">
                     <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-petrol">
-                        The prompt behind this video
-                      </span>
-                      <h3 className="font-serif text-base font-semibold text-ink">
-                        <Link href={promptPath(series.slug, activeEp!)} className="hover:underline">
-                          {pack.title}
-                        </Link>
-                      </h3>
+                      <h2 className="text-2xl sm:text-3xl">The prompt behind this video</h2>
+                      <Link href={promptPath(series.slug, activeEp!)} className="link mt-2 inline-block">
+                        {pack.title}
+                      </Link>
                     </div>
-                    {pack.unlocked ? (
-                      <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-[11px] font-semibold text-green-800">
-                        Unlocked
-                      </span>
-                    ) : (
+                    {!pack.unlocked && (
                       <button
                         type="button"
                         disabled={unlockingPackId === pack._id}
@@ -454,155 +384,99 @@ export function SeriesView({
                             setUnlockingPackId(null);
                           }
                         }}
-                        className="rounded-lg bg-petrol px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-petrol/90 disabled:opacity-60"
+                        className="btn btn-accent"
                       >
                         {unlockingPackId === pack._id
-                          ? 'Please wait...'
+                          ? 'Please wait…'
                           : pack.priceMinor === 0
-                            ? 'Get free'
-                            : `Buy prompt • ₹${(pack.priceMinor / 100).toFixed(0)}`}
+                            ? 'Get it free'
+                            : `Buy prompt for ₹${(pack.priceMinor / 100).toFixed(0)}`}
                       </button>
                     )}
                   </div>
-
-                  <p className="mt-1.5 text-xs text-inkMuted">{pack.previewText}</p>
-                  {!pack.unlocked && pack.priceMinor > 0 && <RefundNote className="mt-2" />}
-
-                  {pack.unlocked && pack.fullPromptText && (
-                    <div className="mt-3 space-y-2 rounded-lg border border-stoneBorder bg-white p-3 text-xs">
-                      <div>
-                        <span className="font-semibold text-ink">Scene Prompt:</span>
-                        <p className="mt-0.5 font-mono text-[11px] text-inkMuted">
-                          {pack.fullPromptText}
-                        </p>
-                      </div>
-                      {pack.negativePrompt && (
-                        <p className="text-[11px] text-inkMuted">
-                          <strong className="text-ink">Negative:</strong>{' '}
-                          {pack.negativePrompt}
-                        </p>
-                      )}
-                      {pack.characterSeed && (
-                        <p className="text-[11px] text-inkMuted">
-                          <strong className="text-ink">Seed:</strong> {pack.characterSeed}
-                        </p>
-                      )}
-                      {pack.cameraSettings && (
-                        <p className="font-mono text-[11px] text-inkMuted">
-                          <strong className="font-sans text-ink">Camera:</strong>{' '}
-                          {pack.cameraSettings}
-                        </p>
-                      )}
-                      {pack.audioCue && (
-                        <p className="text-[11px] text-inkMuted">
-                          <strong className="text-ink">Audio Cue:</strong> {pack.audioCue}
-                        </p>
-                      )}
-                    </div>
+                  {pack.unlocked ? (
+                    <PromptText prompt={pack} />
+                  ) : (
+                    <p className="script mt-4 max-w-[65ch] text-base text-inkMuted">{pack.previewText}</p>
                   )}
-                </div>
+                  {!pack.unlocked && pack.priceMinor > 0 && <RefundNote className="mt-3" />}
+                </section>
               ))}
-              {series.behindThePrompt && (
-                <div className="mt-4 border-t border-stoneBorder pt-3">
-                  <button
-                    type="button"
-                    onClick={() => setShowPromptNote((p) => !p)}
-                    className="text-xs font-semibold text-petrol hover:underline"
-                  >
-                    {showPromptNote ? 'Hide Behind the Prompt ▲' : 'Behind the Prompt & AI Stack ▼'}
-                  </button>
-                  {showPromptNote && (
-                    <div className="mt-3 space-y-3">
-                      <p className="text-xs leading-relaxed text-inkMuted">
-                        {series.behindThePrompt}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+            {series.behindThePrompt && (
+              <details className="group mt-8 border-y border-stoneBorder">
+                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between text-base font-semibold [&::-webkit-details-marker]:hidden">
+                  How it was made
+                  <Plus className="h-5 w-5 text-inkMuted transition-transform group-open:rotate-45" aria-hidden />
+                </summary>
+                <p className="max-w-[65ch] pb-5 text-base text-inkMuted">{series.behindThePrompt}</p>
+              </details>
+            )}
           </div>
 
-          <AdSenseBanner
-            publisherId={adConfig?.adsensePublisherId}
-            slotId={adConfig?.adsenseBannerSlotId}
-          />
+          <AdSenseBanner publisherId={adConfig?.adsensePublisherId} slotId={adConfig?.adsenseBannerSlotId} />
         </div>
 
         {/* Episodes Sidebar with Season Dropdown */}
         <aside className="lg:col-span-4">
-          <div className="rounded-2xl border border-stoneBorder bg-white p-5">
-            <div className="flex items-center justify-between border-b border-stoneBorder pb-3">
-              <h2 className="font-serif text-xl font-semibold text-ink">Episodes</h2>
-              {seasons.length > 1 && (
-                <Menu
-                  label="Season"
-                  value={selectedSeason}
-                  options={seasons.map((n) => ({ value: n, label: `Season ${n}` }))}
-                  onChoose={setSelectedSeason}
-                  className="-mr-2 flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-semibold text-ink hover:bg-sand"
-                />
-              )}
-            </div>
-
-            <div className="mt-4 space-y-2.5">
-              {episodes.length === 0 && (
-                <p className="py-6 text-center text-sm text-inkMuted">
-                  The first episode is on its way. Save this series to your watchlist to find it
-                  again.
-                </p>
-              )}
-              {episodes
-                .filter((e) => (e.seasonNumber || 1) === selectedSeason)
-                .map((ep) => {
-                const isActive = activeEp?._id === ep._id;
-                return (
-                  <Link
-                    key={ep._id}
-                    href={videoPath(series.slug, ep)}
-                    prefetch={false}
-                    aria-current={isActive ? 'true' : undefined}
-                    onClick={(e) => {
-                      // A new tab opens the episode's own page; a plain click changes the player here.
-                      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-                      e.preventDefault();
-                      handleSelectEpisode(ep);
-                    }}
-                    className={`flex w-full items-start justify-between gap-3 rounded-xl border p-3.5 text-left transition-colors ${
-                      isActive
-                        ? 'border-terracotta bg-terracotta/5'
-                        : 'border-stoneBorder bg-alabaster/60 hover:bg-sand'
-                    }`}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-inkLight">
-                          EP {ep.episodeNumber}
-                        </span>
-                        {ep.isUnlocked ? (
-                          <span className="inline-flex items-center gap-1 rounded bg-green-100 px-1.5 py-0.5 text-[10px] font-semibold text-green-800">
-                            <CheckCircle2 className="h-3 w-3" />
-                            {ep.accessType === 'free' ? 'Free' : 'Unlocked'}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
-                            <Lock className="h-3 w-3" />
-                            Watch Ad
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-1 truncate text-sm font-semibold text-ink">{ep.title}</p>
-                      {ep.description && (
-                        <p className="mt-0.5 line-clamp-1 text-xs text-inkMuted">
-                          {ep.description}
-                        </p>
-                      )}
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
+          <div className="flex items-center justify-between border-b-2 border-ink pb-3">
+            <h2 className="text-2xl">Episodes</h2>
+            {seasons.length > 1 && (
+              <Menu
+                label="Season"
+                value={selectedSeason}
+                options={seasons.map((n) => ({ value: n, label: `Season ${n}` }))}
+                onChoose={setSelectedSeason}
+                className="-mr-2 flex min-h-11 items-center gap-1 rounded-lg px-3 text-sm font-semibold text-ink hover:bg-sand"
+              />
+            )}
           </div>
+          {episodes.length === 0 && (
+            <p className="py-6 text-base text-inkMuted">
+              The first episode is on its way. Save this series to your watchlist to find it again.
+            </p>
+          )}
+          {episodes
+            .filter((e) => (e.seasonNumber || 1) === selectedSeason)
+            .map((ep) => {
+              const isActive = activeEp?._id === ep._id;
+              return (
+                <Link
+                  key={ep._id}
+                  href={videoPath(series.slug, ep)}
+                  prefetch={false}
+                  aria-current={isActive ? 'true' : undefined}
+                  onClick={(e) => {
+                    // A new tab opens the episode's own page; a plain click changes the player here.
+                    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                    e.preventDefault();
+                    handleSelectEpisode(ep);
+                  }}
+                  className={`grid grid-cols-[2.5rem_1fr_auto] items-baseline gap-x-2 border-b border-stoneBorder py-4 transition-colors hover:bg-alabaster ${
+                    isActive ? 'bg-alabaster' : ''
+                  }`}
+                >
+                  <span className={`pl-2 font-display text-xl font-bold ${isActive ? 'text-accent' : 'text-inkLight'}`}>
+                    {ep.episodeNumber}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-base font-semibold">{ep.title}</span>
+                    {ep.description && (
+                      <span className="mt-0.5 line-clamp-1 block text-sm text-inkMuted">{ep.description}</span>
+                    )}
+                  </span>
+                  <span className="flex items-center gap-1 pr-2 text-sm text-inkMuted">
+                    {ep.isUnlocked ? (
+                      <span>{ep.accessType === 'free' ? 'Free' : 'Unlocked'}</span>
+                    ) : (
+                      <>
+                        <Lock className="h-3.5 w-3.5" aria-hidden />
+                        Watch Ad
+                      </>
+                    )}
+                  </span>
+                </Link>
+              );
+            })}
         </aside>
       </div>
 

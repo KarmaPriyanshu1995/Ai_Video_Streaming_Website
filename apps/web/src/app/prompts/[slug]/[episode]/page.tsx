@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, Play } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { CoverImage } from '@/components/CoverImage';
 import { SharedPhoto } from '@/components/motion/SharedPhoto';
 import { PromptOffer } from '@/components/PromptOffer';
@@ -41,7 +41,7 @@ export default async function PromptPage(props: Props) {
   const tools = pack.aiTools.length ? pack.aiTools.join(', ') : series.aiToolUsed;
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+    <div className="wrap pb-20 pt-6 sm:pb-28 sm:pt-10">
       <JsonLd
         data={{
           '@type': 'Product',
@@ -58,57 +58,48 @@ export default async function PromptPage(props: Props) {
           },
         }}
       />
-      <Link
-        href="/prompts"
-        className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-inkMuted hover:text-ink"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        All prompts
-      </Link>
-      <article className="mt-2 overflow-hidden rounded-2xl border border-stoneBorder bg-white">
+      <article className="grid gap-x-10 gap-y-8 lg:grid-cols-12">
         {picture && (
-          <SharedPhoto
-            id={promptPhotoId(series.slug, ep)}
-            side="page"
-            className="aspect-video overflow-hidden bg-sand"
-          >
-            <CoverImage
-              src={picture}
-              alt={`${series.title}: ${ep.title}`}
-              priority
-              sizes="(min-width: 896px) 848px, 100vw"
-            />
-          </SharedPhoto>
+          <div className="rounded-lg lg:col-span-7">
+            <SharedPhoto
+              id={promptPhotoId(series.slug, ep)}
+              side="page"
+              className="aspect-[4/3] overflow-hidden rounded-lg bg-sand"
+            >
+              <CoverImage
+                src={picture}
+                alt={`${series.title}: ${ep.title}`}
+                priority
+                sizes="(min-width: 1024px) 720px, 100vw"
+              />
+            </SharedPhoto>
+            <Link href={videoPath(series.slug, ep)} className="link mt-4 inline-flex min-h-11 items-center gap-2">
+              <Play className="h-4 w-4 fill-current" aria-hidden />
+              Watch the video this prompt made
+            </Link>
+          </div>
         )}
-        <div className="p-6 sm:p-8">
-          <p className="text-xs font-semibold uppercase tracking-wider text-petrol">AI video prompt</p>
-          <h1 className="mt-1 font-serif text-3xl font-semibold text-ink">{pack.title}</h1>
-          <p className="mt-2 text-sm text-inkMuted">
+        <div className="lg:col-span-5">
+          <h1 className="text-4xl sm:text-5xl">{pack.title}</h1>
+          <p className="mt-3 text-base text-inkMuted">
             The prompt that made “{ep.title}”, episode {ep.episodeNumber} of {series.title}
             {creator ? ` by ${creator}` : ''}.
           </p>
-          <p className="mt-4 text-base leading-relaxed text-ink">{pack.previewText}</p>
-          <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+          <p className="script mt-6 border-t-2 border-ink pt-4 text-base">{pack.previewText}</p>
+          <PromptOffer seriesId={series._id} path={path} initial={pack} />
+          <dl className="mt-8 border-t border-stoneBorder text-base">
             {[
+              ['Price', pack.priceMinor === 0 ? 'Free' : `₹${(pack.priceMinor / 100).toFixed(0)}`],
               ['Made with', tools],
               ['Genre', series.genre],
               ['Language', series.language],
-              ['Price', pack.priceMinor === 0 ? 'Free' : `₹${(pack.priceMinor / 100).toFixed(0)}`],
             ].map(([label, value]) => (
-              <div key={label}>
-                <dt className="text-xs text-inkMuted">{label}</dt>
-                <dd className="font-semibold text-ink">{value}</dd>
+              <div key={label} className="flex justify-between gap-6 border-b border-stoneBorder py-2.5">
+                <dt className="text-inkMuted">{label}</dt>
+                <dd className="text-right font-semibold">{value}</dd>
               </div>
             ))}
           </dl>
-          <PromptOffer seriesId={series._id} path={path} initial={pack} />
-          <Link
-            href={videoPath(series.slug, ep)}
-            className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-terracotta hover:underline"
-          >
-            <Play className="h-4 w-4 fill-current" />
-            Watch the video this prompt made
-          </Link>
         </div>
       </article>
     </div>

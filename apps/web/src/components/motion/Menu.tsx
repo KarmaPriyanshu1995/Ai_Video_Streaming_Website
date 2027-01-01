@@ -128,10 +128,10 @@ export function Menu<T extends string | number>({
                 onChoose(option.value);
                 close();
               }}
-              className="flex min-h-11 w-full items-center justify-between gap-4 rounded-2xl px-3.5 text-left text-sm font-medium text-ink hover:bg-sand focus:bg-sand focus:outline-none"
+              className="flex min-h-11 w-full items-center justify-between gap-4 rounded-2xl px-3.5 text-left text-sm font-medium text-ink hover:bg-sand focus:bg-sand"
             >
               {option.label}
-              {option.value === value && <Check className="h-4 w-4 text-terracotta" aria-hidden />}
+              {option.value === value && <Check className="h-4 w-4 text-accent" aria-hidden />}
             </button>
           ))}
         </div>

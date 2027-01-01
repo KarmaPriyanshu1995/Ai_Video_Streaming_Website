@@ -10,11 +10,12 @@ import { SeriesCard } from '@/components/SeriesCard';
 import type { StorePack } from '@/components/PromptStore';
 import { adManagerOpen } from '@/lib/features';
 import { SITE_NAME } from '@/lib/site';
+import { Anatomy } from './home/Anatomy';
+import { ComingSoon } from './home/ComingSoon';
 import { Faq } from './home/Faq';
 import { Hero } from './home/Hero';
-import { FreePromptCards, SaleCard } from './home/PromptCards';
+import { SaleCard } from './home/PromptCards';
 import { Row } from './home/Row';
-import { COMING_SOON } from './home/samples';
 import { Sell } from './home/Sell';
 
 /** The server sends null when it could not reach the API; the lists are then fetched here. */
@@ -47,11 +48,10 @@ export function HomeScreen({
     }
   }, [initialSeries, initialPacks]);
 
-  const fewPacks = packs && packs.length < 3 ? packs : [];
   const watching = user?.continueWatching?.slice(0, 3) || [];
 
   return (
-    <div className="pb-4">
+    <div>
       <Hero sellHref={sellHref} />
 
       {watching.length > 0 && (
@@ -60,28 +60,26 @@ export function HomeScreen({
             <Link
               key={`${cw.episodeId}-${i}`}
               href={`/series/${cw.seriesId?.slug || ''}`}
-              className="flex items-center justify-between gap-4 rounded-2xl border border-stoneBorder bg-white p-4 hover:border-borderStrong"
+              className="group flex items-center justify-between gap-4 border-t-2 border-ink py-4"
             >
               <span className="min-w-0">
-                <span className="block truncate text-lg font-semibold text-ink">
+                <span className="block truncate font-display text-xl font-bold group-hover:underline">
                   {cw.seriesId?.title || 'Resume series'}
                 </span>
                 <span className="text-sm text-inkMuted">
                   Season {cw.seasonNumber}, episode {cw.episodeNumber}
                 </span>
               </span>
-              <span className="shrink-0 rounded-full bg-ink p-2.5 text-white">
-                <Play className="h-4 w-4 fill-current" aria-hidden />
-              </span>
+              <Play className="h-5 w-5 shrink-0 fill-current" aria-hidden />
             </Link>
           ))}
         </Row>
       )}
 
-      {packs && packs.length >= 3 && (
+      {packs && packs.length > 0 && (
         <Row title="Prompts on sale" text="Watch the video first, then get its prompt." href="/prompts">
           {packs.map((pack) => (
-            <SaleCard key={pack._id} pack={pack} />
+            <SaleCard key={pack._id} pack={pack} alone={packs.length === 1} />
           ))}
         </Row>
       )}
@@ -94,50 +92,12 @@ export function HomeScreen({
         </Row>
       )}
 
-      {/* Until three prompts are on sale they share a row with the free ones. */}
-      <Row
-        title={fewPacks.length > 0 ? 'Prompts to start with' : 'Try a prompt free'}
-        text="Copy a free one into your AI video tool. No account needed."
-        href="/prompts"
-        linkLabel="Prompt store"
-      >
-        {fewPacks.map((pack) => (
-          <SaleCard key={pack._id} pack={pack} />
-        ))}
-        <FreePromptCards count={3 - fewPacks.length} />
-      </Row>
-
-      {series?.length === 0 && (
-        <section className="mx-auto mt-14 max-w-6xl px-4 sm:mt-20 sm:px-6">
-          <h2 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">Coming soon</h2>
-          <div className="mt-6 grid gap-6 md:grid-cols-2">
-            {COMING_SOON.map((show) => (
-              <article key={show.title} className="flex overflow-hidden rounded-2xl border border-stoneBorder bg-white">
-                <img
-                  src={`/home/poster-${show.poster}.webp`}
-                  alt=""
-                  width={400}
-                  height={600}
-                  loading="lazy"
-                  className="w-36 shrink-0 object-cover sm:w-44"
-                />
-                <div className="self-center p-5">
-                  <p className="text-sm text-inkLight">{show.genre}</p>
-                  <h3 className="mt-1 text-xl font-semibold text-ink">{show.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-inkMuted">{show.text}</p>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
+      {series?.length === 0 && <ComingSoon />}
+      <Anatomy />
 
       {(adConfig?.adsensePublisherId || process.env.NEXT_PUBLIC_ADSENSE_CLIENT) && adConfig?.adsenseBannerSlotId && (
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <AdSenseBanner
-            publisherId={adConfig.adsensePublisherId}
-            slotId={adConfig.adsenseBannerSlotId}
-          />
+        <div className="wrap">
+          <AdSenseBanner publisherId={adConfig.adsensePublisherId} slotId={adConfig.adsenseBannerSlotId} />
         </div>
       )}
 
@@ -145,15 +105,12 @@ export function HomeScreen({
       <Faq />
 
       {adManagerOpen && (
-        <section className="mx-auto mt-16 flex max-w-6xl flex-col items-start justify-between gap-6 px-4 sm:px-6 md:flex-row md:items-center">
+        <section className="wrap flex flex-col items-start justify-between gap-6 border-t border-stoneBorder py-12 md:flex-row md:items-center">
           <div>
-            <h2 className="text-2xl font-bold tracking-tight text-ink">Show your shop’s ad on {SITE_NAME}</h2>
+            <h2 className="text-2xl">Show your shop’s ad on {SITE_NAME}</h2>
             <p className="mt-1.5 text-base text-inkMuted">Packs start at ₹99. Pick your city or PIN code.</p>
           </div>
-          <Link
-            href="/ads"
-            className="rounded-lg border border-borderStrong px-5 py-3 text-base font-semibold text-ink hover:bg-sand"
-          >
+          <Link href="/ads" className="btn btn-line">
             Open Ad Manager
           </Link>
         </section>

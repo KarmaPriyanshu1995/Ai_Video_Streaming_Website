@@ -3,15 +3,9 @@
 @tailwind utilities;
 
 :root {
-  --bg-canvas: #FAFAFA;
-  --bg-surface: #FFFFFF;
-  --bg-subtle: #F1F1F3;
-  --bg-dark-ink: #111215;
-  --text-primary: #111215;
-  --text-secondary: #52525B;
-  --text-tertiary: #71717A;
-  --border-subtle: rgba(17, 18, 21, 0.08);
-  --border-strong: rgba(17, 18, 21, 0.16);
+  --ink: #111215;
+  --paper: #ffffff;
+  --accent: #C4361B;
   /* The spring of lib/spring.ts (stiffness 170, damping 26), for browsers without linear(). */
   --spring: cubic-bezier(0.25, 0.6, 0.3, 1);
 }
@@ -24,21 +18,40 @@
 
 @layer base {
   html {
-    background-color: var(--bg-canvas);
-    color: var(--text-primary);
+    background-color: var(--paper);
+    color: var(--ink);
     -webkit-font-smoothing: antialiased;
   }
 
+  html,
   body {
-    background-color: var(--bg-canvas);
-    color: var(--text-primary);
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    overflow-x: clip;
   }
 
   h1,
   h2,
   h3 {
-    letter-spacing: -0.02em;
+    @apply font-display font-bold;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  /* One focus mark for the whole site. Dark sections turn it white. */
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  .on-dark :focus-visible {
+    outline-color: var(--paper);
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: var(--paper);
   }
 
   /* Anything that can be pressed gives a little under the finger. */
@@ -67,6 +80,55 @@
     textarea {
       font-size: 16px !important;
     }
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-ink px-5 py-2.5 text-center text-base font-semibold text-white transition-colors hover:bg-ink/85 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  /* The one action a page is for: buy, sell, start. */
+  .btn-accent {
+    @apply bg-accent hover:bg-accentHover;
+  }
+
+  .btn-line {
+    @apply border border-borderStrong bg-transparent text-ink hover:border-ink hover:bg-transparent;
+  }
+
+  .field {
+    @apply w-full rounded-lg border border-borderStrong bg-white px-3.5 py-2.5 text-base text-ink placeholder:text-inkLight hover:border-ink;
+  }
+
+  .field:focus-visible {
+    outline-offset: 0;
+  }
+
+  /* One of a few views or filters. The chosen one is underlined, like the links in the header. */
+  .tab {
+    @apply -mb-px min-h-11 shrink-0 whitespace-nowrap border-b-2 border-transparent text-base font-semibold text-inkMuted transition-colors hover:text-ink;
+  }
+
+  .tab[aria-pressed='true'] {
+    @apply border-accent text-ink;
+  }
+
+  input[type='file']::file-selector-button {
+    @apply mr-3 min-h-11 cursor-pointer rounded-lg border border-solid border-borderStrong bg-transparent px-4 text-sm font-semibold text-ink;
+  }
+
+  .link {
+    @apply font-semibold text-ink underline decoration-borderStrong underline-offset-4 transition-colors hover:decoration-ink;
+  }
+
+  /* Prompt text looks like a typed film script, and nothing else does. */
+  .script {
+    @apply whitespace-pre-wrap break-words font-script text-sm text-ink;
+  }
+
+  .wrap {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-8;
   }
 }
 
@@ -119,8 +181,8 @@ html:has(dialog[open]) {
 /* White below the panel, for when it is pulled up past its place. */
 @media (max-width: 639px) {
   .sheet-tail {
-    box-shadow: 0 120px 0 120px #fff;
-    clip-path: inset(0 0 -240px 0 round 28px 28px 0 0);
+    box-shadow: 0 120px 0 120px var(--paper);
+    clip-path: inset(0 0 -240px 0 round 12px 12px 0 0);
   }
 }
 
@@ -172,14 +234,5 @@ html:has(dialog[open]) {
   .animate-editorial-2,
   .animate-editorial-3 {
     animation: none !important;
-  }
-}
-
-/* An iPhone zooms into the page when a field's text is smaller than this. */
-@media (pointer: coarse) {
-  input:not([type='checkbox'], [type='radio'], [type='range']),
-  select,
-  textarea {
-    font-size: 16px !important;
   }
 }

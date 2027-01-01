@@ -113,7 +113,7 @@ export function SearchMorph({
               if (e.key === 'Enter') e.currentTarget.blur();
             }}
             placeholder={placeholder}
-            className="h-full min-w-0 flex-1 bg-transparent text-base text-ink placeholder:text-inkLight focus:outline-none"
+            className="h-full min-w-0 flex-1 bg-transparent text-base text-ink placeholder:text-inkLight"
           />
           <button
             type="button"

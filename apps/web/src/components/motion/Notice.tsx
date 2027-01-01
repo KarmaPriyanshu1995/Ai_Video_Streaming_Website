@@ -30,11 +30,11 @@ export function Notice({ value, className = '' }: { value: NoticeValue | null; c
       // A new message arrives like the first one did.
       key={value.text}
       role={value.tone === 'error' ? 'alert' : 'status'}
-      className={`rise flex items-start gap-2.5 rounded-2xl px-4 py-3 text-sm font-medium ${
-        value.tone === 'error' ? 'bg-red-50 text-red-800' : 'bg-petrol/10 text-petrol'
+      className={`rise flex items-start gap-2.5 border-l-2 px-4 py-3 text-base font-medium ${
+        value.tone === 'error' ? 'border-danger bg-dangerSoft text-danger' : 'border-ink bg-sand text-ink'
       } ${className}`}
     >
-      <Icon className="mt-px h-[18px] w-[18px] shrink-0" aria-hidden />
+      <Icon className="mt-1 h-[18px] w-[18px] shrink-0" aria-hidden />
       {value.text}
     </p>
   );

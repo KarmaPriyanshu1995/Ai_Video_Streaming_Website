@@ -69,9 +69,9 @@ export function PromptOffer({
           type="button"
           disabled={buying}
           onClick={buy}
-          className="rounded-xl bg-petrol px-6 py-3 text-sm font-semibold text-white hover:bg-petrol/90 disabled:opacity-60"
+          className="btn btn-accent w-full px-6 py-3 text-lg sm:w-auto"
         >
-          {buying ? 'Please wait...' : `Buy this prompt • ₹${(pack.priceMinor / 100).toFixed(0)}`}
+          {buying ? 'Please wait…' : `Buy this prompt for ₹${(pack.priceMinor / 100).toFixed(0)}`}
         </button>
       )}
       {!pack.unlocked && pack.priceMinor > 0 && <RefundNote className="mt-3 max-w-xl" />}

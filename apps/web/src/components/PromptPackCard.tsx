@@ -67,7 +67,7 @@ export function PromptPackCard({
   };
 
   return (
-    <div className="rounded-2xl border-2 border-terracotta/30 bg-gradient-to-br from-terracotta/5 to-alabaster p-6">
+    <div className="border-t-2 border-ink pt-5">
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
@@ -75,30 +75,27 @@ export function PromptPackCard({
         className="flex w-full items-center justify-between text-left"
       >
         <div>
-          <span className="inline-flex items-center rounded-full bg-terracotta/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-terracotta">
-            You Keep 80%
-          </span>
-          <h2 className="mt-1 font-serif text-xl font-semibold text-ink">
-            Sell Your Director&apos;s Prompt
+          <h2 className="text-2xl">
+            Change the prompt on sale
           </h2>
-          <p className="text-xs text-inkMuted">
+          <p className="text-base text-inkMuted">
             Each {itemName} goes on sale with the prompt you add at upload. Change it here any time.
           </p>
         </div>
-        <span className="ml-4 shrink-0 rounded-lg border border-stoneBorder bg-white px-3 py-1.5 text-xs font-semibold text-ink">
-          {open ? 'Hide' : 'Configure'}
+        <span className="link ml-4 shrink-0">
+          {open ? 'Hide' : 'Open'}
         </span>
       </button>
 
       {open && (
-        <form onSubmit={save} className="mt-5 space-y-4 border-t border-terracotta/20 pt-5">
+        <form onSubmit={save} className="mt-5 space-y-4 border-t border-stoneBorder pt-5">
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-inkMuted">Choose the {itemName}</span>
+            <span className="mb-1 block text-base font-semibold">Choose the {itemName}</span>
             <select
               required
               value={episodeId}
               onChange={(e) => setEpisodeId(e.target.value)}
-              className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm"
+              className="field"
             >
               {videos.length === 0 && <option value="">Upload a {itemName} first</option>}
               {videos.map((v) => (
@@ -109,20 +106,20 @@ export function PromptPackCard({
             </select>
           </label>
           <PromptFields value={prompt} onChange={setPrompt} />
-          <p className="text-xs text-inkMuted">
+          <p className="text-base text-inkMuted">
             This replaces the current prompt. People who already bought it keep the old version.
           </p>
           <button
             type="submit"
             disabled={!episodeId || saving}
-            className="w-full rounded-xl bg-terracotta py-2.5 text-sm font-semibold text-white hover:bg-terracottaHover disabled:opacity-50"
+            className="btn btn-accent w-full"
           >
-            {saving ? 'Saving...' : 'Save prompt'}
+            {saving ? 'Saving…' : 'Save prompt'}
           </button>
         </form>
       )}
       {note && (
-        <p role="status" className={`mt-3 text-sm ${note.ok ? 'text-green-800' : 'text-red-700'}`}>
+        <p role="status" className={`mt-3 text-sm ${note.ok ? 'text-ink' : 'text-danger'}`}>
           {note.text}
         </p>
       )}

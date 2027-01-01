@@ -8,17 +8,18 @@ export default function GlobalError({
   reset: () => void;
 }) {
   return (
-    <div className="mx-auto max-w-lg px-4 py-20 text-center">
-      <h2 className="font-serif text-3xl font-semibold text-ink">Something went wrong</h2>
-      <p className="mt-2 text-sm text-inkMuted">
+    <div className="wrap py-16 sm:py-24">
+      <h1 className="text-4xl sm:text-5xl">Something went wrong</h1>
+      <p className="mt-3 max-w-[50ch] text-lg text-inkMuted">
         {/* In a live build a server error carries only a note for developers, and a digest. */}
         {(!error?.digest && error?.message) || 'This page could not be loaded. Please try again in a minute.'}
       </p>
       <button
+        type="button"
         onClick={reset}
-        className="mt-6 rounded-xl bg-terracotta px-5 py-2.5 text-sm font-semibold text-white hover:bg-terracottaHover"
+        className="btn btn-accent mt-6"
       >
-        Try Again
+        Try again
       </button>
     </div>
   );

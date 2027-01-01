@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { ArrowUpDown, ChevronDown, Film, Search } from 'lucide-react';
+import { ArrowUpDown, ChevronDown, Search } from 'lucide-react';
 import { SeriesItem } from '@/lib/api';
 import { FirstPage, useDebounced, usePagedList } from '@/lib/hooks';
 import { EmptyState, LoadError, LoadMoreButton } from '@/components/EmptyState';
@@ -49,29 +49,19 @@ export function BrowseScreen({ initial }: { initial: FirstPage<SeriesItem> | nul
       type="button"
       aria-pressed={selectedGenre === genre}
       onClick={() => setSelectedGenre(genre)}
-      className={`h-11 shrink-0 rounded-full px-4 text-sm font-medium transition-colors ${
-        selectedGenre === genre
-          ? 'bg-ink text-white'
-          : 'border border-stoneBorder bg-white text-inkMuted hover:bg-sand hover:text-ink'
-      }`}
+      className="tab"
     >
       {genre}
     </button>
   ));
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <div className="border-b border-stoneBorder pb-6">
-        <h1 className="font-serif text-3xl font-semibold text-ink sm:text-4xl">
-          All videos
-        </h1>
-        <p className="mt-2 text-sm text-inkMuted">
-          Original stories made with AI. First episodes are always free.
-        </p>
-      </div>
+    <div className="wrap pb-20 pt-10 sm:pb-28 sm:pt-14">
+      <h1 className="text-4xl sm:text-5xl">All videos</h1>
+      <p className="mt-2 text-lg text-inkMuted">Original stories made with AI. First episodes are always free.</p>
 
       {/* Filter, Search & Sort Controls */}
-      <div className="mt-6 lg:hidden">
+      <div className="mt-8 lg:hidden">
         <SearchMorph
           label="Search videos"
           placeholder="Search title or story"
@@ -79,14 +69,14 @@ export function BrowseScreen({ initial }: { initial: FirstPage<SeriesItem> | nul
           onChange={setSearchQuery}
           tabsLabel="Show genres"
         >
-          <div className="-ml-4 flex gap-2 overflow-x-auto overscroll-x-contain pl-4 pr-2 [scrollbar-width:none]">
+          <div className="-ml-4 flex gap-5 overflow-x-auto overscroll-x-contain pl-4 pr-2 [scrollbar-width:none]">
             {genres}
           </div>
         </SearchMorph>
       </div>
-      <div className="mt-6 hidden items-center justify-between gap-4 lg:flex">
-        <div className="flex flex-wrap items-center gap-2">{genres}</div>
-        <div className="relative w-64 shrink-0">
+      <div className="mt-10 hidden items-end justify-between gap-8 border-b border-stoneBorder lg:flex">
+        <div className="flex flex-wrap gap-6">{genres}</div>
+        <div className="relative mb-2 w-64 shrink-0">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-inkLight" />
           <input
             type="search"
@@ -94,7 +84,7 @@ export function BrowseScreen({ initial }: { initial: FirstPage<SeriesItem> | nul
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search title or story"
-            className="h-11 w-full rounded-full border border-stoneBorder bg-white pl-9 pr-3 text-sm text-ink placeholder:text-inkLight focus:border-ink focus:outline-none"
+            className="field pl-9 text-sm"
           />
         </div>
       </div>
@@ -102,15 +92,15 @@ export function BrowseScreen({ initial }: { initial: FirstPage<SeriesItem> | nul
       {/* Catalog Grid */}
       <div className="mt-5">
         <div className="mb-4 flex items-center justify-between">
-          <p className="text-sm text-inkLight">
+          <h2 className="font-sans text-sm font-normal text-inkLight [font-variation-settings:normal]">
             {list.loading ? 'Loading' : `${list.total} ${list.total === 1 ? 'video' : 'videos'}`}
-          </p>
+          </h2>
           <Menu
             label="Sort videos"
             value={sortBy}
             options={[...SORTS]}
             onChoose={setSortBy}
-            className="-mr-2 flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-ink hover:bg-sand"
+            className="-mr-2 flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-ink hover:bg-sand"
             trigger={
               <>
                 <ArrowUpDown className="h-4 w-4 text-inkLight" aria-hidden />
@@ -127,7 +117,6 @@ export function BrowseScreen({ initial }: { initial: FirstPage<SeriesItem> | nul
           <CardGridSkeleton label="Loading videos" />
         ) : list.items.length === 0 ? (
           <EmptyState
-            icon={Film}
             title="No videos match"
             text="Try selecting “All” genres or clearing your search."
             action={{

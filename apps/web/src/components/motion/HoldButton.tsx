@@ -47,11 +47,11 @@ export function HoldButton({ label, onConfirm }: { label: string; onConfirm: () 
       onClick={(e) => {
         if (e.detail === 0 && !holding && window.confirm(`${label}?`)) onConfirm();
       }}
-      className="relative min-h-11 touch-manipulation select-none overflow-hidden rounded-xl bg-red-50 text-sm font-semibold text-red-700 [-webkit-touch-callout:none]"
+      className="relative min-h-11 touch-manipulation select-none overflow-hidden rounded-xl bg-dangerSoft text-sm font-semibold text-danger [-webkit-touch-callout:none]"
     >
       <span
         aria-hidden
-        className="absolute inset-0 origin-left bg-red-200"
+        className="absolute inset-0 origin-left bg-danger"
         style={{
           transform: `scaleX(${holding ? 1 : 0})`,
           // The fill is a clock, so it runs evenly; letting go springs it back.

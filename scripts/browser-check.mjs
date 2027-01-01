@@ -379,7 +379,7 @@ const stock = stockMaker && [await video(stockMaker), await video(stockMaker, { 
     await page.getByRole('button', { name: 'Publish & Upload' }).click();
     await fits(page, 'the upload page');
     await page.getByPlaceholder('e.g., Echoes of Varanasi').fill(title);
-    await page.getByPlaceholder('Short story premise...').fill('Ek kaagaz ki naav ka safar');
+    await page.getByPlaceholder('Short story premise…').fill('Ek kaagaz ki naav ka safar');
     await page.locator('input[type=file]').nth(0).setInputFiles(poster);
     await page.getByRole('button', { name: 'Publish Webseries' }).click();
     await seen(page.getByRole('status').filter({ hasText: /./ }), 'no message after publishing a series');
@@ -448,11 +448,11 @@ const stock = stockMaker && [await video(stockMaker), await video(stockMaker, { 
     await page.getByRole('button', { name: 'Publish & Upload' }).click();
     await page.getByRole('button', { name: /^Movie/ }).click();
     await page.getByPlaceholder('e.g., Raat Ki Rani').fill(`Film ${size}`);
-    await page.getByPlaceholder('Short story premise...').fill('Ek raat');
+    await page.getByPlaceholder('Short story premise…').fill('Ek raat');
     await page.getByRole('button', { name: 'Create Movie' }).click();
     await seen(page.getByRole('status').filter({ hasText: /./ }));
     await fits(page, 'the movie form');
-    await page.getByPlaceholder('e.g., Part 1 — The Beginning').fill('Bhaag 1');
+    await page.getByPlaceholder('e.g., Part 1, The Beginning').fill('Bhaag 1');
     await page.locator('input[type=file]').nth(1).setInputFiles(clip);
     await page.getByPlaceholder('Paste the full prompt here').fill(PROMPT);
     await page.getByRole('button', { name: 'Upload Part' }).click();
@@ -468,10 +468,10 @@ const stock = stockMaker && [await video(stockMaker), await video(stockMaker, { 
     await fits(page, 'the reel form');
 
     await page.getByRole('button', { name: /^Reel Series/ }).click();
-    await page.getByPlaceholder('e.g., Midnight Stories — Chapter Reels').fill(`Raatein ${size}`);
+    await page.getByPlaceholder('e.g., Midnight Stories, Chapter Reels').fill(`Raatein ${size}`);
     await page.getByRole('button', { name: 'Create Reel Collection' }).click();
     await seen(page.getByRole('status').filter({ hasText: /collection|series/i }));
-    await page.getByPlaceholder('e.g., Chapter 1 — The Chase').fill('Chapter 1');
+    await page.getByPlaceholder('e.g., Chapter 1, The Chase').fill('Chapter 1');
     await page.locator('input[type=file]').nth(1).setInputFiles(clip);
     await page.getByPlaceholder('Paste the full prompt here').fill(PROMPT);
     await page.getByRole('button', { name: 'Upload Reel to Collection' }).click();
@@ -835,7 +835,7 @@ const stock = stockMaker && [await video(stockMaker), await video(stockMaker, { 
     const other = page.locator('article').filter({ hasText: two.title });
     await findInStore(page, other);
     await other.getByRole('link').first().click();
-    await page.getByRole('button', { name: /Buy this prompt • ₹99/ }).click();
+    await page.getByRole('button', { name: /Buy this prompt for ₹99/ }).click();
     await seen(page.getByText(PROMPT));
     await fits(page, 'a prompt page');
     await page.getByRole('button', { name: 'Sign out' }).click();

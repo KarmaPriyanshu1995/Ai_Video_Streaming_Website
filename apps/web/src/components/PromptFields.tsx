@@ -28,7 +28,7 @@ const OPTIONAL_FIELDS: Array<{ key: keyof PromptDraft; label: string }> = [
   { key: 'audioCue', label: 'Voice or audio prompt' },
 ];
 
-const inputClass = 'w-full rounded-xl border border-stoneBorder bg-white px-3 py-2 text-sm';
+const inputClass = 'field';
 
 export function PromptFields({
   value,
@@ -40,9 +40,9 @@ export function PromptFields({
   const set = (patch: Partial<PromptDraft>) => onChange({ ...value, ...patch });
 
   return (
-    <div className="space-y-3 rounded-xl border border-petrol/30 bg-alabaster p-4">
+    <div className="space-y-5 border-y border-borderStrong py-5">
       <label className="block">
-        <span className="mb-1 block text-xs font-semibold text-ink">
+        <span className="mb-1.5 block text-base font-semibold">
           Prompt you used to make this video
         </span>
         <textarea
@@ -52,31 +52,32 @@ export function PromptFields({
           value={value.fullPromptText}
           onChange={(e) => set({ fullPromptText: e.target.value })}
           placeholder="Paste the full prompt here"
-          className={inputClass}
+          className="field font-script"
         />
-        <span className="mt-1 block text-[11px] text-inkMuted">
+        <span className="mt-1 block text-sm text-inkMuted">
           Viewers see it only after they buy it. You keep 80% of every sale.
         </span>
       </label>
 
       <div>
-        <span className="mb-1 block text-xs font-semibold text-ink">Prompt price</span>
+        <span className="mb-1.5 block text-base font-semibold">Prompt price</span>
         <div className="flex flex-wrap items-center gap-1.5">
           {[0, 2900, 4900, 9900, 19900].map((price) => (
             <button
               key={price}
               type="button"
+              aria-pressed={value.priceMinor === price}
               onClick={() => set({ priceMinor: price })}
-              className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${
+              className={`min-h-11 rounded-lg border px-3.5 text-base font-semibold transition-colors ${
                 value.priceMinor === price
-                  ? 'border-petrol bg-petrol text-white'
-                  : 'border-stoneBorder bg-white text-ink'
+                  ? 'border-ink bg-ink text-white'
+                  : 'border-borderStrong hover:border-ink'
               }`}
             >
               {price === 0 ? 'Free' : `₹${price / 100}`}
             </button>
           ))}
-          <label className="flex items-center gap-1 text-xs text-inkMuted">
+          <label className="flex items-center gap-1 text-sm text-inkMuted">
             ₹
             <input
               type="number"
@@ -89,14 +90,14 @@ export function PromptFields({
                 })
               }
               aria-label="Custom price in rupees, 0 or 29 to 999"
-              className="w-20 rounded-lg border border-stoneBorder bg-white px-2 py-1 text-sm"
+              className="field w-20"
             />
           </label>
         </div>
       </div>
 
       <details>
-        <summary className="cursor-pointer text-xs font-semibold text-petrol">
+        <summary className="link inline-flex min-h-11 cursor-pointer items-center">
           Add more details (optional)
         </summary>
         <div className="mt-2 space-y-2">

@@ -4,6 +4,8 @@ import Script from 'next/script';
 import './globals.css';
 import { fontVariables } from './fonts';
 import { AuthProvider } from '@/context/AuthContext';
+import { Mark } from '@/components/brand/Mark';
+import { Threads } from '@/components/brand/Threads';
 import { Navbar } from '@/components/Navbar';
 import { ConsentBanner } from '@/components/ConsentBanner';
 import { readPublic } from '@/lib/server';
@@ -39,7 +41,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
       <html lang="en" suppressHydrationWarning className={fontVariables}>
-        <body suppressHydrationWarning className="min-h-screen bg-alabaster font-sans text-ink flex flex-col">
+        <body suppressHydrationWarning className="min-h-screen bg-white font-sans text-ink flex flex-col">
               {adsenseClient ? (
                 <Script
                   async
@@ -59,21 +61,28 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 {/* A full screen tall, so the footer never jumps while a page is loading. */}
                 <main className="min-h-screen flex-1">{children}</main>
                 <ConsentBanner />
-                <footer className="mt-16 border-t border-stoneBorder bg-white py-12">
-                  <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 md:grid-cols-[2fr_1fr_1fr_1fr]">
-                    <div>
-                      <p className="text-lg font-bold text-ink">{SITE_NAME}</p>
-                      <p className="mt-1 max-w-xs text-sm text-inkMuted">
+                <footer className="relative isolate overflow-hidden border-t-2 border-ink bg-white">
+                  <Threads className="absolute inset-0 -z-10 h-full w-full text-ink/[0.06]" />
+                  <div className="wrap grid grid-cols-2 gap-10 py-14 sm:grid-cols-3 lg:grid-cols-[3fr_1fr_1fr_1fr]">
+                    <div className="col-span-full lg:col-span-1">
+                      <p className="flex items-center gap-3 font-display text-3xl font-bold text-ink">
+                        <Mark className="h-9 w-auto text-accent" />
+                        {SITE_NAME}
+                      </p>
+                      <p className="mt-3 max-w-[30ch] text-base text-inkMuted">
                         Watch AI videos. Buy and sell the prompts behind them.
                       </p>
                     </div>
                     {FOOTER.map(({ title, links }) => (
                       <nav key={title} aria-label={title}>
-                        <p className="text-sm font-semibold text-ink">{title}</p>
+                        <p className="text-base font-semibold text-ink">{title}</p>
                         <ul className="mt-2">
                           {links.map(([label, href]) => (
                             <li key={href}>
-                              <Link href={href} className="inline-block py-1.5 text-sm text-inkMuted hover:text-ink">
+                              <Link
+                                href={href}
+                                className="inline-flex min-h-9 items-center text-base text-inkMuted underline-offset-4 hover:text-ink hover:underline"
+                              >
                                 {label}
                               </Link>
                             </li>
@@ -82,7 +91,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                       </nav>
                     ))}
                   </div>
-                  <p className="mx-auto mt-10 max-w-6xl px-4 text-sm text-inkLight sm:px-6">
+                  <p className="wrap pb-10 text-sm text-inkLight">
                     © {new Date().getFullYear()} {SITE_NAME}
                   </p>
                 </footer>
