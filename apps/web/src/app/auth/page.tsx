@@ -36,6 +36,11 @@ export default function AuthPage() {
   const [signupId, setSignupId] = useState('');
   const [resendIn, setResendIn] = useState(0);
 
+  // The code step is much shorter than the form before it, which left phones scrolled past it.
+  useEffect(() => {
+    if (mode === 'verify') window.scrollTo(0, 0);
+  }, [mode]);
+
   useEffect(() => {
     if (resendIn <= 0) return;
     const timer = setTimeout(() => setResendIn((s) => s - 1), 1000);

@@ -337,6 +337,10 @@ const stock = stockMaker && [await video(stockMaker), await video(stockMaker, { 
     await page.getByRole('switch').check();
     await submit.click();
     await seen(page.getByText('Check your email'));
+    ok(await page.getByPlaceholder('123456').evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return box.top >= 0 && box.bottom <= window.innerHeight;
+    }), 'the code box is off the screen');
     await page.getByPlaceholder('123456').fill('000000');
     await submit.click();
     await seen(page.getByText('Invalid or expired verification code'));
