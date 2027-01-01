@@ -39,6 +39,11 @@ const registerSchema = z.object({
 });
 
 const newCode = () => String(crypto.randomInt(100000, 1000000));
+// Addresses in SIGNUP_TEST_EMAILS get a fixed code, for sign-up only: password resets never use
+// it, and neither does the admin's address.
+const TEST_CODE = '123456';
+const isTestSignup = (email) => email !== env.adminEmail && env.signupTestEmails.includes(email);
+const signupCode = (email) => (isTestSignup(email) ? TEST_CODE : newCode());
 // The sign-up id is part of the hash, so a code works only for the sign-up it was sent for.
 const hashSignupCode = (signupId, code) => hashCode(`signup:${signupId}`, code);
 
@@ -53,7 +58,7 @@ async function codesSentLastHour(email) {
 }
 
 async function sendSignupCode(email, code) {
-  if (!(await isEmailConfigured())) return;
+  if (isTestSignup(email) || !(await isEmailConfigured())) return;
   await enqueue('email.send', {
     to: email,
     subject: `${code} is your StoryLoom sign-up code`,
@@ -75,7 +80,7 @@ router.post('/register', async (req, res) => {
   try {
     const data = registerSchema.parse(req.body);
     const email = data.email.toLowerCase();
-    if (env.isProd && !(await isEmailConfigured())) {
+    if (env.isProd && !isTestSignup(email) && !(await isEmailConfigured())) {
       return res
         .status(503)
         .json({ error: 'New sign-ups are not open yet. Please try again later.' });
@@ -89,7 +94,7 @@ router.post('/register', async (req, res) => {
 
     const isCreatorRequest = data.role === 'creator';
     const signupId = crypto.randomBytes(24).toString('hex');
-    const code = newCode();
+    const code = signupCode(email);
     await SignupRequest.create({
       _id: signupId,
       email,
@@ -126,7 +131,7 @@ router.post('/register/resend', async (req, res) => {
     if ((await codesSentLastHour(pending.email)) >= MAX_CODES_PER_HOUR) {
       return res.status(429).json({ error: TOO_MANY_CODES });
     }
-    const code = newCode();
+    const code = signupCode(pending.email);
     const updated = await SignupRequest.findOneAndUpdate(
       { _id: signupId, lastSentAt: { $lte: new Date(Date.now() - RESEND_WAIT_MS) } },
       {

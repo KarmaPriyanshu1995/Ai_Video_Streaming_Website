@@ -328,6 +328,44 @@ test('one address gets at most five sign-up codes an hour', async () => {
   assert.equal((await register()).status, 429);
 });
 
+test('the test code works only for listed addresses, and never for the admin or a password reset', async () => {
+  const saved = { ...env };
+  const password = 'Password@123';
+  const register = (email) => call('POST', '/api/auth/register', { body: { name: 'Tester', email, password } });
+  const verify = (signupId) =>
+    call('POST', '/api/auth/register/verify', { body: { signupId, otp: '123456' } });
+  try {
+    Object.assign(env, {
+      isProd: true,
+      websiteUrl: '',
+      resendApiKey: '',
+      adminEmail: 'owner@example.com',
+      signupTestEmails: ['me+test1@example.com', 'me+test3@example.com', 'owner@example.com'],
+    });
+    const answer = await (await register('Me+Test1@example.com')).json();
+    assert.equal(answer.devOtp, undefined);
+    assert.equal((await verify(answer.signupId)).status, 201);
+    for (const email of ['me@example.com', 'me+test2@example.com', 'owner@example.com']) {
+      assert.equal((await register(email)).status, 503, email);
+    }
+
+    env.isProd = false; // so that a reset code is made without email
+    const asked = await call('POST', '/api/auth/forgot-password', { body: { email: 'me+test1@example.com' } });
+    assert.match((await asked.json()).devOtp, /^\d{6}$/);
+    env.isProd = true;
+    const reset = await call('POST', '/api/auth/reset-password', {
+      body: { email: 'me+test1@example.com', otp: '123456', newPassword: 'Changed@123' },
+    });
+    assert.equal(reset.status, 400);
+    assert.equal((await login('me+test1@example.com', password)).status, 200);
+
+    env.signupTestEmails = [];
+    assert.equal((await register('me+test3@example.com')).status, 503);
+  } finally {
+    Object.assign(env, saved);
+  }
+});
+
 test('production emails the sign-up code and never shows it, and refuses sign-ups without email', async () => {
   const saved = { ...env };
   const realFetch = globalThis.fetch;
