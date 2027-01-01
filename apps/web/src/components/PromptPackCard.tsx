@@ -76,7 +76,7 @@ export function PromptPackCard({
       >
         <div>
           <span className="inline-flex items-center rounded-full bg-terracotta/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-terracotta">
-            💰 You Keep 80%
+            You Keep 80%
           </span>
           <h2 className="mt-1 font-serif text-xl font-semibold text-ink">
             Sell Your Director&apos;s Prompt

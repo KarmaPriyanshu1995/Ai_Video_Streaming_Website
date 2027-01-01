@@ -28,6 +28,7 @@ import {
   AspectRatioSelector,
   detectClosestRatio,
 } from '@/components/AspectRatioSelector';
+import { SITE_NAME } from '@/lib/site';
 
 const GENRES = ['Mystery', 'Drama', 'Folklore', 'Thriller', 'Sci-Fi', 'Comedy', 'Romance', 'Documentary'];
 const AI_TOOL_CHIPS = ['Sora', 'Runway', 'Kling', 'Midjourney', 'ElevenLabs', 'Suno', 'Luma'];
@@ -585,7 +586,7 @@ export default function CreatorStudioPage() {
               checked={enrollAccepted}
               onChange={(e) => setEnrollAccepted(e.target.checked)}
             />
-            I accept the StoryLoom Creator Monetization &amp; Content Guidelines.
+            I accept the {SITE_NAME} Creator Monetization &amp; Content Guidelines.
           </label>
           <button
             type="submit"
@@ -750,7 +751,7 @@ export default function CreatorStudioPage() {
                 {(analytics?.dailyTrend || []).map((point) => {
                   const pct = Math.max(12, Math.round((point.views / maxTrendViews) * 100));
                   return (
-                    <div key={point.day} className="flex flex-1 flex-col items-center gap-2">
+                    <div key={point.day} className="flex h-full flex-1 flex-col items-center gap-2">
                       <span className="text-[10px] font-semibold text-inkLight">
                         {point.views > 999
                           ? `${(point.views / 1000).toFixed(1)}k`
@@ -898,11 +899,11 @@ export default function CreatorStudioPage() {
           <div className="flex flex-wrap gap-2 rounded-2xl border border-stoneBorder bg-white p-2">
             {(
               [
-                { key: 'webseries', label: 'Webseries', icon: '📺', desc: 'Multi-episode series' },
-                { key: 'movie', label: 'Movie', icon: '🎬', desc: 'Single standalone film' },
-                { key: 'short', label: 'Short / Reel', icon: '⚡', desc: 'Vertical short video' },
+                { key: 'webseries', label: 'Webseries', desc: 'Multi-episode series' },
+                { key: 'movie', label: 'Movie', desc: 'Single standalone film' },
+                { key: 'short', label: 'Short / Reel', desc: 'Vertical short video' },
               ] as const
-            ).map(({ key, label, icon, desc }) => (
+            ).map(({ key, label, desc }) => (
               <button
                 key={key}
                 type="button"
@@ -912,8 +913,7 @@ export default function CreatorStudioPage() {
                     : 'text-inkMuted hover:bg-alabaster'
                   }`}
               >
-                <span className="text-xl">{icon}</span>
-                <span className="mt-1 text-sm font-semibold">{label}</span>
+                <span className="text-sm font-semibold">{label}</span>
                 <span className={`text-[11px] ${publishMode === key ? 'text-white/70' : 'text-inkLight'}`}>{desc}</span>
               </button>
             ))}
@@ -1411,7 +1411,7 @@ export default function CreatorStudioPage() {
             <div className="flex gap-2 rounded-xl border border-stoneBorder bg-white p-1.5">
               {([
                 { key: 'single', label: '⚡ Single Reel', desc: 'Standalone short video' },
-                { key: 'series', label: '📂 Reel Series', desc: 'Chapter-wise collection' },
+                { key: 'series', label: 'Reel Series', desc: 'Chapter-wise collection' },
               ] as const).map(({ key, label, desc }) => (
                 <button key={key} type="button" onClick={() => setReelMode(key)}
                   className={`flex flex-1 flex-col items-center rounded-lg px-4 py-2.5 transition-colors ${reelMode === key ? 'bg-petrol text-white' : 'text-inkMuted hover:bg-alabaster'
@@ -1443,7 +1443,7 @@ export default function CreatorStudioPage() {
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-inkMuted">Caption / Hashtags (optional)</label>
                       <input value={shortCaption} onChange={(e) => setShortCaption(e.target.value)}
-                        placeholder="#AIfilm #Reels #StoryLoom"
+                        placeholder={`#AIfilm #Reels #${SITE_NAME}`}
                         className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm" />
                     </div>
                     <AspectRatioSelector value={shortAspectRatio} onChange={setShortAspectRatio} label="Aspect Ratio" />

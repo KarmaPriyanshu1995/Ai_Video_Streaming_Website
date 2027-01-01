@@ -58,7 +58,7 @@ Created only when `NODE_ENV` is not `production`. In production, any of these ac
 ## Deployment
 | Part | Host | Root directory | Settings |
 | :--- | :--- | :--- | :--- |
-| Website | Vercel | `apps/web` | `NEXT_PUBLIC_API_URL` |
+| Website | Vercel | `apps/web` | `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SITE_NAME` (optional) |
 | Admin panel | Vercel (second project) | `apps/admin` | `NEXT_PUBLIC_API_URL` |
 | API | Railway | `apps/api` | See below. Health check path: `/api/health` |
 | Database | MongoDB Atlas | | Its connection string goes in `MONGODB_URI` |
@@ -76,6 +76,11 @@ Set these on the API service, in Railway only and never in the repository:
 Optional settings (email, Redis, tracing, a separate worker), backups and automatic rollback are in [docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md).
 
 `NEXT_PUBLIC_API_URL` is read at build time, so redeploy the website and admin panel after changing it.
+
+### Name, address and search engines
+- The website's name comes from `NEXT_PUBLIC_SITE_NAME` (default in `apps/web/src/lib/site.ts`). Policy texts, emails and the mobile app keep their own copy.
+- Search engines get the Vercel project's production domain, so after adding a custom domain redeploy the website once. `SITE_URL` overrides it.
+- Every series, video and prompt has its own address, listed in `/sitemap.xml`. Paid prompt text is never on a public page.
 
 For Razorpay, add a webhook for `payment.captured` that points to `<API address>/api/payments/razorpay/webhook`, and put its secret in `RAZORPAY_WEBHOOK_SECRET`. Production refuses `rzp_test_` keys, because test payments would give real credit for free. Use test keys in local development.
 

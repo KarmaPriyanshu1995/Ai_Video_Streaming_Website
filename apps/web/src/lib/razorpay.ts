@@ -1,4 +1,5 @@
 import { ApiError, apiFetch } from './api';
+import { SITE_NAME } from './site';
 
 interface RazorpayResponse {
   razorpay_order_id: string;
@@ -82,7 +83,7 @@ export async function buyPromptPack(
       key: order.keyId,
       amount: order.amountMinor,
       currency: order.currency,
-      name: 'StoryLoom',
+      name: SITE_NAME,
       description: pack.title,
       order_id: order.razorpayOrderId,
       prefill: { name: buyer?.name || '', email: buyer?.email || '' },

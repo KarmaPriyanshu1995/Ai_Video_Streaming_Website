@@ -8,6 +8,7 @@ import { useIdempotencyKey } from '@/lib/hooks';
 import { useAuth } from '@/context/AuthContext';
 import { EmptyState, LoadError } from '@/components/EmptyState';
 import { LoadingRegion, Skeleton } from '@/components/Skeleton';
+import { SITE_NAME } from '@/lib/site';
 
 interface ScratchCardItem {
   _id: string;
@@ -112,13 +113,13 @@ export default function RewardsScratchPage() {
       <section className="rounded-3xl border border-stoneBorder bg-white p-6 sm:p-8">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-sand px-3 py-1 text-xs font-semibold text-terracotta">
           <Gift className="h-3.5 w-3.5" />
-          StoryLoom Rewards Hub
+          {SITE_NAME} Rewards Hub
         </span>
         <h1 className="mt-3 font-serif text-3xl font-semibold text-ink">
           Redeem Points for Scratch Cards
         </h1>
         <p className="mt-1 text-sm text-inkMuted">
-          Earn Viewer Points by liking, sharing, and commenting on StoryLoom Reels—then scratch to
+          Earn Viewer Points by liking, sharing, and commenting on {SITE_NAME} Reels—then scratch to
           win local brand coupons &amp; bonus Promo Coins!
         </p>
       </section>
