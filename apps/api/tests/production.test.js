@@ -444,6 +444,7 @@ test('p95 is measured per route and shown only to admins', async () => {
   assert.ok(percentile(buckets, 0.5) <= 10);
 
   const { performance } = await (await call('GET', '/api/admin/performance', { token: tokens.admin })).json();
-  const row = performance.routes.find((r) => r.route === 'GET /api/admin/users');
+  // Only the slowest routes are listed. Signing in hashes a password, so it is always one.
+  const row = performance.routes.find((r) => r.route === 'POST /api/auth/login');
   assert.ok(row && row.count > 0 && row.p95 >= row.p50, JSON.stringify(performance.routes));
 });
