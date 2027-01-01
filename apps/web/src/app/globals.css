@@ -81,3 +81,12 @@
     animation: none !important;
   }
 }
+
+/* An iPhone zooms into the page when a field's text is smaller than this. */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

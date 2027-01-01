@@ -1,20 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   BarChart3,
   CheckCircle2,
   Clock,
-  DollarSign,
   Eye,
   Film,
   Plus,
   Sparkles,
   Upload,
-  Users,
   Video,
-  Wallet,
 } from 'lucide-react';
 import { apiFetch, AspectRatio, EpisodeItem, SeriesItem } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
@@ -39,12 +36,6 @@ interface CreatorAnalytics {
   totalViews: number;
   estimatedWatchHours: number;
   totalAdUnlocks: number;
-  followersCount: number;
-  estimatedEarningsUsd: number;
-  availableBalanceUsd: number;
-  pendingBalanceUsd: number;
-  payoutThresholdUsd: number;
-  dailyTrend: Array<{ day: string; views: number; unlocks: number }>;
 }
 
 export default function CreatorStudioPage() {
@@ -57,6 +48,11 @@ export default function CreatorStudioPage() {
   const [busy, setBusy] = useState<'' | 'series' | 'episode' | 'movie' | 'part' | 'reel' | 'collection'>('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  // The forms are long, so on a phone the answer above them would go unseen.
+  const answerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (message || error) answerRef.current?.scrollIntoView({ block: 'center' });
+  }, [message, error]);
 
   // Enrollment Form (for Viewers becoming Creators)
   const [enrollChannel, setEnrollChannel] = useState('');
@@ -82,7 +78,7 @@ export default function CreatorStudioPage() {
   const [episodeNumber, setEpisodeNumber] = useState('1');
   const [epTitle, setEpTitle] = useState('');
   const [epDesc, setEpDesc] = useState('');
-  const [accessType, setAccessType] = useState<'free' | 'ad_locked' | 'timer_locked'>('ad_locked');
+  const [accessType, setAccessType] = useState<'free' | 'ad_locked' | 'timer_locked'>('free');
   const [epAspectRatio, setEpAspectRatio] = useState<AspectRatio>('16:9');
   const [detectedEpRatio, setDetectedEpRatio] = useState<AspectRatio | null>(null);
   const [videoDims, setVideoDims] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
@@ -254,6 +250,12 @@ export default function CreatorStudioPage() {
       setBehindThePrompt('');
       setCoverFile(null);
       setCoverPreviewUrl('');
+      setUploads((n) => n + 1);
+      // The next step is its first video, not another series'.
+      setSelectedSeriesId(res.series._id);
+      setSeasonNumber('1');
+      setEpisodeNumber('1');
+      setAccessType('free');
       setMessage(`Series "${res.series.title}" created! Status: ${res.series.status}.`);
       await loadCreatorData();
     } catch (err) {
@@ -331,6 +333,7 @@ export default function CreatorStudioPage() {
       setVideoUrlFallback('');
       setUploadPrompt(EMPTY_PROMPT);
       setEpisodeNumber((n) => String(Number(n) + 1));
+      setUploads((n) => n + 1);
       setMessage('Video uploaded. Viewers can now buy its prompt below the video.');
       await Promise.all([loadCreatorData(), loadVideos()]);
     } catch (err) {
@@ -599,14 +602,6 @@ export default function CreatorStudioPage() {
     );
   }
 
-  const maxTrendViews = Math.max(
-    1,
-    ...(analytics?.dailyTrend.map((d) => d.views) || [1])
-  );
-  const payoutProgressPct = analytics
-    ? Math.min(100, Math.round((analytics.availableBalanceUsd / analytics.payoutThresholdUsd) * 100))
-    : 0;
-
   // Derived series lists by content type tag
   const myMovies = mySeries.filter((s) => s.tags?.includes('movie'));
   const myReelCollections = mySeries.filter((s) => s.tags?.includes('reel-series'));
@@ -661,13 +656,14 @@ export default function CreatorStudioPage() {
         </div>
       </div>
 
+      <div ref={answerRef} />
       {message && (
-        <div className="mt-5 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+        <div role="status" className="mt-5 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
           {message}
         </div>
       )}
       {error && (
-        <div className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
         </div>
       )}
@@ -700,125 +696,33 @@ export default function CreatorStudioPage() {
                 <p className="mt-2 font-serif text-3xl font-semibold text-ink">
                   {analytics?.estimatedWatchHours || 0}h
                 </p>
-                <p className="mt-1 text-xs text-inkLight">Qualified viewer watch-time</p>
+                <p className="mt-1 text-xs text-inkLight">Estimated from your views</p>
               </div>
 
               <div className="rounded-2xl border border-stoneBorder bg-white p-5">
                 <div className="flex items-center justify-between text-inkMuted">
-                  <span className="text-xs font-semibold uppercase tracking-wide">Followers</span>
-                  <Users className="h-4 w-4 text-petrol" />
+                  <span className="text-xs font-semibold uppercase tracking-wide">Series</span>
+                  <Film className="h-4 w-4 text-petrol" />
                 </div>
                 <p className="mt-2 font-serif text-3xl font-semibold text-ink">
-                  {(analytics?.followersCount || 0).toLocaleString()}
+                  {(analytics?.totalSeries || 0).toLocaleString()}
                 </p>
-                <p className="mt-1 text-xs text-inkLight">Subscribed studio fans</p>
+                <p className="mt-1 text-xs text-inkLight">Uploaded by you</p>
               </div>
 
               <div className="rounded-2xl border border-stoneBorder bg-white p-5">
                 <div className="flex items-center justify-between text-inkMuted">
-                  <span className="text-xs font-semibold uppercase tracking-wide">Net Earnings</span>
-                  <DollarSign className="h-4 w-4 text-green-700" />
+                  <span className="text-xs font-semibold uppercase tracking-wide">Ad Unlocks</span>
+                  <Video className="h-4 w-4 text-green-700" />
                 </div>
                 <p className="mt-2 font-serif text-3xl font-semibold text-ink">
-                  ${(analytics?.estimatedEarningsUsd || 0).toFixed(2)}
+                  {(analytics?.totalAdUnlocks || 0).toLocaleString()}
                 </p>
-                <p className="mt-1 text-xs text-green-700 font-medium">
-                  {(analytics?.totalAdUnlocks || 0).toLocaleString()} ad unlocks
-                </p>
+                <p className="mt-1 text-xs text-inkLight">Episodes opened with an ad</p>
               </div>
             </div>
 
           )}
-
-          {/* 7-Day Performance Chart + Wallet & Payout Card */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="rounded-2xl border border-stoneBorder bg-white p-6 lg:col-span-7">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="font-serif text-xl font-semibold text-ink">
-                    7-Day Views & Ad-Unlock Trend
-                  </h2>
-                  <p className="text-xs text-inkMuted">
-                    Daily audience engagement across your series
-                  </p>
-                </div>
-                <span className="rounded-full bg-sand px-3 py-1 text-xs font-semibold text-inkMuted">
-                  Last 7 Days
-                </span>
-              </div>
-
-              <div className="mt-6 flex h-44 items-end gap-3">
-                {(analytics?.dailyTrend || []).map((point) => {
-                  const pct = Math.max(12, Math.round((point.views / maxTrendViews) * 100));
-                  return (
-                    <div key={point.day} className="flex h-full flex-1 flex-col items-center gap-2">
-                      <span className="text-[10px] font-semibold text-inkLight">
-                        {point.views > 999
-                          ? `${(point.views / 1000).toFixed(1)}k`
-                          : point.views}
-                      </span>
-                      <div className="flex w-full flex-1 items-end">
-                        <div
-                          className="w-full rounded-t-lg bg-petrol/85 transition-all hover:bg-terracotta"
-                          style={{ height: `${pct}%` }}
-                          title={`${point.day}: ${point.views} views, ${point.unlocks} unlocks`}
-                        />
-                      </div>
-                      <span className="text-xs font-medium text-inkMuted">{point.day}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="flex flex-col justify-between rounded-2xl border border-stoneBorder bg-white p-6 lg:col-span-5">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Wallet className="h-5 w-5 text-terracotta" />
-                  <h2 className="font-serif text-xl font-semibold text-ink">Creator Wallet</h2>
-                </div>
-                <p className="mt-1 text-xs text-inkMuted">
-                  Ad-supported revenue breakdown (MVP estimate)
-                </p>
-
-                <div className="mt-5 grid grid-cols-2 gap-3">
-                  <div className="rounded-xl border border-stoneBorder bg-alabaster p-3.5">
-                    <p className="text-[11px] font-semibold uppercase text-inkLight">Available</p>
-                    <p className="mt-1 font-serif text-2xl font-semibold text-green-700">
-                      ${(analytics?.availableBalanceUsd || 0).toFixed(2)}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-stoneBorder bg-alabaster p-3.5">
-                    <p className="text-[11px] font-semibold uppercase text-inkLight">Pending</p>
-                    <p className="mt-1 font-serif text-2xl font-semibold text-ink">
-                      ${(analytics?.pendingBalanceUsd || 0).toFixed(2)}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-inkMuted">Payout Threshold ($50.00)</span>
-                    <span className="font-semibold text-ink">{payoutProgressPct}%</span>
-                  </div>
-                  <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-sand">
-                    <div
-                      className="h-full rounded-full bg-terracotta transition-all"
-                      style={{ width: `${payoutProgressPct}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('publish')}
-                className="mt-6 w-full rounded-xl bg-petrol py-2.5 text-sm font-semibold text-white hover:bg-petrol/90"
-              >
-                + Publish New Series or Episode
-              </button>
-            </div>
-          </div>
 
           {token && <RefundClaims token={token} />}
           {token && <PromptEarnings token={token} />}
@@ -1043,8 +947,9 @@ export default function CreatorStudioPage() {
                       Cover Poster Image ({aspectRatio} Preview)
                     </label>
                     <input
+                      key={uploads}
                       type="file"
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp"
                       onChange={(e) => handleCoverSelect(e.target.files?.[0] || null)}
                       className="w-full text-xs text-inkMuted"
                     />
@@ -1170,8 +1075,9 @@ export default function CreatorStudioPage() {
                       Upload MP4 Video
                     </label>
                     <input
+                      key={uploads}
                       type="file"
-                      accept="video/mp4,video/*"
+                      accept="video/mp4,video/quicktime,video/webm"
                       onChange={(e) => handleVideoSelect(e.target.files?.[0] || null)}
                       className="w-full text-xs text-inkMuted"
                     />
@@ -1322,7 +1228,7 @@ export default function CreatorStudioPage() {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-inkMuted">Cover Poster</label>
-                  <input type="file" accept="image/*"
+                  <input type="file" accept="image/jpeg,image/png,image/webp"
                     onChange={(e) => {
                       const f = e.target.files?.[0] || null;
                       setMovieCoverFile(f);
@@ -1382,7 +1288,7 @@ export default function CreatorStudioPage() {
                   <AspectRatioSelector value={moviePartAspect} onChange={setMoviePartAspect} label="Part Aspect Ratio" />
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-inkMuted">Upload Video (MP4)</label>
-                    <input key={uploads} type="file" accept="video/mp4,video/*"
+                    <input key={uploads} type="file" accept="video/mp4,video/quicktime,video/webm"
                       onChange={(e) => setMoviePartVideoFile(e.target.files?.[0] || null)}
                       className="w-full text-xs text-inkMuted" />
                     <p className="mt-1 text-[11px] text-inkLight">Or paste a direct MP4 URL:</p>
@@ -1449,7 +1355,7 @@ export default function CreatorStudioPage() {
                     <AspectRatioSelector value={shortAspectRatio} onChange={setShortAspectRatio} label="Aspect Ratio" />
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-inkMuted">Upload Short Video</label>
-                      <input key={uploads} type="file" accept="video/mp4,video/*"
+                      <input key={uploads} type="file" accept="video/mp4,video/quicktime,video/webm"
                         onChange={(e) => setShortVideoFile(e.target.files?.[0] || null)}
                         className="w-full text-xs text-inkMuted" />
                       <p className="mt-1 text-[11px] text-inkLight">Or paste a direct MP4 URL:</p>
@@ -1498,7 +1404,7 @@ export default function CreatorStudioPage() {
                     <AspectRatioSelector value={reelSeriesAspect} onChange={setReelSeriesAspect} label="Format" />
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-inkMuted">Cover Thumbnail (optional)</label>
-                      <input type="file" accept="image/*"
+                      <input type="file" accept="image/jpeg,image/png,image/webp"
                         onChange={(e) => {
                           const f = e.target.files?.[0] || null;
                           setReelSeriesCoverFile(f);
@@ -1549,7 +1455,7 @@ export default function CreatorStudioPage() {
                       </div>
                       <div>
                         <label className="mb-1 block text-xs font-semibold text-inkMuted">Upload Video</label>
-                        <input key={uploads} type="file" accept="video/mp4,video/*"
+                        <input key={uploads} type="file" accept="video/mp4,video/quicktime,video/webm"
                           onChange={(e) => setReelInSeriesVideoFile(e.target.files?.[0] || null)}
                           className="w-full text-xs text-inkMuted" />
                         <p className="mt-1 text-[11px] text-inkLight">Or paste a direct MP4 URL:</p>

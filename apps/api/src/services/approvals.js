@@ -1,4 +1,5 @@
 import { ContentReport } from '../models/ContentReport.js';
+import { PromptPack } from '../models/PromptPack.js';
 import { ReelItem } from '../models/ReelItem.js';
 import { Series } from '../models/Series.js';
 import { SiteSettings } from '../models/SiteSettings.js';
@@ -51,6 +52,16 @@ export async function hideIfReported(seriesId) {
   await invalidate('series', 'prompts', 'reels');
   logger.warn({ seriesId: String(seriesId) }, 'series hidden after reports');
   return true;
+}
+
+// A deleted creator can't answer buyers or be paid. People who bought a prompt keep it.
+export async function takeDownCreator(creatorId) {
+  await Promise.all([
+    Series.updateMany({ creatorId }, { $set: { status: 'rejected', rejectionReason: 'Account deleted' } }),
+    PromptPack.updateMany({ creatorId, status: 'active' }, { $set: { status: 'archived' } }),
+    ReelItem.updateMany({ creatorId }, { $set: { status: 'hidden' } }),
+  ]);
+  await invalidate('series', 'prompts', 'reels');
 }
 
 // Runs once, on the first start after automatic approval was added: switches it on for a

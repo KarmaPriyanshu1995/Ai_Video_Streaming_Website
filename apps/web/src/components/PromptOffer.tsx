@@ -35,7 +35,8 @@ export function PromptOffer({
   useEffect(() => {
     // Signed-out visitors already have everything they may see.
     if (token) load().catch(() => {});
-  }, [token, load]);
+    else setPack(initial);
+  }, [token, load, initial]);
 
   const buy = async () => {
     if (!token) {

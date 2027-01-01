@@ -157,6 +157,8 @@ export function createApp() {
 
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
+    // multer: for example two files where one belongs
+    if (err.name === 'MulterError') err.status = 400;
     const expected = err.status && err.status < 500;
     req.log[expected ? 'warn' : 'error']({ err }, 'request failed');
     if (err.code === 'LIMIT_FILE_SIZE') {

@@ -431,7 +431,8 @@ router.post('/offers', async (req, res) => {
     await invalidate('config');
     return res.status(201).json({ offer });
   } catch (err) {
-    return res.status(400).json({ error: err.message || 'Failed to create offer' });
+    if (err?.code === 11000) return res.status(409).json({ error: 'This code already exists.' });
+    return fail(res, err, 'Failed to create offer');
   }
 });
 

@@ -63,7 +63,10 @@ const REASON: Record<Refund['reason'], string> = {
 export function useRefunds(token: string | null) {
   const [refunds, setRefunds] = useState<Refund[]>([]);
   const reload = useCallback(async () => {
-    if (!token) return;
+    if (!token) {
+      setRefunds([]);
+      return;
+    }
     const mine = await apiFetch<{ refunds: Refund[] }>('/api/refunds/mine', { token });
     setRefunds(mine.refunds);
   }, [token]);

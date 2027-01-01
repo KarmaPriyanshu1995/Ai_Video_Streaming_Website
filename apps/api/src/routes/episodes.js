@@ -65,6 +65,14 @@ router.post(
         return res.status(400).json({ error: 'seriesId, episodeNumber, and title are required' });
       }
 
+      const isCount = (n) => Number.isInteger(n) && n >= 1;
+      if (!isCount(Number(episodeNumber)) || !isCount(Number(seasonNumber || 1))) {
+        return res.status(400).json({ error: 'Season and episode must be whole numbers from 1.' });
+      }
+      if (!req.file && videoUrl && !/^https?:\/\//i.test(videoUrl)) {
+        return res.status(400).json({ error: 'Choose a video file or paste a direct video link' });
+      }
+
       const series = await Series.findById(seriesId);
       if (!series) {
         return res.status(404).json({ error: 'Series not found' });

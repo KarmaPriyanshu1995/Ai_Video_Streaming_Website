@@ -55,7 +55,11 @@ export function PromptStore({ initial }: { initial: FirstPage<StorePack> | null 
   const [notice, setNotice] = useState('');
 
   const loadPurchases = useCallback(async () => {
-    if (!token) return;
+    if (!token) {
+      // Signed out: the next person at this screen must not read them.
+      setPurchases([]);
+      return;
+    }
     try {
       const mine = await apiFetch<{ purchases: Purchase[] }>('/api/prompts/my-purchases', {
         token,

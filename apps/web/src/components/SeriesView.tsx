@@ -226,6 +226,7 @@ export function SeriesView({
                     key={activeEp._id}
                     controls
                     autoPlay
+                    playsInline
                     poster={resolveMediaUrl(activeEp.thumbnailUrl || series.coverUrl) || undefined}
                     onError={() => setVideoError(true)}
                     className="h-full w-full bg-black object-contain"
@@ -606,7 +607,7 @@ export function SeriesView({
           token={token}
           adConfig={adConfig}
           onClose={() => setUnlockModalEp(null)}
-          onRequireAuth={() => router.push('/auth')}
+          onRequireAuth={() => router.push(`/auth?redirect=${encodeURIComponent(window.location.pathname)}`)}
           onUnlocked={() => {
             setUnlockModalEp(null);
             loadSeries();
