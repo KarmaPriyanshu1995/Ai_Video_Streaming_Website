@@ -1,4 +1,4 @@
-# StoryLoom Database Schema
+# Cinerasa Database Schema
 
 MongoDB via Mongoose. Dev/test uses `mongodb-memory-server` (auto-spun when `MONGODB_URI` is unset).  
 Production: MongoDB Atlas (`MONGODB_URI` SRV string in env).

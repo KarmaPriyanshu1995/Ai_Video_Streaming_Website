@@ -1,4 +1,4 @@
-# StoryLoom — AI Video Story Webseries Platform (MVP)
+# Cinerasa — AI Video Story Webseries Platform (MVP)
 
 A full-stack MVP platform for **AI-generated video story webseries** featuring:
 - **Public & Creator Website** (`apps/web`, Next.js App Router on `:3000`)

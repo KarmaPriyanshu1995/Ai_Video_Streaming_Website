@@ -213,6 +213,28 @@ async function visit(page, hash) {
   await page.goto(`${ADMIN}/#${hash}`);
   await ready(page);
 }
+/** On phones the search field first has to be opened from its button. */
+async function search(page, text) {
+  const button = page.getByRole('button', { name: 'Search videos' });
+  if (await button.isVisible()) await button.click();
+  await page.getByPlaceholder(/search/i).filter({ visible: true }).fill(text);
+}
+/** Opens the store until it lists the prompt: its first page is kept for up to a minute. */
+async function findInStore(page, wanted) {
+  const until = Date.now() + 75000;
+  for (;;) {
+    await go(page, '/prompts');
+    const more = page.getByRole('button', { name: /more/i });
+    for (let i = 0; i < 20 && !(await wanted.isVisible()) && (await more.isVisible()); i += 1) {
+      const shown = await page.locator('article').count();
+      await more.click();
+      await page.waitForFunction((n) => document.querySelectorAll('article').length > n, shown);
+    }
+    if (await wanted.isVisible()) return;
+    ok(Date.now() < until, 'a new prompt is not in the store');
+    await page.waitForTimeout(3000);
+  }
+}
 const row = (page, text) => page.locator('li, article, tr').filter({ hasText: text }).first();
 
 async function scenario(name, run) {
@@ -276,7 +298,7 @@ const poster = path.join(SHOTS, 'poster.png');
 
 // Pages are kept for up to a minute, so what the store must show is made first.
 const stockMaker = part ? null : await person('creator');
-const stock = stockMaker && [await video(stockMaker), await video(stockMaker, { price: 9900 })];
+const stock = stockMaker && [await video(stockMaker), await video(stockMaker, { price: 9900 }), await video(stockMaker)];
 
 {
   await scenario('every public page opens and fits', async () => {
@@ -312,7 +334,7 @@ const stock = stockMaker && [await video(stockMaker), await video(stockMaker, { 
     await page.getByPlaceholder('••••••••').nth(1).fill(PASSWORD);
     await submit.click();
     await seen(page.getByText('Please accept the Terms'));
-    await page.getByRole('checkbox').check();
+    await page.getByRole('switch').check();
     await submit.click();
     await seen(page.getByText('Check your email'));
     await page.getByPlaceholder('123456').fill('000000');
@@ -362,7 +384,7 @@ const stock = stockMaker && [await video(stockMaker), await video(stockMaker, { 
     await page.getByPlaceholder('Mehta AI Studios').fill(`Naav Films ${size}`);
     await page.getByPlaceholder('you@example.com').fill(maker.email);
     for (const i of [0, 1]) await page.getByPlaceholder('••••••••').nth(i).fill(PASSWORD);
-    await page.getByRole('checkbox').check();
+    await page.getByRole('switch').check();
     await page.locator('form button[type=submit]').click();
     await enterCode(page);
     await seen(page.getByText('Approved Creator'), 'a new creator is not approved by itself');
@@ -372,7 +394,7 @@ const stock = stockMaker && [await video(stockMaker), await video(stockMaker, { 
     await page.getByRole('button', { name: 'Publish & Upload' }).click();
     await fits(page, 'the upload page');
     await page.getByPlaceholder('e.g., Echoes of Varanasi').fill(title);
-    await page.getByPlaceholder('Short story premise...').fill('Ek kaagaz ki naav ka safar');
+    await page.getByPlaceholder('Short story premise…').fill('Ek kaagaz ki naav ka safar');
     await page.locator('input[type=file]').nth(0).setInputFiles(poster);
     await page.getByRole('button', { name: 'Publish Webseries' }).click();
     await seen(page.getByRole('status').filter({ hasText: /./ }), 'no message after publishing a series');
@@ -441,11 +463,11 @@ const stock = stockMaker && [await video(stockMaker), await video(stockMaker, { 
     await page.getByRole('button', { name: 'Publish & Upload' }).click();
     await page.getByRole('button', { name: /^Movie/ }).click();
     await page.getByPlaceholder('e.g., Raat Ki Rani').fill(`Film ${size}`);
-    await page.getByPlaceholder('Short story premise...').fill('Ek raat');
+    await page.getByPlaceholder('Short story premise…').fill('Ek raat');
     await page.getByRole('button', { name: 'Create Movie' }).click();
     await seen(page.getByRole('status').filter({ hasText: /./ }));
     await fits(page, 'the movie form');
-    await page.getByPlaceholder('e.g., Part 1 — The Beginning').fill('Bhaag 1');
+    await page.getByPlaceholder('e.g., Part 1, The Beginning').fill('Bhaag 1');
     await page.locator('input[type=file]').nth(1).setInputFiles(clip);
     await page.getByPlaceholder('Paste the full prompt here').fill(PROMPT);
     await page.getByRole('button', { name: 'Upload Part' }).click();
@@ -461,10 +483,10 @@ const stock = stockMaker && [await video(stockMaker), await video(stockMaker, { 
     await fits(page, 'the reel form');
 
     await page.getByRole('button', { name: /^Reel Series/ }).click();
-    await page.getByPlaceholder('e.g., Midnight Stories — Chapter Reels').fill(`Raatein ${size}`);
+    await page.getByPlaceholder('e.g., Midnight Stories, Chapter Reels').fill(`Raatein ${size}`);
     await page.getByRole('button', { name: 'Create Reel Collection' }).click();
     await seen(page.getByRole('status').filter({ hasText: /collection|series/i }));
-    await page.getByPlaceholder('e.g., Chapter 1 — The Chase').fill('Chapter 1');
+    await page.getByPlaceholder('e.g., Chapter 1, The Chase').fill('Chapter 1');
     await page.locator('input[type=file]').nth(1).setInputFiles(clip);
     await page.getByPlaceholder('Paste the full prompt here').fill(PROMPT);
     await page.getByRole('button', { name: 'Upload Reel to Collection' }).click();
@@ -476,7 +498,7 @@ const stock = stockMaker && [await video(stockMaker), await video(stockMaker, { 
     const who = await person();
     const page = await open();
     await go(page, '/browse');
-    await page.getByRole('searchbox').or(page.getByPlaceholder(/search/i)).first().fill(title);
+    await search(page, title);
     await seen(page.getByRole('link', { name: new RegExp(title) }));
     await page.getByRole('link', { name: new RegExp(title) }).first().click();
     await seen(page.getByRole('heading', { level: 1, name: new RegExp(title) }));
@@ -496,7 +518,7 @@ const stock = stockMaker && [await video(stockMaker), await video(stockMaker, { 
     await page.getByRole('button', { name: 'Watchlist' }).click();
     await seen(page.getByRole('button', { name: 'Saved' }));
     await go(page, '/browse');
-    await page.getByPlaceholder(/search/i).first().fill('zzzz nothing like this');
+    await search(page, 'zzzz nothing like this');
     await seen(page.getByText(/no |nothing/i));
   });
 
@@ -671,18 +693,30 @@ const stock = stockMaker && [await video(stockMaker), await video(stockMaker, { 
     ok(earned.paidMinor === 79920 && earned.availableMinor === 0, 'the paid amount is wrong');
   });
 
+  await scenario('a creator removes a prompt only by holding the button', async () => {
+    const page = await signedIn(stockMaker);
+    const card = page.locator('article').filter({ hasText: stock[2].title });
+    await findInStore(page, card);
+    const button = card.getByRole('button', { name: /Hold to remove/ });
+    await button.click({ delay: 300 });
+    ok(await card.isVisible(), 'a short press already removed the prompt');
+    await button.click({ delay: 1200 });
+    await seen(page.getByText('Removed from the store.'));
+    ok(!(await card.isVisible()), 'the prompt is still in the store');
+  });
+
   await scenario('three reports hide a series, and the admin brings it back', async () => {
     const made = await video(await person('creator'));
     const guest = await open();
-    guest.on('dialog', (d) => d.accept('spam').catch(() => {}));
     await go(guest, `/series/${made.slug}`);
     await guest.getByRole('button', { name: 'Report' }).click();
-    await seen(guest.getByRole('status'));
+    await guest.getByRole('menuitem', { name: 'Spam' }).click();
+    await seen(guest.getByRole('status').or(guest.getByRole('alert').filter({ hasText: /./ })).first());
     for (let i = 0; i < 3; i += 1) {
       const page = await signedIn(await person());
-      page.on('dialog', (d) => d.accept('spam').catch(() => {}));
       await go(page, `/series/${made.slug}`);
       await page.getByRole('button', { name: 'Report' }).click();
+      await page.getByRole('menuitem', { name: 'Spam' }).click();
       await seen(page.getByText('Report submitted'));
       await page.context().close();
     }
@@ -808,30 +842,15 @@ const stock = stockMaker && [await video(stockMaker), await video(stockMaker, { 
     const [one, two] = stock;
     const page = await signedIn(await person());
     const card = page.locator('article').filter({ hasText: one.title });
-    const until = Date.now() + 75000;
-    const findIn = async (wanted) => {
-      for (;;) {
-        await go(page, '/prompts');
-        const more = page.getByRole('button', { name: /more/i });
-        for (let i = 0; i < 20 && !(await wanted.isVisible()) && (await more.isVisible()); i += 1) {
-          const shown = await page.locator('article').count();
-          await more.click();
-          await page.waitForFunction((n) => document.querySelectorAll('article').length > n, shown);
-        }
-        if (await wanted.isVisible()) return;
-        ok(Date.now() < until, 'a new prompt is not in the store');
-        await page.waitForTimeout(3000);
-      }
-    };
-    await findIn(card);
+    await findInStore(page, card);
     await card.getByRole('button', { name: /Buy/ }).click();
     await seen(page.getByText('Unlocked! Your prompt is below.'));
     await seen(page.getByText(PROMPT));
     await fits(page, 'My prompts');
     const other = page.locator('article').filter({ hasText: two.title });
-    await findIn(other);
+    await findInStore(page, other);
     await other.getByRole('link').first().click();
-    await page.getByRole('button', { name: /Buy this prompt • ₹99/ }).click();
+    await page.getByRole('button', { name: /Buy this prompt for ₹99/ }).click();
     await seen(page.getByText(PROMPT));
     await fits(page, 'a prompt page');
     await page.getByRole('button', { name: 'Sign out' }).click();

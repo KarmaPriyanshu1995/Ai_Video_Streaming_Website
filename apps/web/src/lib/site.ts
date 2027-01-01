@@ -2,7 +2,7 @@
  * The brand name, in one place. To rename the site, set NEXT_PUBLIC_SITE_NAME on the
  * website's host and redeploy, or change the word here.
  */
-export const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME || 'StoryLoom';
+export const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME || 'Cinerasa';
 
 export const SITE_DESCRIPTION =
   'Watch original AI videos and get the exact prompts that made them. Creators upload their videos and earn from every prompt they sell.';

@@ -49,7 +49,7 @@ export function OnboardingOverlay() {
     <Modal visible={visible} animationType="fade" transparent={false}>
       <View style={styles.container}>
         <View style={styles.topRow}>
-          <Text style={styles.brand}>StoryLoom</Text>
+          <Text style={styles.brand}>Cinerasa</Text>
           <Pressable onPress={finish} style={styles.skipBtn}>
             <Text style={styles.skipText}>Skip</Text>
           </Pressable>

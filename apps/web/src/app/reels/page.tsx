@@ -3,15 +3,17 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Film, Gift, Heart, MessageCircle, Play, Share2, Sparkles } from 'lucide-react';
+import { Heart, MessageCircle, Share2 } from 'lucide-react';
 import { apiFetch, resolveMediaUrl } from '@/lib/api';
+import { PromptText } from '@/components/PromptText';
 import { RefundNote } from '@/components/Refunds';
 import { buyPromptPack } from '@/lib/razorpay';
 import { usePagedList } from '@/lib/hooks';
 import { useAuth } from '@/context/AuthContext';
 import { EmptyState, LoadError, LoadMoreButton } from '@/components/EmptyState';
+import { failed, Notice, NoticeValue } from '@/components/motion/Notice';
+import { NumberMorph } from '@/components/motion/NumberMorph';
 import { LoadingRegion, Skeleton } from '@/components/Skeleton';
-import { SITE_NAME } from '@/lib/site';
 
 interface ReelPromptPack {
   _id: string;
@@ -46,7 +48,7 @@ export default function ReelsPage() {
   const feed = usePagedList<ReelItem>('/api/reels?limit=8', 'reels', token);
   const { items: reels, setItems: setReels } = feed;
   const [viewerPoints, setViewerPoints] = useState<number>(0);
-  const [toast, setToast] = useState('');
+  const [toast, setToast] = useState<NoticeValue | null>(null);
   const [commentReelId, setCommentReelId] = useState<string | null>(null);
   const [commentText, setCommentText] = useState('');
   const [openPromptReelId, setOpenPromptReelId] = useState<string | null>(null);
@@ -62,7 +64,7 @@ export default function ReelsPage() {
 
   const handleEngage = async (reel: ReelItem, action: 'like' | 'share' | 'comment', text = '') => {
     if (!token) {
-      setToast('Sign in to claim Viewer Points & save your progress!');
+      setToast({ tone: 'success', text: 'Sign in to claim Viewer Points & save your progress!' });
       router.push('/auth?redirect=/reels');
       return;
     }
@@ -120,9 +122,9 @@ export default function ReelsPage() {
       }
 
       if (res.pointsAwarded > 0) {
-        setToast(`+${res.pointsAwarded} Viewer Points earned! (${res.viewerPoints} pts total)`);
+        setToast({ tone: 'success', text: `+${res.pointsAwarded} Viewer Points earned! (${res.viewerPoints} pts total)` });
       } else if (res.alreadyEngaged) {
-        setToast('Already engaged on this Reel.');
+        setToast({ tone: 'success', text: 'Already engaged on this Reel.' });
       }
       if (action === 'comment') {
         setCommentReelId(null);
@@ -130,72 +132,58 @@ export default function ReelsPage() {
       }
     } catch (err) {
       change(-1);
-      setToast(err instanceof Error ? err.message : 'Engagement failed');
+      setToast(failed(err, 'Engagement failed'));
     }
   };
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6">
-      {/* Top Rewards Bar */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stoneBorder bg-white px-4 py-3">
+    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-8 sm:pb-28 sm:pt-14">
+      <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-serif text-xl font-semibold text-ink">{SITE_NAME} Reels</h1>
-          <p className="text-xs text-inkMuted">
-            Watch trailers, earn points on likes/shares/comments, unlock Scratch Cards!
+          <h1 className="text-4xl sm:text-5xl">Reels</h1>
+          <p className="mt-2 max-w-[46ch] text-lg text-inkMuted">
+            Short AI videos. Like, share or comment to earn points for scratch cards.
           </p>
         </div>
-        <Link
-          href="/rewards"
-          className="inline-flex items-center gap-1.5 rounded-xl bg-sand px-3.5 py-2 text-xs font-semibold text-ink hover:border-terracotta border border-stoneBorder"
-        >
-          <Gift className="h-3.5 w-3.5 text-terracotta" />
-          <span>{user ? `${viewerPoints} pts • Scratch Cards` : 'Rewards & Scratch Cards'}</span>
+        <Link href="/rewards" className="btn btn-line">
+          {user && <NumberMorph value={`${viewerPoints} pts`} />}
+          <span>{user ? 'Scratch cards' : 'See the rewards'}</span>
         </Link>
       </div>
 
-      {toast && (
-        <div className="mb-4 flex items-center justify-between rounded-xl border border-petrol/25 bg-white px-4 py-2.5 text-xs font-semibold text-petrol">
-          <span>{toast}</span>
-          <button onClick={() => setToast('')} className="text-inkMuted">
-            Dismiss
-          </button>
-        </div>
-      )}
+      <Notice value={toast} className="mb-4" />
 
       {feed.error ? (
         <LoadError message={feed.error} onRetry={feed.reload} />
       ) : authLoading || feed.loading ? (
-        <LoadingRegion label="Loading reels" className="space-y-6">
+        <LoadingRegion label="Loading reels" className="space-y-20">
           {[1, 2].map((n) => (
-            <div key={n} className="overflow-hidden rounded-3xl border border-stoneBorder bg-white">
-              <Skeleton className="h-[540px] rounded-none" />
-              <div className="p-5">
-                <Skeleton className="h-6 w-2/3" />
+            <div key={n} className="grid gap-8 md:grid-cols-2">
+              <Skeleton className="aspect-[9/16] max-h-[680px] w-full" />
+              <div>
+                <Skeleton className="h-8 w-2/3" />
                 <Skeleton className="mt-3 h-4 w-full" />
-                <Skeleton className="mt-5 h-8 w-3/4" />
+                <Skeleton className="mt-5 h-11 w-3/4" />
               </div>
             </div>
           ))}
         </LoadingRegion>
       ) : reels.length === 0 ? (
         <EmptyState
-          icon={Film}
           title="No reels yet"
           text="Short trailers will show up here as creators publish them."
           action={{ label: 'Browse webseries', href: '/browse' }}
         />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-20">
           {reels.map((reel, index) => (
-            <article
-              key={reel._id}
-              className="overflow-hidden rounded-3xl border border-stoneBorder bg-white shadow-xs"
-            >
-              <div className="relative h-[540px] w-full bg-black">
+            <article key={reel._id} className="grid gap-x-10 gap-y-5 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+              <div className="aspect-[9/16] max-h-[680px] w-full overflow-hidden rounded-lg bg-black">
                 <video
                   src={resolveMediaUrl(reel.videoUrl)}
                   poster={resolveMediaUrl(reel.posterUrl || reel.seriesId?.coverUrl) || undefined}
                   preload={index === 0 ? 'metadata' : 'none'}
+                  aria-label={reel.title}
                   controls
                   playsInline
                   loop
@@ -203,90 +191,74 @@ export default function ReelsPage() {
                 />
               </div>
 
-              <div className="p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-sand px-2.5 py-0.5 text-[11px] font-semibold text-terracotta">
-                    <Sparkles className="h-3 w-3" />
-                    {reel.seriesId?.genre || 'AI Original'} •{' '}
-                    {reel.creatorId?.creatorChannelName || reel.creatorId?.name}
-                  </span>
+              <div className="self-end">
+                <h2 className="text-3xl sm:text-4xl">{reel.title}</h2>
+                <p className="mt-2 text-base text-inkMuted">
+                  {reel.creatorId?.creatorChannelName || reel.creatorId?.name}
+                  {reel.seriesId?.genre && `, ${reel.seriesId.genre}`}
+                </p>
+                <p className="mt-3 text-base">{reel.caption}</p>
+                {reel.seriesId?.slug && (
+                  <Link href={`/series/${reel.seriesId.slug}`} className="link mt-2 inline-flex min-h-11 items-center">
+                    Watch the full video
+                  </Link>
+                )}
 
-                  {reel.seriesId?.slug && (
-                    <Link
-                      href={`/series/${reel.seriesId.slug}`}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-terracotta px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-terracottaHover"
-                    >
-                      <Play className="h-3.5 w-3.5" />
-                      <span>Watch Full Ep 1 Free</span>
-                    </Link>
-                  )}
-                </div>
-
-                <h2 className="mt-2.5 font-serif text-xl font-semibold text-ink">{reel.title}</h2>
-                <p className="mt-1 text-sm text-inkMuted">{reel.caption}</p>
-
-                {/* Engagement Actions (+Viewer Points) */}
-                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-stoneBorder pt-3.5">
+                <div className="mt-4 flex flex-wrap items-center gap-x-6 border-y border-stoneBorder py-1">
                   <button
+                    type="button"
+                    aria-pressed={Boolean(reel.likedByMe)}
                     onClick={() => handleEngage(reel, 'like')}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
-                      reel.likedByMe
-                        ? 'border-terracotta bg-terracotta/10 text-terracotta'
-                        : 'border-stoneBorder bg-alabaster text-ink hover:bg-sand'
+                    className={`inline-flex min-h-11 items-center gap-2 text-base font-semibold transition-colors hover:text-accent ${
+                      reel.likedByMe ? 'text-accent' : ''
                     }`}
                   >
-                    <Heart className="h-3.5 w-3.5" />
-                    <span>{reel.likesCount} • Like (+2 pts)</span>
+                    <Heart className={`h-5 w-5 ${reel.likedByMe ? 'fill-current' : ''}`} aria-hidden />
+                    <span>Like</span>
+                    <NumberMorph value={reel.likesCount} />
                   </button>
-
                   <button
-                    onClick={() =>
-                      setCommentReelId((prev) => (prev === reel._id ? null : reel._id))
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-stoneBorder bg-alabaster px-3 py-1.5 text-xs font-semibold text-ink hover:bg-sand"
+                    type="button"
+                    aria-expanded={commentReelId === reel._id}
+                    onClick={() => setCommentReelId((prev) => (prev === reel._id ? null : reel._id))}
+                    className="inline-flex min-h-11 items-center gap-2 text-base font-semibold transition-colors hover:text-accent"
                   >
-                    <MessageCircle className="h-3.5 w-3.5 text-petrol" />
-                    <span>{reel.commentsCount} • Comment (+10 pts)</span>
+                    <MessageCircle className="h-5 w-5" aria-hidden />
+                    <span>Comment</span>
+                    <NumberMorph value={reel.commentsCount} />
                   </button>
-
                   <button
+                    type="button"
                     onClick={() => handleEngage(reel, 'share')}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-stoneBorder bg-alabaster px-3 py-1.5 text-xs font-semibold text-ink hover:bg-sand"
+                    className="inline-flex min-h-11 items-center gap-2 text-base font-semibold transition-colors hover:text-accent"
                   >
-                    <Share2 className="h-3.5 w-3.5 text-terracotta" />
-                    <span>{reel.sharesCount} • Share (+5 pts)</span>
+                    <Share2 className="h-5 w-5" aria-hidden />
+                    <span>Share</span>
+                    <NumberMorph value={reel.sharesCount} />
                   </button>
+                </div>
 
                   {reel.promptPack && (
                     <button
                       onClick={() =>
                         setOpenPromptReelId((prev) => (prev === reel._id ? null : reel._id))
                       }
-                      className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-petrol/30 bg-petrol/5 px-3 py-1.5 text-xs font-semibold text-petrol hover:bg-petrol/10"
+                      className="btn btn-line px-4 text-sm ml-auto"
                     >
-                      <Sparkles className="h-3.5 w-3.5" />
                       <span>
                         {reel.promptPack.unlocked
                           ? 'View Director’s Prompt'
                           : reel.promptPack.priceMinor === 0
-                            ? 'Director’s Prompt • Free'
-                            : `Director’s Prompt • ₹${(reel.promptPack.priceMinor / 100).toFixed(0)}`}
+                            ? 'Director’s Prompt, free'
+                            : `Director’s Prompt, ₹${(reel.promptPack.priceMinor / 100).toFixed(0)}`}
                       </span>
                     </button>
                   )}
-                </div>
 
                 {openPromptReelId === reel._id && reel.promptPack && (
-                  <div className="mt-3 rounded-2xl border border-stoneBorder bg-alabaster p-4 text-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-petrol">
-                          Director’s Prompt Notes
-                        </span>
-                        <h3 className="font-serif text-base font-semibold text-ink">
-                          {reel.promptPack.title}
-                        </h3>
-                      </div>
+                  <div className="mt-5 border-t-2 border-ink pt-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <h3 className="text-2xl">{reel.promptPack.title}</h3>
                       {!reel.promptPack.unlocked && (
                         <button
                           disabled={buyingPromptId === reel.promptPack._id}
@@ -319,52 +291,43 @@ export default function ReelsPage() {
                                   ),
                                 );
                               }
-                              setToast('Director’s Prompt unlocked! You can copy it below.');
+                              setToast({ tone: 'success', text: 'The prompt is yours. You can copy it below.' });
                             } catch (err) {
-                              setToast(err instanceof Error ? err.message : 'Purchase failed');
+                              setToast(failed(err, 'Purchase failed'));
                             } finally {
                               setBuyingPromptId(null);
                             }
                           }}
-                          className="rounded-xl bg-petrol px-3.5 py-2 text-xs font-semibold text-white hover:bg-petrol/90 disabled:opacity-60"
+                          className="rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-white hover:bg-ink/85 disabled:opacity-60"
                         >
                           {buyingPromptId === reel.promptPack._id
-                            ? 'Unlocking...'
+                            ? 'Unlocking…'
                             : reel.promptPack.priceMinor === 0
-                              ? 'Unlock Free'
-                              : `Buy Prompt • ₹${(reel.promptPack.priceMinor / 100).toFixed(0)}`}
+                              ? 'Get it free'
+                              : `Buy prompt for ₹${(reel.promptPack.priceMinor / 100).toFixed(0)}`}
                         </button>
                       )}
                     </div>
-                    <p className="mt-1.5 text-inkMuted">{reel.promptPack.previewText}</p>
+                    {!reel.promptPack.unlocked && <p className="script mt-3 text-inkMuted">{reel.promptPack.previewText}</p>}
                     {!reel.promptPack.unlocked && reel.promptPack.priceMinor > 0 && (
                       <RefundNote className="mt-2" />
                     )}
-                    {reel.promptPack.unlocked && reel.promptPack.fullPromptText && (
-                      <div className="mt-3 rounded-xl border border-stoneBorder bg-white p-3 font-mono text-[11px] text-ink">
-                        {reel.promptPack.fullPromptText}
-                        {reel.promptPack.characterSeed ? (
-                          <p className="mt-2 font-sans text-inkMuted">
-                            <strong>Seed:</strong> {reel.promptPack.characterSeed}
-                          </p>
-                        ) : null}
-                      </div>
-                    )}
+                    {reel.promptPack.unlocked && <PromptText prompt={reel.promptPack} />}
                   </div>
                 )}
 
                 {commentReelId === reel._id && (
-                  <div className="mt-3 flex gap-2">
+                  <div className="mt-4 flex gap-2">
                     <input
                       value={commentText}
                       onChange={(e) => setCommentText(e.target.value)}
                       aria-label="Comment"
-                      placeholder="Write a genuine comment (min 15 chars) for +10 pts..."
-                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-xs text-ink"
+                      placeholder="What did you like? (15 letters or more)"
+                      className="field"
                     />
                     <button
                       onClick={() => handleEngage(reel, 'comment', commentText)}
-                      className="shrink-0 rounded-xl bg-petrol px-4 py-2 text-xs font-semibold text-white"
+                      className="btn px-4 text-sm shrink-0"
                     >
                       Post
                     </button>

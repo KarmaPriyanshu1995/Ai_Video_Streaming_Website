@@ -19,7 +19,7 @@ const AFFILIATE_FALLBACKS = [
     foilTheme: 'petrol',
   },
   {
-    brandName: 'StoryLoom Partner Store',
+    brandName: 'Cinerasa Partner Store',
     rewardTitle: '15% Off Weekend Delivery',
     couponCode: 'LOOM15',
     redemptionUrl: 'https://storyloom.in/offers',
@@ -139,7 +139,7 @@ router.post('/scratch-cards/redeem', requireAuth, idempotent, async (req, res) =
         userId: req.user._id,
         costPts: SCRATCH_CARD_COST_PTS,
         sourceTier: 'house_reward',
-        brandName: 'StoryLoom Originals',
+        brandName: 'Cinerasa Originals',
         foilTheme: 'sand',
         status: 'unscratched',
         rewardType: 'promo_coins',

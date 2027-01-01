@@ -15,6 +15,7 @@ import { PromptPack } from '../src/models/PromptPack.js';
 import { PromptPurchase } from '../src/models/PromptPurchase.js';
 import { Refund } from '../src/models/Refund.js';
 import { Series } from '../src/models/Series.js';
+import { PolicyDocument } from '../src/models/PolicyDocument.js';
 import { SiteSettings } from '../src/models/SiteSettings.js';
 import { User } from '../src/models/User.js';
 import { promptProblem } from '../src/promptPacks.js';
@@ -189,6 +190,25 @@ test('a site with old settings is switched on once, and an admin can switch it o
   await ensureSiteDefaults();
   assert.equal((await SiteSettings.findOne().lean()).autoApproveCreators, false);
   await SiteSettings.updateOne({}, { $set: { autoApproveCreators: true, autoApproveSeries: true } });
+});
+
+test('stored texts get the new brand name once, and an admin can write the old one later', async () => {
+  const old = 'StoryLoom respects you. Write to support@storyloom.in.';
+  await PolicyDocument.updateOne({ slug: 'privacy' }, { $set: { contentMarkdown: old, version: 3 } });
+  await SiteSettings.updateOne(
+    {},
+    { $set: { brandInTexts: '', faqs: [{ question: 'Is StoryLoom free?', answer: 'Yes' }] } }
+  );
+  await ensureSiteDefaults();
+  const policy = await PolicyDocument.findOne({ slug: 'privacy' }).lean();
+  assert.equal(policy.contentMarkdown, 'Cinerasa respects you. Write to support@storyloom.in.');
+  assert.equal(policy.version, 4);
+  assert.equal(policy.history[0].contentMarkdown, old);
+  assert.equal((await SiteSettings.findOne().lean()).faqs[0].question, 'Is Cinerasa free?');
+
+  await PolicyDocument.updateOne({ slug: 'privacy' }, { $set: { contentMarkdown: 'Once StoryLoom' } });
+  await ensureSiteDefaults();
+  assert.equal((await PolicyDocument.findOne({ slug: 'privacy' }).lean()).contentMarkdown, 'Once StoryLoom');
 });
 
 test('three different viewers reporting a series hide it, and an admin can bring it back', async () => {

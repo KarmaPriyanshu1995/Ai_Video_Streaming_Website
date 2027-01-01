@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import nodemailer from 'nodemailer';
+import { SITE_NAME } from '@/lib/site';
 
 // Sends the API's emails over SMTP, which Railway blocks and Vercel allows. Only the API can
 // use it: every request carries a signature made with a key that only the API holds.
@@ -111,7 +112,7 @@ export async function POST(req: Request) {
     disableUrlAccess: true,
   });
   try {
-    await transport.sendMail({ from: { name: 'StoryLoom', address: auth.user }, to, subject, text });
+    await transport.sendMail({ from: { name: SITE_NAME, address: auth.user }, to, subject, text });
     return Response.json({ ok: true });
   } catch (err) {
     const { code, responseCode } = err as { code?: string; responseCode?: number };

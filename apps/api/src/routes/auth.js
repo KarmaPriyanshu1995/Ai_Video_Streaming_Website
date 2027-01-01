@@ -61,8 +61,8 @@ async function sendSignupCode(email, code) {
   if (isTestSignup(email) || !(await isEmailConfigured())) return;
   await enqueue('email.send', {
     to: email,
-    subject: `${code} is your StoryLoom sign-up code`,
-    text: `Your StoryLoom sign-up code is ${code}. It works for 10 minutes.\n\nIf you didn't try to sign up, ignore this email. No account will be made.`,
+    subject: `${code} is your Cinerasa sign-up code`,
+    text: `Your Cinerasa sign-up code is ${code}. It works for 10 minutes.\n\nIf you didn't try to sign up, ignore this email. No account will be made.`,
   });
 }
 

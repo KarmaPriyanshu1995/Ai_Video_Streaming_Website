@@ -38,6 +38,8 @@ const siteSettingsSchema = new mongoose.Schema(
       type: String,
       default: 'Free series hosting • Real-time views & ad-unlock analytics • Built for independent AI filmmakers.',
     },
+    // The brand name last written into the stored texts. See services/brand.js.
+    brandInTexts: { type: String, default: '' },
     faqs: { type: [faqSchema], default: [] },
   },
   { timestamps: true }
