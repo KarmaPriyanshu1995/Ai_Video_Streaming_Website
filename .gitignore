@@ -28,3 +28,6 @@ apps/api/uploads/ads/*
 .DS_Store
 *.log
 npm-debug.log*
+
+# Hallmark skill working files
+.hallmark/
