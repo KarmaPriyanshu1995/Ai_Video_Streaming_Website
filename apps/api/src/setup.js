@@ -5,6 +5,7 @@ import { User } from './models/User.js';
 import { AdConfig } from './models/AdConfig.js';
 import { SiteSettings } from './models/SiteSettings.js';
 import { turnOnAutoApproval } from './services/approvals.js';
+import { renameBrandInTexts } from './services/brand.js';
 import { PolicyDocument } from './models/PolicyDocument.js';
 
 export const DEMO_PASSWORD = 'Demo@1234';
@@ -22,6 +23,7 @@ export async function ensureSiteDefaults() {
   await Promise.all([AdConfig.init(), SiteSettings.init(), PolicyDocument.init()]);
   await createSiteDefaults();
   await turnOnAutoApproval();
+  await renameBrandInTexts();
 }
 
 // Safe when two instances start together: the second one finds the first one's document.
@@ -57,7 +59,7 @@ async function createSiteDefaults() {
       minPayoutUsd: 50,
       faqs: [
         {
-          question: 'Is StoryLoom free to watch?',
+          question: 'Is Cinerasa free to watch?',
           answer: 'Yes! Pilot episodes are always free, and you can unlock subsequent chapters by watching a short sponsored ad or using your Daily Free Pass.',
         },
         {
@@ -74,14 +76,14 @@ async function createSiteDefaults() {
         slug: 'privacy',
         title: 'Privacy Policy (DPDP Act & GDPR)',
         contentMarkdown:
-          '# Privacy Policy\n\nStoryLoom respects your privacy under India’s **Digital Personal Data Protection (DPDP) Act** and GDPR.\n\n## Data We Collect\n- Account details (name, email, role)\n- Watch & unlock history to grant episode access\n- AdSense / AdMob ad-completion signals\n\n## Children & Minor Safety\nStoryLoom does not perform behavioral tracking or serve targeted ads to users under 18.\n\n## Retention & Deletion\nData is retained only while your account is active. You may export or delete your account anytime in-app or by emailing `support@storyloom.in`.\n\n## Grievance Officer (India DPDP Act)\nGrievance Officer: **StoryLoom Compliance Team** — `grievance@storyloom.in`',
+          '# Privacy Policy\n\nCinerasa respects your privacy under India’s **Digital Personal Data Protection (DPDP) Act** and GDPR.\n\n## Data We Collect\n- Account details (name, email, role)\n- Watch & unlock history to grant episode access\n- AdSense / AdMob ad-completion signals\n\n## Children & Minor Safety\nCinerasa does not perform behavioral tracking or serve targeted ads to users under 18.\n\n## Retention & Deletion\nData is retained only while your account is active. You may export or delete your account anytime in-app or by emailing `support@storyloom.in`.\n\n## Grievance Officer (India DPDP Act)\nGrievance Officer: **Cinerasa Compliance Team** — `grievance@storyloom.in`',
         version: 1,
       },
       {
         slug: 'terms',
         title: 'Terms & Conditions',
         contentMarkdown:
-          '# Terms & Conditions\n\nBy using StoryLoom, viewers and creators agree to publish only original or properly licensed AI-generated video stories and respect community moderation guidelines.',
+          '# Terms & Conditions\n\nBy using Cinerasa, viewers and creators agree to publish only original or properly licensed AI-generated video stories and respect community moderation guidelines.',
         version: 1,
       },
       {
@@ -95,7 +97,7 @@ async function createSiteDefaults() {
         slug: 'cookies-refund',
         title: 'Cookie & Refund Policy',
         contentMarkdown:
-          '# Cookie & Refund Policy\n\nStoryLoom uses essential session storage and Google AdSense cookies where enabled. MVP episode unlocks are free via ads and daily passes.',
+          '# Cookie & Refund Policy\n\nCinerasa uses essential session storage and Google AdSense cookies where enabled. MVP episode unlocks are free via ads and daily passes.',
         version: 1,
       },
     ];

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "StoryLoom",
+    "name": "Cinerasa",
     "slug": "storyloom-ai-webseries",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -12,7 +12,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "in.storyloom.app",
       "infoPlist": {
-        "NSUserTrackingUsageDescription": "StoryLoom uses tracking permission to show relevant creator-supporting ads via Google AdMob."
+        "NSUserTrackingUsageDescription": "Cinerasa uses tracking permission to show relevant creator-supporting ads via Google AdMob."
       }
     },
     "android": {

@@ -40,7 +40,7 @@ function BrandedSplash({ onFinish }: { onFinish: () => void }) {
         <View style={splashStyles.iconCircle}>
           <Ionicons name="film" size={32} color="#FFFFFF" />
         </View>
-        <Text style={splashStyles.title}>StoryLoom</Text>
+        <Text style={splashStyles.title}>Cinerasa</Text>
         <Text style={splashStyles.subtitle}>Serialized AI Cinema</Text>
       </Animated.View>
     </Animated.View>
@@ -97,7 +97,7 @@ function Tabs() {
         },
       })}
     >
-      <Tab.Screen name="Browse" component={HomeScreen} options={{ title: 'StoryLoom' }} />
+      <Tab.Screen name="Browse" component={HomeScreen} options={{ title: 'Cinerasa' }} />
       <Tab.Screen name="Reels" component={ReelsScreen} options={{ headerShown: false }} />
       {isCreator && (
         <Tab.Screen name="Creator" component={CreatorScreen} options={{ title: 'Creator Studio' }} />

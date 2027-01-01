@@ -1,4 +1,5 @@
 import { ImageResponse } from 'next/og';
+import { MARK } from '@/components/brand/Mark';
 import { SITE_NAME } from '@/lib/site';
 
 export const alt = SITE_NAME;
@@ -15,15 +16,27 @@ export default function OpenGraphImage() {
           height: '100%',
           display: 'flex',
           flexDirection: 'column',
-          justifyContent: 'center',
-          padding: 90,
-          background: '#FAF8F5',
-          borderLeft: '28px solid #C84B31',
-          color: '#1C1917',
+          justifyContent: 'flex-end',
+          padding: 80,
+          background: '#FFFFFF',
+          color: '#111215',
         }}
       >
-        <div style={{ fontSize: 110, fontWeight: 700 }}>{SITE_NAME}</div>
-        <div style={{ marginTop: 24, fontSize: 46, color: '#57534E' }}>
+        {MARK.map(([x, h]) => (
+          <div
+            key={x}
+            style={{
+              position: 'absolute',
+              left: 700 + x * 20,
+              top: 250 - h * 15,
+              width: 30,
+              height: h * 30,
+              background: '#C4361B',
+            }}
+          />
+        ))}
+        <div style={{ fontSize: 120, fontWeight: 700 }}>{SITE_NAME}</div>
+        <div style={{ marginTop: 16, fontSize: 46, color: '#4A4A52' }}>
           Watch AI videos. Buy and sell the prompts behind them.
         </div>
       </div>

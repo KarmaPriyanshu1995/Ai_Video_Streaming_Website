@@ -27,7 +27,7 @@ export function AdSenseBanner({
   if (client && slotId) {
     return (
       <div className="my-6 min-h-[152px] overflow-hidden rounded-xl sm:min-h-[122px] border border-stoneBorder bg-white p-3 text-center">
-        <p className="mb-1 text-[10px] font-medium uppercase tracking-wider text-inkLight">
+        <p className="mb-1 text-xs font-medium text-inkLight">
           Advertisement
         </p>
         <ins

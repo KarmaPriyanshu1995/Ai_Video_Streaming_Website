@@ -1,77 +1,110 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { Pause, Play } from 'lucide-react';
+import { Threads } from '@/components/brand/Threads';
 import { CopyButton } from '@/components/CopyButton';
-import { FREE_PROMPTS, WALL } from './samples';
+import { FREE_PROMPTS } from './samples';
 
-const SAMPLE = FREE_PROMPTS[1];
-
-/** What the site is for, in one screen, over a wall of our own posters. */
+/** What the site is for, shown rather than told: a scene playing, with its prompt on top. */
 export function Hero({ sellHref }: { sellHref: string }) {
   return (
-    <section className="relative isolate overflow-hidden bg-ink text-white">
-      <div
-        aria-hidden
-        className="absolute inset-y-0 right-0 -z-10 grid w-full grid-cols-4 gap-2 opacity-80 sm:gap-3 md:w-[62%] md:opacity-100"
-      >
-        {WALL.map((column, i) => (
-          <div key={i} className={`flex flex-col gap-2 sm:gap-3 ${i % 2 ? '-mt-28' : '-mt-8'}`}>
-            {column.map((name) => (
-              <img
-                key={name}
-                src={`/home/poster-${name}.webp`}
-                alt=""
-                width={400}
-                height={600}
-                decoding="async"
-                className="h-auto w-full rounded-md"
-              />
-            ))}
-          </div>
-        ))}
-      </div>
-      <div
-        aria-hidden
-        className="absolute inset-0 -z-10 bg-gradient-to-t from-ink from-50% via-ink/75 via-70% to-ink/10 md:bg-gradient-to-r md:from-ink md:from-40% md:via-ink/50 md:via-60% md:to-transparent"
-      />
-      <div className="mx-auto flex min-h-[560px] max-w-6xl flex-col justify-end px-4 pb-12 pt-52 sm:px-6 md:min-h-[600px] md:justify-center md:py-20">
-        <h1 className="max-w-[13ch] text-[40px] font-extrabold leading-[1.08] tracking-tight sm:text-6xl sm:leading-[1.05]">
-          Watch AI videos. Buy the prompts behind them.
-        </h1>
-        <p className="mt-5 max-w-md text-base leading-relaxed text-white/80 sm:text-lg">
-          Found a video you like? Get the exact prompt that made it. Made one yourself? Sell its
-          prompt and keep 80%.
-        </p>
-        <div className="mt-8 flex flex-wrap gap-3">
-          <Link
-            href="/prompts"
-            className="rounded-lg bg-terracotta px-5 py-3.5 text-base sm:px-6 font-semibold text-white transition-colors hover:bg-terracottaHover"
-          >
-            Explore prompts
-          </Link>
-          <Link
-            href={sellHref}
-            className="rounded-lg bg-white/15 px-5 py-3.5 text-base sm:px-6 font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/25"
-          >
-            Sell your prompt
-          </Link>
-        </div>
-        <p className="mt-5 text-sm text-white/70">First episodes are free. No subscription.</p>
-      </div>
-      <div className="absolute bottom-10 right-[max(24px,calc(50vw-552px))] hidden w-[340px] rounded-xl bg-white p-4 text-ink shadow-2xl lg:block">
-        <div className="flex items-center gap-3">
-          <img src={SAMPLE.image} alt="" width={800} height={500} className="h-14 w-[88px] rounded-md object-cover" />
-          <div>
-            <p className="font-semibold leading-snug">{SAMPLE.title}</p>
-            <p className="text-sm font-semibold text-petrol">Free prompt</p>
+    <section className="relative isolate overflow-hidden">
+      <Threads className="absolute inset-0 -z-10 h-full w-full text-ink/[0.07]" />
+      <div className="wrap grid gap-x-8 gap-y-12 pb-16 pt-12 sm:pt-16 lg:grid-cols-12 lg:items-center lg:pb-20 lg:pt-10">
+        <div className="lg:col-span-7">
+          <h1 className="text-[clamp(56px,16vw,76px)] leading-[0.92] tracking-[-0.02em] lg:text-[clamp(84px,8.6vw,124px)]">
+            Watch the video.
+            <br />
+            Buy its <span className="text-accent">prompt.</span>
+          </h1>
+          <p className="mt-6 max-w-[34ch] text-lg text-inkMuted sm:text-xl">
+            Like an AI video? Get the exact words that made it. Made one yourself? Sell its prompt and keep 80%.
+          </p>
+          <div className="mt-8 flex flex-wrap gap-2 sm:gap-3">
+            <Link href="/prompts" className="btn btn-accent py-3 sm:px-6 sm:text-lg">
+              Find a prompt
+            </Link>
+            <Link href={sellHref} className="btn btn-line bg-white py-3 sm:px-6 sm:text-lg hover:bg-white">
+              Sell your prompt
+            </Link>
           </div>
         </div>
-        <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-inkMuted">{SAMPLE.text}</p>
-        <CopyButton
-          text={SAMPLE.text}
-          label="Copy prompt"
-          done="Copied"
-          className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-ink px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-ink/85"
-        />
+        <Scene />
       </div>
     </section>
+  );
+}
+
+function Scene() {
+  const [chosen, setChosen] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const video = useRef<HTMLVideoElement>(null);
+  const scene = FREE_PROMPTS[chosen];
+
+  // Started here and not with autoplay, so it stays a still picture when less motion is asked for.
+  useEffect(() => {
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) video.current!.play().catch(() => {});
+  }, [chosen]);
+
+  return (
+    <div className="lg:col-span-5">
+      <div className="relative sm:pl-28 lg:pl-24">
+        <video
+          key={scene.clip}
+          ref={video}
+          src={`/home/clip-${scene.clip}.mp4`}
+          poster={`/home/clip-${scene.clip}.webp`}
+          aria-label={scene.alt}
+          muted
+          loop
+          playsInline
+          preload="none"
+          width={720}
+          height={900}
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          className="aspect-[4/5] max-h-[620px] w-full rounded-lg bg-ink object-cover"
+        />
+        <button
+          type="button"
+          onClick={() => (playing ? video.current!.pause() : video.current!.play().catch(() => {}))}
+          aria-label={playing ? 'Pause the scene' : 'Play the scene'}
+          className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-lg bg-ink/70 text-white transition-colors hover:bg-ink focus-visible:outline-white"
+        >
+          {playing ? (
+            <Pause className="h-4 w-4 fill-current" aria-hidden />
+          ) : (
+            <Play className="h-4 w-4 fill-current" aria-hidden />
+          )}
+        </button>
+        <div className="relative mx-3 -mt-16 border-t-2 border-ink bg-white p-4 sm:absolute sm:bottom-8 sm:left-0 sm:mx-0 sm:mt-0 sm:w-[300px] sm:p-5">
+          <p className="script line-clamp-6">{scene.text}</p>
+          <CopyButton
+            text={scene.text}
+            label="Copy this prompt, free"
+            done="Copied"
+            className="btn btn-line mt-4 w-full"
+          />
+        </div>
+      </div>
+      <div className="mt-4 sm:pl-28 lg:pl-24">
+        <div role="group" aria-label="Choose a scene" className="flex gap-5 border-b border-stoneBorder">
+          {FREE_PROMPTS.map(({ title }, i) => (
+            <button
+              key={title}
+              type="button"
+              aria-pressed={i === chosen}
+              onClick={() => setChosen(i)}
+              className="tab text-sm"
+            >
+              {title}
+            </button>
+          ))}
+        </div>
+        <p className="mt-3 text-sm text-inkLight">We drew this scene. Your AI tool will make its own version.</p>
+      </div>
+    </div>
   );
 }

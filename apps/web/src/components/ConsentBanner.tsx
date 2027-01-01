@@ -17,34 +17,36 @@ export function ConsentBanner() {
   if (!visible) return null;
 
   return (
-    <div className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-3xl rounded-2xl border border-stoneBorder bg-white p-4 shadow-lg sm:flex sm:items-center sm:justify-between sm:gap-4">
-      <p className="text-xs leading-relaxed text-inkMuted">
-        {SITE_NAME} uses essential cookies for login and ad-unlock tracking. Read our{' '}
-        <Link href="/legal/privacy" className="font-semibold text-petrol underline">
+    <div className="fixed inset-x-0 bottom-0 z-50 border-t-2 border-ink bg-white px-4 py-4 pb-[max(16px,env(safe-area-inset-bottom))] sm:flex sm:items-center sm:justify-between sm:gap-8 sm:px-8">
+      <p className="max-w-[80ch] text-sm text-inkMuted">
+        {SITE_NAME} uses essential cookies for signing in and for episodes opened with an ad. Read our{' '}
+        <Link href="/legal/privacy" className="font-semibold text-ink underline">
           Privacy Policy
         </Link>{' '}
         and{' '}
-        <Link href="/legal/cookies-refund" className="font-semibold text-petrol underline">
+        <Link href="/legal/cookies-refund" className="font-semibold text-ink underline">
           Cookie Policy
         </Link>
         .
       </p>
       <div className="mt-3 flex shrink-0 gap-2 sm:mt-0">
         <button
+          type="button"
           onClick={() => {
             localStorage.setItem(CONSENT_KEY, 'essential');
             setVisible(false);
           }}
-          className="rounded-lg border border-stoneBorder px-3 py-1.5 text-xs font-semibold text-inkMuted hover:bg-sand"
+          className="btn btn-line px-4 text-sm"
         >
           Essential Only
         </button>
         <button
+          type="button"
           onClick={() => {
             localStorage.setItem(CONSENT_KEY, 'accepted');
             setVisible(false);
           }}
-          className="rounded-lg bg-ink px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-ink/90"
+          className="btn px-4 text-sm"
         >
           Accept All
         </button>

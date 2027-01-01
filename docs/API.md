@@ -1,4 +1,4 @@
-# StoryLoom API Reference
+# Cinerasa API Reference
 
 Base URL: `https://storyloom-api-production.up.railway.app` (production) · `http://localhost:5001` (local dev)
 

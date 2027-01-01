@@ -68,7 +68,7 @@ export function RewardedAdSheet({
       setShareToken(res.shareToken || null);
       const url = `https://storyloom.in${res.sharePath}`;
       await Share.share({
-        message: `Watch Episode 1 free on StoryLoom: ${url}`,
+        message: `Watch Episode 1 free on Cinerasa: ${url}`,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Share failed');

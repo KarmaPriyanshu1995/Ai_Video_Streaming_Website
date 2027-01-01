@@ -84,13 +84,13 @@ export function PromptEarnings({ token }: { token: string }) {
     : [];
 
   return (
-    <section className="rounded-2xl border border-stoneBorder bg-white p-6">
-      <h2 className="font-serif text-xl font-semibold text-ink">Prompt Sales</h2>
-      <p className="mt-1 text-xs text-inkMuted">
+    <section className="border-t-2 border-ink pt-5">
+      <h2 className="text-3xl">Prompt sales</h2>
+      <p className="mt-1 text-base text-inkMuted">
         You keep 80% of every prompt sold through Razorpay.
       </p>
-      {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
-      {message && <p className="mt-3 text-sm text-green-700">{message}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
+      {message && <p role="status" className="mt-3 text-sm text-ink">{message}</p>}
 
       {!data && !error && (
         <div className="mt-4">
@@ -99,51 +99,51 @@ export function PromptEarnings({ token }: { token: string }) {
       )}
       {data && (
         <>
-          <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {tiles.map((t) => (
-              <div key={t.label} className="rounded-xl border border-stoneBorder bg-alabaster p-3.5">
-                <p className="text-[11px] font-semibold uppercase text-inkLight">{t.label}</p>
-                <p className="mt-1 font-serif text-xl font-semibold text-ink">{rupees(t.value)}</p>
+          <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-5 lg:grid-cols-4">
+            {tiles.map((t, i) => (
+              <div key={t.label}>
+                <dt className="text-base text-inkMuted">{t.label}</dt>
+                <dd className={`mt-0.5 font-display text-2xl font-bold sm:text-3xl ${i ? '' : 'text-accent'}`}>{rupees(t.value)}</dd>
               </div>
             ))}
-          </div>
+          </dl>
 
-          <form onSubmit={requestPayout} className="mt-4 flex flex-col gap-2 sm:flex-row">
+          <form onSubmit={requestPayout} className="mt-6 flex max-w-2xl flex-col gap-2 sm:flex-row">
             <input
               value={upiId}
               onChange={(e) => setUpiId(e.target.value)}
               placeholder="Your UPI ID (name@bank)"
               aria-label="UPI ID"
               required
-              className="flex-1 rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm"
+              className="field flex-1"
             />
             <button
               type="submit"
               disabled={!canRequest || busy}
-              className="rounded-xl bg-petrol px-5 py-2 text-sm font-semibold text-white hover:bg-petrol/90 disabled:opacity-50"
+              className="btn"
             >
-              {busy ? 'Requesting...' : `Request ${rupees(data.availableMinor)}`}
+              {busy ? 'Requesting…' : `Request ${rupees(data.availableMinor)}`}
             </button>
           </form>
           {!canRequest && (
-            <p className="mt-2 text-xs text-inkMuted">
+            <p className="mt-2 text-base text-inkMuted">
               You can request a payout once {rupees(data.minPayoutMinor)} is available.
             </p>
           )}
 
           {data.recentSales.length === 0 && (
-            <p className="mt-5 rounded-xl bg-alabaster px-4 py-3 text-sm text-inkMuted">
+            <p className="mt-6 text-base text-inkMuted">
               No sales yet. Share your video: every buyer of its prompt shows up here.
             </p>
           )}
           {data.recentSales.length > 0 && (
             <div className="mt-5">
-              <h3 className="text-sm font-semibold text-ink">Recent sales ({data.salesCount} total)</h3>
-              <ul className="mt-2 divide-y divide-stoneBorder text-sm">
+              <h3 className="text-xl">Recent sales ({data.salesCount} total)</h3>
+              <ul className="mt-2 divide-y divide-stoneBorder text-base">
                 {data.recentSales.map((s) => (
                   <li key={s._id} className="flex justify-between gap-3 py-2">
                     <span className="text-inkMuted">
-                      {s.note} • {day(s.createdAt)}
+                      {s.note}, {day(s.createdAt)}
                     </span>
                     <span className="font-semibold text-ink">{rupees(s.amountMinor)}</span>
                   </li>
@@ -154,14 +154,14 @@ export function PromptEarnings({ token }: { token: string }) {
 
           {data.payouts.length > 0 && (
             <div className="mt-5">
-              <h3 className="text-sm font-semibold text-ink">Payouts</h3>
-              <ul className="mt-2 divide-y divide-stoneBorder text-sm">
+              <h3 className="text-xl">Payouts</h3>
+              <ul className="mt-2 divide-y divide-stoneBorder text-base">
                 {data.payouts.map((p) => (
                   <li key={p._id} className="flex justify-between gap-3 py-2">
                     <span className="text-inkMuted">
-                      {day(p.createdAt)} • {p.upiId}
-                      {p.transactionRef ? ` • Ref ${p.transactionRef}` : ''}
-                      {p.adminNote ? ` • ${p.adminNote}` : ''}
+                      {day(p.createdAt)}, {p.upiId}
+                      {p.transactionRef ? `, Ref ${p.transactionRef}` : ''}
+                      {p.adminNote ? `, ${p.adminNote}` : ''}
                     </span>
                     <span className="font-semibold capitalize text-ink">
                       {rupees(p.amountMinor)} {p.status}
