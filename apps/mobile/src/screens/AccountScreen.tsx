@@ -98,7 +98,7 @@ export function AccountScreen({ navigation }: { navigation: any }) {
     if (!token) return;
     Alert.alert(
       'Delete Account',
-      'This permanently deletes your StoryLoom account and unlock history. Continue?',
+      'This permanently deletes your Cinerasa account and unlock history. Continue?',
       [
         { text: 'Cancel', style: 'cancel' },
         {

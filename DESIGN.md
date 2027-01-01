@@ -1,4 +1,4 @@
-# StoryLoom design
+# Cinerasa design
 
 The look of the public website (`apps/web`). Read this before changing a page.
 
@@ -45,7 +45,7 @@ Classes in `globals.css`: `btn`, `btn btn-accent`, `btn btn-line`, `tab` (with `
 `field`, `link`, `script`, `wrap`.
 
 - One `btn-accent` per view or per item for sale.
-- `brand/Mark`: the mark, loom threads cut to a play button.
+- `brand/Mark`: the mark, upright strips cut to a play button.
 - `brand/Threads`: hairlines that lean away from the mouse. Only in the hero, empty states and the
   footer. Still on touch screens and with reduced motion.
 - `EmptyState`, `LoadError`, `Skeleton`: every list has all three.

@@ -2,7 +2,7 @@
   "name": "storyloom-mvp",
   "private": true,
   "version": "1.0.0",
-  "description": "StoryLoom - Full-Stack AI Video Webseries Platform (Website, Admin, Mobile App & Express/MongoDB API)",
+  "description": "Cinerasa - Full-Stack AI Video Webseries Platform (Website, Admin, Mobile App & Express/MongoDB API)",
   "scripts": {
     "dev:api": "npm --prefix apps/api run dev",
     "dev:web": "npm --prefix apps/web run dev",

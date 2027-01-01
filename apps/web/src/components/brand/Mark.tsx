@@ -1,4 +1,4 @@
-/** The threads of a loom, cut to the shape of a play button. [x, half height] on a 24 grid. */
+/** Film strips standing side by side, cut to the shape of a play button. [x, half height] on a 24 grid. */
 export const MARK: [number, number][] = [
   [3, 11],
   [7, 8.9],

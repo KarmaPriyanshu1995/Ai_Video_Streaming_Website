@@ -1,4 +1,4 @@
-name: StoryLoom CI
+name: Cinerasa CI
 
 on:
   push:

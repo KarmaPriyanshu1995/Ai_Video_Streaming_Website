@@ -57,7 +57,7 @@ export async function deliverPrompt(order) {
   }
   if (purchase.status === 'refunded') return {};
 
-  // 80% Creator / 20% StoryLoom split
+  // 80% Creator / 20% Cinerasa split
   if (String(pack.creatorId) !== String(order.userId)) {
     await CreatorLedger.updateOne(
       { idempotencyKey: saleKey(order._id) },

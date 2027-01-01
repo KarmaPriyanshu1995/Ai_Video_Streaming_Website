@@ -324,7 +324,7 @@ export function SeriesDetailScreen({ route, navigation }: { route: any; navigati
             <Pressable
               style={styles.reportBtn}
               onPress={() =>
-                Share.share({ message: `Watch "${series.title}" free on StoryLoom!` }).catch(
+                Share.share({ message: `Watch "${series.title}" free on Cinerasa!` }).catch(
                   () => {}
                 )
               }
@@ -529,7 +529,7 @@ export function SeriesDetailScreen({ route, navigation }: { route: any; navigati
           <View style={styles.reportSheet}>
             <Text style={typography.h2}>Report Content</Text>
             <Text style={[typography.caption, { marginTop: 4 }]}>
-              Help keep StoryLoom safe. Reports are reviewed by our moderation team.
+              Help keep Cinerasa safe. Reports are reviewed by our moderation team.
             </Text>
             <View style={styles.reasonWrap}>
               {[

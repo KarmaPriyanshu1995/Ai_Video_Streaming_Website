@@ -106,7 +106,7 @@ export function ReelsScreen({ navigation }: { navigation: any }) {
 
         if (action === 'share') {
           await Share.share({
-            message: `Watch "${reel.title}" on StoryLoom: https://storyloom.in/series/${
+            message: `Watch "${reel.title}" on Cinerasa: https://storyloom.in/series/${
               reel.seriesId?.slug || ''
             }`,
           }).catch(() => {});

@@ -6,7 +6,7 @@ const REACH = 130;
 const PUSH = 26;
 
 /**
- * Hairlines hung like the threads of a loom. They lean away from the mouse and settle again.
+ * Hairlines hung like threads. They lean away from the mouse and settle again.
  * Decoration only: it holds still on touch screens and when less motion is asked for, and it
  * draws only while something moves. `shape="play"` cuts the threads to the site's mark.
  */
