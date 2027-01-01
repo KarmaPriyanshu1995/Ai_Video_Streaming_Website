@@ -91,3 +91,16 @@ export function usePagedList<T extends { _id: string }>(
     loadMore: () => load((info?.page || 1) + 1),
   };
 }
+
+/** The page and its tab from an address like #videos/pending, so Back and links work. */
+export function useHashRoute() {
+  const [hash, setHash] = useState('');
+  useEffect(() => {
+    const read = () => setHash(window.location.hash.slice(1));
+    read();
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
+  }, []);
+  const [page = '', tab = ''] = hash.split('/');
+  return { page, tab };
+}

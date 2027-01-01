@@ -207,6 +207,8 @@ All endpoints require `role: admin`.
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/dashboard` | Counts: users, series, episodes, revenue. |
+| GET | `/analytics/overview` | The admin home page: what waits for a decision, prompt sales, visits per day (30 days, India time), people and top series. Counted, never estimated. |
+| GET | `/payouts`, `/reports` | Newest first. `?status=open` leaves out the finished ones. |
 | GET | `/users` | Paginated user list. |
 | PUT | `/users/:id/role` | Change user role. |
 | DELETE | `/users/:id` | Hard-delete a user. |

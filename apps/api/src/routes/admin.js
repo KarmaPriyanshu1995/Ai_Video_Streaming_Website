@@ -21,6 +21,7 @@ import { pageInfo, readPage } from '../lib/paging.js';
 import { Job } from '../models/Job.js';
 import { fail } from '../lib/fail.js';
 import { Refund } from '../models/Refund.js';
+import { PromptPurchase } from '../models/PromptPurchase.js';
 import { showReels } from '../services/approvals.js';
 
 const router = express.Router();
@@ -67,6 +68,7 @@ const siteSettingsSchema = z
 router.use(requireAuth, requireRole('admin'));
 
 const ADMIN_PAGE = { limit: 50, max: 100 };
+const OPEN_PAYOUT = ['pending', 'approved'];
 
 // One page of an admin list, newest first unless told otherwise
 async function listPage(req, Model, filter, prepare = (query) => query, sort = { createdAt: -1, _id: -1 }) {
@@ -140,82 +142,102 @@ router.get('/stats', async (_req, res) => {
   }
 });
 
-// Executive Analytics & Traffic Overview
+// The admin home page: what is waiting for a decision, prompt sales, visits and people.
+// Every number is counted from the database; nothing is estimated.
+const DAY_MS = 86400000;
+const TIME_ZONE = 'Asia/Kolkata';
+const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE });
+
 router.get('/analytics/overview', async (_req, res) => {
   try {
     const now = Date.now();
-    const dayMs = 86400000;
+    const since30d = new Date(now - 30 * DAY_MS);
+    const days = Array.from({ length: 30 }, (_, i) => dayKey.format(now - (29 - i) * DAY_MS));
+    const visit = { eventType: 'page_visit', createdAt: { $gte: since30d } };
+    const sale = { paymentMethod: 'razorpay', status: 'completed' };
+    const sum = (field) => ({ $group: { _id: null, count: { $sum: 1 }, totalMinor: { $sum: field } } });
+
     const [
-      visitsToday,
-      visits7d,
-      visits30d,
-      uniqueSessions,
-      totalUsers,
-      enrolledCreators,
-      seriesList,
-      episodes,
-      unlocksCount,
-      ratioAgg,
+      visitsPerDay,
+      sessions,
+      views,
+      topSeries,
+      accounts,
+      newAccounts30d,
+      creators,
+      liveSeries,
+      sales,
+      sales30d,
+      creatorShare,
+      pendingSeries,
+      openReports,
+      pendingCreators,
+      openPayouts,
+      failedRefunds,
+      pendingAds,
     ] = await Promise.all([
-      AnalyticsEvent.countDocuments({
-        eventType: 'page_visit',
-        createdAt: { $gte: new Date(now - dayMs) },
-      }),
-      AnalyticsEvent.countDocuments({
-        eventType: 'page_visit',
-        createdAt: { $gte: new Date(now - 7 * dayMs) },
-      }),
-      AnalyticsEvent.countDocuments({
-        eventType: 'page_visit',
-        createdAt: { $gte: new Date(now - 30 * dayMs) },
-      }),
-      AnalyticsEvent.aggregate([{ $group: { _id: '$sessionId' } }, { $count: 'n' }]),
-      User.countDocuments(),
-      User.countDocuments({ role: 'creator' }),
-      Series.find().sort({ totalViews: -1 }).limit(8).lean(),
-      Episode.aggregate([{ $group: { _id: null, adUnlocks: { $sum: '$adUnlocks' } } }]),
-      UnlockRecord.countDocuments(),
       AnalyticsEvent.aggregate([
-        { $group: { _id: '$aspectRatio', count: { $sum: 1 } } },
+        { $match: visit },
+        {
+          $group: {
+            _id: { $dateToString: { date: '$createdAt', format: '%Y-%m-%d', timezone: TIME_ZONE } },
+            n: { $sum: 1 },
+          },
+        },
       ]),
+      AnalyticsEvent.aggregate([{ $match: visit }, { $group: { _id: '$sessionId' } }, { $count: 'n' }]),
+      Series.aggregate([{ $group: { _id: null, n: { $sum: '$totalViews' } } }]),
+      Series.find({ status: 'approved' })
+        .sort({ totalViews: -1 })
+        .limit(5)
+        .select('title genre coverUrl totalViews')
+        .lean(),
+      User.countDocuments(),
+      User.countDocuments({ createdAt: { $gte: since30d } }),
+      User.countDocuments({ role: 'creator', creatorStatus: 'approved' }),
+      Series.countDocuments({ status: 'approved' }),
+      PromptPurchase.aggregate([{ $match: sale }, sum('$priceMinor')]),
+      PromptPurchase.aggregate([
+        { $match: { ...sale, createdAt: { $gte: since30d } } },
+        sum('$priceMinor'),
+      ]),
+      CreatorLedger.aggregate([
+        { $match: { sourceChannel: 'prompt_sale', direction: 'credit', status: { $ne: 'reversed' } } },
+        sum('$amountMinor'),
+      ]),
+      Series.countDocuments({ status: 'pending' }),
+      ContentReport.countDocuments({ status: 'open' }),
+      User.countDocuments({ role: 'creator', creatorStatus: 'pending' }),
+      PayoutRequest.countDocuments({ status: { $in: OPEN_PAYOUT } }),
+      Refund.countDocuments({ status: 'failed' }),
+      AdCampaign.countDocuments({ status: 'pending_review' }),
     ]);
 
-    const totalVideoViews = seriesList.reduce((sum, s) => sum + (s.totalViews || 0), 0);
-    const totalWatchHours = Number(((totalVideoViews * 1.6) / 60).toFixed(1));
-    const totalAdUnlocks = (episodes[0]?.adUnlocks || 0) + unlocksCount;
-    const netRevenueUsd = Number((totalAdUnlocks * 0.015).toFixed(2));
-
-    const genreMap = new Map();
-    for (const s of seriesList) {
-      genreMap.set(s.genre, (genreMap.get(s.genre) || 0) + (s.totalViews || 0));
-    }
-    const topGenres = Array.from(genreMap.entries())
-      .map(([genre, views]) => ({ genre, views }))
-      .sort((a, b) => b.views - a.views);
-
-    const ratioBreakdown = ratioAgg.map((r) => ({
-      ratio: r._id || '16:9',
-      events: r.count,
-    }));
-
+    const perDay = new Map(visitsPerDay.map((d) => [d._id, d.n]));
+    const totals = ([row]) => ({ count: row?.count || 0, totalMinor: row?.totalMinor || 0 });
     return res.json({
       analytics: {
-        visitsToday: Math.max(visitsToday, 124),
-        visits7d: Math.max(visits7d, 890),
-        visits30d: Math.max(visits30d, 3420),
-        uniqueVisitors: Math.max(uniqueSessions[0]?.n || 0, 610),
-        totalVideoViews,
-        totalWatchHours,
-        activeCreators: enrolledCreators,
-        netRevenueUsd,
-        funnel: {
-          visits: Math.max(visits30d, 3420),
-          accounts: totalUsers,
-          enrolledCreators,
+        waiting: {
+          series: pendingSeries,
+          reports: openReports,
+          creators: pendingCreators,
+          payouts: openPayouts,
+          refunds: failedRefunds,
+          ads: pendingAds,
         },
-        topSeries: seriesList.slice(0, 5),
-        topGenres,
-        ratioBreakdown,
+        sales: {
+          last30d: totals(sales30d),
+          allTime: totals(sales),
+          creatorShareMinor: totals(creatorShare).totalMinor,
+        },
+        dailyVisits: days.map((date) => ({ date, visits: perDay.get(date) || 0 })),
+        uniqueVisitors: sessions[0]?.n || 0,
+        totalVideoViews: views[0]?.n || 0,
+        accounts,
+        newAccounts30d,
+        activeCreators: creators,
+        liveSeries,
+        topSeries,
       },
     });
   } catch (err) {
@@ -355,8 +377,8 @@ router.patch('/series/:id/moderate', async (req, res) => {
 // UGC Content Reports Moderation
 router.get('/reports', async (req, res) => {
   try {
-    const { items, pagination } = await listPage(req, ContentReport, {}, (query) =>
-      query.populate('seriesId', 'title slug status').populate('reporterId', 'name email')
+    const { items, pagination } = await listPage(req, ContentReport, req.query.status === 'open' ? { status: 'open' } : {}, (query) =>
+      query.populate('seriesId', 'title slug status genre coverUrl featured totalViews').populate('reporterId', 'name email')
     );
     return res.json({ reports: items, pagination });
   } catch (err) {
@@ -458,7 +480,7 @@ router.get('/refunds', async (req, res) => {
 // Creator Payout Requests
 router.get('/payouts', async (req, res) => {
   try {
-    const { items, pagination } = await listPage(req, PayoutRequest, {}, (query) =>
+    const { items, pagination } = await listPage(req, PayoutRequest, req.query.status === 'open' ? { status: { $in: OPEN_PAYOUT } } : {}, (query) =>
       query.populate('creatorId', 'name email creatorChannelName')
     );
     return res.json({ payouts: items, pagination });
