@@ -19,6 +19,13 @@ export default {
         amberReward: '#D97706',
         amberSoft: '#FEF3C7',
       },
+      borderRadius: { '2xl': '24px', '3xl': '28px' },
+      // Every transition runs on the site's spring and lets a press shrink the thing pressed.
+      transitionTimingFunction: { DEFAULT: 'var(--spring)' },
+      transitionDuration: { DEFAULT: '400ms' },
+      transitionProperty: {
+        colors: 'color, background-color, border-color, text-decoration-color, fill, stroke, scale',
+      },
       fontFamily: {
         sans: ['var(--font-jakarta-ext)', 'var(--font-jakarta)', 'system-ui', 'sans-serif'],
         // Headings use the same typeface as the text. The class name is from the earlier look.

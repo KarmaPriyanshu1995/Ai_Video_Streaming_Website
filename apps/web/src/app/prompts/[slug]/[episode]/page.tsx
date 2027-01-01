@@ -3,9 +3,10 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Play } from 'lucide-react';
 import { CoverImage } from '@/components/CoverImage';
+import { SharedPhoto } from '@/components/motion/SharedPhoto';
 import { PromptOffer } from '@/components/PromptOffer';
 import { resolveMediaUrl } from '@/lib/api';
-import { findEpisode, promptPath, videoPath } from '@/lib/paths';
+import { findEpisode, promptPath, promptPhotoId, videoPath } from '@/lib/paths';
 import { JsonLd, pageMetadata } from '@/lib/seo';
 import { loadSeriesPage } from '@/lib/server';
 import { siteUrl } from '@/lib/site';
@@ -59,21 +60,25 @@ export default async function PromptPage(props: Props) {
       />
       <Link
         href="/prompts"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-inkMuted hover:text-ink"
+        className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-inkMuted hover:text-ink"
       >
         <ArrowLeft className="h-4 w-4" />
         All prompts
       </Link>
-      <article className="mt-5 overflow-hidden rounded-2xl border border-stoneBorder bg-white">
+      <article className="mt-2 overflow-hidden rounded-2xl border border-stoneBorder bg-white">
         {picture && (
-          <div className="aspect-video overflow-hidden bg-sand">
+          <SharedPhoto
+            id={promptPhotoId(series.slug, ep)}
+            side="page"
+            className="aspect-video overflow-hidden bg-sand"
+          >
             <CoverImage
               src={picture}
               alt={`${series.title}: ${ep.title}`}
               priority
               sizes="(min-width: 896px) 848px, 100vw"
             />
-          </div>
+          </SharedPhoto>
         )}
         <div className="p-6 sm:p-8">
           <p className="text-xs font-semibold uppercase tracking-wider text-petrol">AI video prompt</p>
@@ -99,7 +104,7 @@ export default async function PromptPage(props: Props) {
           <PromptOffer seriesId={series._id} path={path} initial={pack} />
           <Link
             href={videoPath(series.slug, ep)}
-            className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-terracotta hover:underline"
+            className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-terracotta hover:underline"
           >
             <Play className="h-4 w-4 fill-current" />
             Watch the video this prompt made

@@ -14,6 +14,7 @@ import {
   Video,
 } from 'lucide-react';
 import { apiFetch, AspectRatio, EpisodeItem, SeriesItem } from '@/lib/api';
+import { Toggle } from '@/components/motion/Toggle';
 import { useAuth } from '@/context/AuthContext';
 import { EmptyState } from '@/components/EmptyState';
 import { CardGridSkeleton, Skeleton, TileRowSkeleton } from '@/components/Skeleton';
@@ -582,15 +583,9 @@ export default function CreatorStudioPage() {
               })}
             </div>
           </div>
-          <label className="flex items-center gap-2 text-xs text-inkMuted pt-1">
-            <input
-              type="checkbox"
-              required
-              checked={enrollAccepted}
-              onChange={(e) => setEnrollAccepted(e.target.checked)}
-            />
+          <Toggle required checked={enrollAccepted} onChange={setEnrollAccepted}>
             I accept the {SITE_NAME} Creator Monetization &amp; Content Guidelines.
-          </label>
+          </Toggle>
           <button
             type="submit"
             className="w-full rounded-xl bg-petrol py-3 text-sm font-semibold text-white hover:bg-petrol/90"

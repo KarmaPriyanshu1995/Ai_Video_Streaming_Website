@@ -35,7 +35,7 @@ export function ConsentBanner() {
             localStorage.setItem(CONSENT_KEY, 'essential');
             setVisible(false);
           }}
-          className="rounded-lg border border-stoneBorder px-3 py-1.5 text-xs font-semibold text-inkMuted hover:bg-sand"
+          className="min-h-11 rounded-xl border border-stoneBorder px-4 text-sm font-semibold text-inkMuted hover:bg-sand"
         >
           Essential Only
         </button>
@@ -44,7 +44,7 @@ export function ConsentBanner() {
             localStorage.setItem(CONSENT_KEY, 'accepted');
             setVisible(false);
           }}
-          className="rounded-lg bg-ink px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-ink/90"
+          className="min-h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-white hover:bg-ink/90"
         >
           Accept All
         </button>

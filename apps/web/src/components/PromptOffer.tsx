@@ -6,6 +6,7 @@ import { apiFetch, PromptPackItem } from '@/lib/api';
 import { buyPromptPack } from '@/lib/razorpay';
 import { useAuth } from '@/context/AuthContext';
 import { RefundNote } from '@/components/Refunds';
+import { failed, Notice, NoticeValue } from '@/components/motion/Notice';
 import { PromptText } from '@/components/PromptText';
 
 /** The price and buy button of one prompt, or the prompt itself once the visitor may read it. */
@@ -22,7 +23,7 @@ export function PromptOffer({
   const router = useRouter();
   const [pack, setPack] = useState(initial);
   const [buying, setBuying] = useState(false);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<NoticeValue | null>(null);
 
   const load = useCallback(async () => {
     const { packs } = await apiFetch<{ packs: PromptPackItem[] }>(`/api/prompts/series/${seriesId}`, {
@@ -44,13 +45,16 @@ export function PromptOffer({
       return;
     }
     setBuying(true);
-    setNotice('');
+    setNotice(null);
     try {
       if (!(await buyPromptPack(pack, token, user))) return;
-      setNotice('Unlocked! It is also saved under My prompts in the Prompt Store.');
+      setNotice({
+        tone: 'success',
+        text: 'Unlocked. It is also saved under My prompts in the Prompt Store.',
+      });
       await load();
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Purchase failed');
+      setNotice(failed(err, 'Purchase failed'));
     } finally {
       setBuying(false);
     }
@@ -71,11 +75,7 @@ export function PromptOffer({
         </button>
       )}
       {!pack.unlocked && pack.priceMinor > 0 && <RefundNote className="mt-3 max-w-xl" />}
-      {notice && (
-        <p role="status" className="mt-4 rounded-xl bg-sand px-4 py-3 text-sm text-ink">
-          {notice}
-        </p>
-      )}
+      <Notice value={notice} className="mt-4" />
     </div>
   );
 }

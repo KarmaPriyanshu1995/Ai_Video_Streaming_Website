@@ -7,6 +7,8 @@ import { apiFetch } from '@/lib/api';
 import { useIdempotencyKey } from '@/lib/hooks';
 import { useAuth } from '@/context/AuthContext';
 import { EmptyState, LoadError } from '@/components/EmptyState';
+import { Notice } from '@/components/motion/Notice';
+import { NumberMorph } from '@/components/motion/NumberMorph';
 import { LoadingRegion, Skeleton } from '@/components/Skeleton';
 import { SITE_NAME } from '@/lib/site';
 
@@ -149,35 +151,29 @@ export default function RewardsScratchPage() {
           </h2>
           <Link
             href="/auth?redirect=/rewards"
-            className="mt-4 inline-flex rounded-xl bg-terracotta px-5 py-2.5 text-sm font-semibold text-white"
+            className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-terracotta px-5 text-sm font-semibold text-white"
           >
             Sign In / Create Account
           </Link>
         </div>
       ) : (
         <>
-          {error && (
-            <div className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-              {error}
-            </div>
-          )}
-          {message && (
-            <div className="mt-5 rounded-xl border border-petrol/25 bg-white px-4 py-3 text-sm font-medium text-petrol">
-              {message}
-            </div>
-          )}
+          <Notice
+            className="mt-5"
+            value={error ? { tone: 'error', text: error } : message ? { tone: 'success', text: message } : null}
+          />
 
           {/* Wallet Strip */}
           <section className="mt-6 grid gap-4 sm:grid-cols-3">
             <div className="rounded-2xl border border-stoneBorder bg-white p-5">
               <p className="text-xs font-medium text-inkMuted">Viewer Points</p>
-              <p className="mt-1 text-3xl font-bold text-ink">{viewerPoints} pts</p>
+              <p className="mt-1 text-3xl font-bold text-ink"><NumberMorph value={`${viewerPoints} pts`} /></p>
             </div>
             <div className="rounded-2xl border border-stoneBorder bg-white p-5">
               <p className="text-xs font-medium text-inkMuted">Promo Coins</p>
               <p className="mt-1 flex items-center gap-1.5 text-3xl font-bold text-petrol">
                 <Coins className="h-6 w-6" />
-                <span>{coinBalance}</span>
+                <NumberMorph value={coinBalance} />
               </p>
             </div>
             <div className="flex flex-col justify-between rounded-2xl border border-stoneBorder bg-alabaster p-5">
@@ -215,7 +211,7 @@ export default function RewardsScratchPage() {
                     <button
                       key={c._id}
                       onClick={() => handleReveal(c._id)}
-                      className="flex h-48 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-terracotta bg-gradient-to-br from-terracotta to-petrol p-6 text-center text-white shadow-sm transition-transform hover:scale-[1.02]"
+                      className="flex h-48 flex-col items-center justify-center rounded-2xl bg-terracotta p-6 text-center text-white"
                     >
                       <Sparkles className="h-8 w-8" />
                       <p className="mt-2 font-serif text-lg font-semibold">{c.brandName}</p>

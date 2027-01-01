@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
+import { SwipeRow } from '@/components/motion/SwipeRow';
 
 /** A titled row that scrolls sideways on phones and is a plain grid on wider screens. */
 export function Row({
@@ -25,16 +26,16 @@ export function Row({
         {href && (
           <Link
             href={href}
-            className="inline-flex shrink-0 items-center gap-1 py-1 text-sm font-semibold text-ink hover:text-terracotta"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-ink hover:text-terracotta"
           >
             {linkLabel}
             <ChevronRight className="h-4 w-4" aria-hidden />
           </Link>
         )}
       </div>
-      <div className="mt-6 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:grid sm:grid-cols-2 sm:gap-6 sm:overflow-visible sm:px-6 lg:grid-cols-3 [&>*]:w-[82%] [&>*]:shrink-0 [&>*]:snap-start sm:[&>*]:w-auto">
+      <SwipeRow className="mt-6 flex w-max min-w-full gap-4 px-4 pb-2 sm:grid sm:w-auto sm:grid-cols-2 sm:gap-6 sm:px-6 lg:grid-cols-3 [&>*]:w-[82vw] [&>*]:shrink-0 [&>*]:snap-start sm:[&>*]:w-auto">
         {children}
-      </div>
+      </SwipeRow>
     </section>
   );
 }

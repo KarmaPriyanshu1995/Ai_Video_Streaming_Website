@@ -2,21 +2,26 @@ import Link from 'next/link';
 import type { StorePack } from '@/components/PromptStore';
 import { CopyButton } from '@/components/CopyButton';
 import { CoverImage } from '@/components/CoverImage';
-import { promptPath } from '@/lib/paths';
+import { SharedPhoto } from '@/components/motion/SharedPhoto';
+import { promptPath, promptPhotoId } from '@/lib/paths';
 import { FREE_PROMPTS } from './samples';
 
-const CARD = 'flex flex-col overflow-hidden rounded-xl border border-stoneBorder bg-white';
+const CARD = 'flex flex-col overflow-hidden rounded-2xl border border-stoneBorder bg-white';
 const PRICE = 'absolute right-3 top-3 rounded-md bg-white px-2.5 py-1 text-sm font-bold text-ink shadow-sm';
 
 export function SaleCard({ pack }: { pack: StorePack }) {
   return (
-    <Link href={promptPath(pack.seriesId.slug, pack.episodeId)} className={`group ${CARD} hover:shadow-md`}>
-      <div className="relative aspect-[16/10] overflow-hidden bg-sand">
+    <Link href={promptPath(pack.seriesId.slug, pack.episodeId)} className={`group ${CARD} hover:border-borderStrong`}>
+      <SharedPhoto
+        id={promptPhotoId(pack.seriesId.slug, pack.episodeId)}
+        side="card"
+        className="relative aspect-[16/10] overflow-hidden bg-sand"
+      >
         <CoverImage src={pack.seriesId.coverUrl} alt="" className="group-hover:scale-[1.03]" />
         <span className={PRICE}>
           {pack.priceMinor === 0 ? 'Free' : `₹${(pack.priceMinor / 100).toFixed(0)}`}
         </span>
-      </div>
+      </SharedPhoto>
       <div className="flex flex-1 flex-col p-4">
         <h3 className="text-lg font-semibold leading-snug text-ink">{pack.title}</h3>
         <p className="mt-1 text-sm text-inkMuted">

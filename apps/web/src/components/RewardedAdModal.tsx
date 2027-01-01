@@ -1,15 +1,18 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { CheckCircle2, Clock, Gift, PlayCircle, Share2, Sparkles, X } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { CheckCircle2, Clock, Gift, PlayCircle, Share2, Sparkles } from 'lucide-react';
 import { AdConfig, apiFetch, EpisodeItem } from '@/lib/api';
 import { SITE_NAME } from '@/lib/site';
+import { failed, Notice, NoticeValue } from './motion/Notice';
+import { Sheet } from './motion/Sheet';
 
 interface RewardedAdModalProps {
   episode: EpisodeItem;
   token: string | null;
   adConfig: AdConfig | null;
   onClose: () => void;
+  /** The episode is open now; `onClose` follows when the panel has gone. */
   onUnlocked: () => void;
   onRequireAuth: () => void;
 }
@@ -19,7 +22,7 @@ export function RewardedAdModal({
   token,
   adConfig,
   onClose,
-  onUnlocked,
+  onUnlocked: unlocked,
   onRequireAuth,
 }: RewardedAdModalProps) {
   const [watchingAd, setWatchingAd] = useState(false);
@@ -27,7 +30,13 @@ export function RewardedAdModal({
   const [shareToken, setShareToken] = useState<string | null>(null);
   const [shareUrl, setShareUrl] = useState<string>('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<NoticeValue | null>(null);
+  const [done, setDone] = useState(false);
+
+  const onUnlocked = useCallback(() => {
+    setDone(true);
+    unlocked();
+  }, [unlocked]);
 
   useEffect(() => {
     if (!shareToken || !token) return;
@@ -53,7 +62,7 @@ export function RewardedAdModal({
       return;
     }
     setLoading(true);
-    setError('');
+    setError(null);
     try {
       let deviceHash = localStorage.getItem('storyloom_device_id') || '';
       if (!deviceHash) {
@@ -86,7 +95,7 @@ export function RewardedAdModal({
         await navigator.clipboard.writeText(fullUrl).catch(() => {});
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create share link');
+      setError(failed(err, 'Could not create share link'));
     } finally {
       setLoading(false);
     }
@@ -112,7 +121,7 @@ export function RewardedAdModal({
       return;
     }
     setLoading(true);
-    setError('');
+    setError(null);
     try {
       await apiFetch(`/api/unlocks/${episode._id}/unlock`, {
         method: 'POST',
@@ -121,7 +130,7 @@ export function RewardedAdModal({
       });
       onUnlocked();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not unlock episode');
+      setError(failed(err, 'Could not unlock episode'));
       setWatchingAd(false);
     } finally {
       setLoading(false);
@@ -133,16 +142,14 @@ export function RewardedAdModal({
       onRequireAuth();
       return;
     }
-    setError('');
+    setError(null);
     setCountdown(adConfig?.mvpDemoAdDurationSec || 5);
     setWatchingAd(true);
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-md rounded-2xl border border-stoneBorder bg-white p-6 shadow-xl">
-        <div className="flex items-start justify-between gap-4">
-          <div>
+    <Sheet label={`Unlock ${episode.title}`} onClose={onClose} done={done}>
+          <div className="pr-10">
             <span className="inline-block rounded-full bg-sand px-2.5 py-0.5 text-xs font-semibold text-terracotta">
               Episode {episode.episodeNumber}
             </span>
@@ -150,19 +157,8 @@ export function RewardedAdModal({
               Unlock “{episode.title}”
             </h3>
           </div>
-          <button
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-inkMuted hover:bg-sand hover:text-ink"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
 
-        {error && (
-          <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
-            {error}
-          </div>
-        )}
+        <Notice value={error} className="mt-4" />
 
         {watchingAd ? (
           <div className="mt-5 rounded-xl border border-stoneBorder bg-alabaster p-5 text-center">
@@ -288,7 +284,6 @@ export function RewardedAdModal({
             </div>
           </div>
         )}
-      </div>
-    </div>
+    </Sheet>
   );
 }

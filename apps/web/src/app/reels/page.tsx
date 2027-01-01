@@ -10,6 +10,8 @@ import { buyPromptPack } from '@/lib/razorpay';
 import { usePagedList } from '@/lib/hooks';
 import { useAuth } from '@/context/AuthContext';
 import { EmptyState, LoadError, LoadMoreButton } from '@/components/EmptyState';
+import { failed, Notice, NoticeValue } from '@/components/motion/Notice';
+import { NumberMorph } from '@/components/motion/NumberMorph';
 import { LoadingRegion, Skeleton } from '@/components/Skeleton';
 import { SITE_NAME } from '@/lib/site';
 
@@ -46,7 +48,7 @@ export default function ReelsPage() {
   const feed = usePagedList<ReelItem>('/api/reels?limit=8', 'reels', token);
   const { items: reels, setItems: setReels } = feed;
   const [viewerPoints, setViewerPoints] = useState<number>(0);
-  const [toast, setToast] = useState('');
+  const [toast, setToast] = useState<NoticeValue | null>(null);
   const [commentReelId, setCommentReelId] = useState<string | null>(null);
   const [commentText, setCommentText] = useState('');
   const [openPromptReelId, setOpenPromptReelId] = useState<string | null>(null);
@@ -62,7 +64,7 @@ export default function ReelsPage() {
 
   const handleEngage = async (reel: ReelItem, action: 'like' | 'share' | 'comment', text = '') => {
     if (!token) {
-      setToast('Sign in to claim Viewer Points & save your progress!');
+      setToast({ tone: 'success', text: 'Sign in to claim Viewer Points & save your progress!' });
       router.push('/auth?redirect=/reels');
       return;
     }
@@ -120,9 +122,9 @@ export default function ReelsPage() {
       }
 
       if (res.pointsAwarded > 0) {
-        setToast(`+${res.pointsAwarded} Viewer Points earned! (${res.viewerPoints} pts total)`);
+        setToast({ tone: 'success', text: `+${res.pointsAwarded} Viewer Points earned! (${res.viewerPoints} pts total)` });
       } else if (res.alreadyEngaged) {
-        setToast('Already engaged on this Reel.');
+        setToast({ tone: 'success', text: 'Already engaged on this Reel.' });
       }
       if (action === 'comment') {
         setCommentReelId(null);
@@ -130,7 +132,7 @@ export default function ReelsPage() {
       }
     } catch (err) {
       change(-1);
-      setToast(err instanceof Error ? err.message : 'Engagement failed');
+      setToast(failed(err, 'Engagement failed'));
     }
   };
 
@@ -146,21 +148,15 @@ export default function ReelsPage() {
         </div>
         <Link
           href="/rewards"
-          className="inline-flex items-center gap-1.5 rounded-xl bg-sand px-3.5 py-2 text-xs font-semibold text-ink hover:border-terracotta border border-stoneBorder"
+          className="inline-flex items-center min-h-11 gap-1.5 rounded-xl bg-sand px-3.5 text-sm font-semibold text-ink hover:border-terracotta border border-stoneBorder"
         >
           <Gift className="h-3.5 w-3.5 text-terracotta" />
-          <span>{user ? `${viewerPoints} pts • Scratch Cards` : 'Rewards & Scratch Cards'}</span>
+          {user && <NumberMorph value={`${viewerPoints} pts`} />}
+          <span>{user ? 'Scratch Cards' : 'Rewards & Scratch Cards'}</span>
         </Link>
       </div>
 
-      {toast && (
-        <div className="mb-4 flex items-center justify-between rounded-xl border border-petrol/25 bg-white px-4 py-2.5 text-xs font-semibold text-petrol">
-          <span>{toast}</span>
-          <button onClick={() => setToast('')} className="text-inkMuted">
-            Dismiss
-          </button>
-        </div>
-      )}
+      <Notice value={toast} className="mb-4" />
 
       {feed.error ? (
         <LoadError message={feed.error} onRetry={feed.reload} />
@@ -214,7 +210,7 @@ export default function ReelsPage() {
                   {reel.seriesId?.slug && (
                     <Link
                       href={`/series/${reel.seriesId.slug}`}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-terracotta px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-terracottaHover"
+                      className="inline-flex items-center min-h-11 gap-1.5 rounded-xl bg-terracotta px-3.5 text-sm font-semibold text-white hover:bg-terracottaHover"
                     >
                       <Play className="h-3.5 w-3.5" />
                       <span>Watch Full Ep 1 Free</span>
@@ -229,32 +225,38 @@ export default function ReelsPage() {
                 <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-stoneBorder pt-3.5">
                   <button
                     onClick={() => handleEngage(reel, 'like')}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
+                    className={`inline-flex items-center gap-1.5 min-h-11 rounded-xl border px-3.5 text-sm font-semibold transition-colors ${
                       reel.likedByMe
                         ? 'border-terracotta bg-terracotta/10 text-terracotta'
                         : 'border-stoneBorder bg-alabaster text-ink hover:bg-sand'
                     }`}
                   >
-                    <Heart className="h-3.5 w-3.5" />
-                    <span>{reel.likesCount} • Like (+2 pts)</span>
+                    <Heart
+                      className={`h-4 w-4 transition-transform ${reel.likedByMe ? 'scale-110 fill-current' : ''}`}
+                      aria-hidden
+                    />
+                    <NumberMorph value={reel.likesCount} />
+                    <span>Like (+2 pts)</span>
                   </button>
 
                   <button
                     onClick={() =>
                       setCommentReelId((prev) => (prev === reel._id ? null : reel._id))
                     }
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-stoneBorder bg-alabaster px-3 py-1.5 text-xs font-semibold text-ink hover:bg-sand"
+                    className="inline-flex items-center gap-1.5 min-h-11 rounded-xl border border-stoneBorder bg-alabaster px-3.5 text-sm font-semibold text-ink hover:bg-sand"
                   >
                     <MessageCircle className="h-3.5 w-3.5 text-petrol" />
-                    <span>{reel.commentsCount} • Comment (+10 pts)</span>
+                    <NumberMorph value={reel.commentsCount} />
+                    <span>Comment (+10 pts)</span>
                   </button>
 
                   <button
                     onClick={() => handleEngage(reel, 'share')}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-stoneBorder bg-alabaster px-3 py-1.5 text-xs font-semibold text-ink hover:bg-sand"
+                    className="inline-flex items-center gap-1.5 min-h-11 rounded-xl border border-stoneBorder bg-alabaster px-3.5 text-sm font-semibold text-ink hover:bg-sand"
                   >
                     <Share2 className="h-3.5 w-3.5 text-terracotta" />
-                    <span>{reel.sharesCount} • Share (+5 pts)</span>
+                    <NumberMorph value={reel.sharesCount} />
+                    <span>Share (+5 pts)</span>
                   </button>
 
                   {reel.promptPack && (
@@ -319,9 +321,9 @@ export default function ReelsPage() {
                                   ),
                                 );
                               }
-                              setToast('Director’s Prompt unlocked! You can copy it below.');
+                              setToast({ tone: 'success', text: 'Director’s Prompt unlocked! You can copy it below.' });
                             } catch (err) {
-                              setToast(err instanceof Error ? err.message : 'Purchase failed');
+                              setToast(failed(err, 'Purchase failed'));
                             } finally {
                               setBuyingPromptId(null);
                             }

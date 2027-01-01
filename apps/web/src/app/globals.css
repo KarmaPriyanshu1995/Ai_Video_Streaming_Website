@@ -12,6 +12,14 @@
   --text-tertiary: #71717A;
   --border-subtle: rgba(17, 18, 21, 0.08);
   --border-strong: rgba(17, 18, 21, 0.16);
+  /* The spring of lib/spring.ts (stiffness 170, damping 26), for browsers without linear(). */
+  --spring: cubic-bezier(0.25, 0.6, 0.3, 1);
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring: linear(0, 0.059, 0.185, 0.328, 0.464, 0.582, 0.68, 0.758, 0.819, 0.866, 0.902, 0.928, 0.948, 0.962, 0.973, 0.981, 0.986, 0.99, 0.993, 0.995, 1);
+  }
 }
 
 @layer base {
@@ -25,6 +33,40 @@
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.02em;
+  }
+
+  /* Anything that can be pressed gives a little under the finger. */
+  a,
+  button,
+  summary {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition: scale 400ms var(--spring);
+  }
+
+  a:active,
+  button:not(:disabled):active {
+    scale: 0.97;
+  }
+
+  @media (pointer: coarse) {
+    button,
+    select {
+      min-height: 44px;
+    }
+
+    /* Below 16px an iPhone zooms the whole page in when a field is tapped. */
+    input:not([type='checkbox'], [type='range'], [type='radio']),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
   }
 }
 
@@ -65,6 +107,55 @@
   animation: pageEnter 200ms ease-out;
 }
 
+/* The picture flying to its page is the transition then, so the page itself must not fade. */
+[data-flying] .page-enter {
+  animation: none;
+}
+
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+/* White below the panel, for when it is pulled up past its place. */
+@media (max-width: 639px) {
+  .sheet-tail {
+    box-shadow: 0 120px 0 120px #fff;
+    clip-path: inset(0 0 -240px 0 round 28px 28px 0 0);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+.rise {
+  animation: rise 600ms var(--spring);
+}
+
+/* One band of light crosses every skeleton; only the band moves. */
+.shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent);
+  animation: shimmer 1.4s linear infinite;
+}
+
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -74,6 +165,8 @@
   }
 
   .page-enter,
+  .rise,
+  .shimmer::after,
   .animate-pulse,
   .animate-editorial-1,
   .animate-editorial-2,

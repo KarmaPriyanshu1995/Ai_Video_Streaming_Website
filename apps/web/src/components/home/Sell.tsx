@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { NumberMorph } from '@/components/motion/NumberMorph';
 
 const rupees = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 
@@ -41,7 +42,7 @@ export function Sell({ href }: { href: string }) {
               Your prompt’s price
             </label>
             <output htmlFor="price" className="text-2xl font-bold tabular-nums">
-              {rupees(price)}
+              <NumberMorph value={rupees(price)} />
             </output>
           </div>
           <input
@@ -61,7 +62,7 @@ export function Sell({ href }: { href: string }) {
             ].map(([label, value]) => (
               <div key={label} className="flex items-baseline justify-between gap-4 py-4">
                 <dt className="text-base text-inkMuted">{label}</dt>
-                <dd className="text-xl font-bold tabular-nums">{rupees(Number(value))}</dd>
+                <dd className="text-xl font-bold tabular-nums"><NumberMorph value={rupees(Number(value))} /></dd>
               </div>
             ))}
           </dl>

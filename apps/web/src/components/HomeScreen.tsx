@@ -60,7 +60,7 @@ export function HomeScreen({
             <Link
               key={`${cw.episodeId}-${i}`}
               href={`/series/${cw.seriesId?.slug || ''}`}
-              className="flex items-center justify-between gap-4 rounded-xl border border-stoneBorder bg-white p-4 hover:shadow-md"
+              className="flex items-center justify-between gap-4 rounded-2xl border border-stoneBorder bg-white p-4 hover:border-borderStrong"
             >
               <span className="min-w-0">
                 <span className="block truncate text-lg font-semibold text-ink">
@@ -112,7 +112,7 @@ export function HomeScreen({
           <h2 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">Coming soon</h2>
           <div className="mt-6 grid gap-6 md:grid-cols-2">
             {COMING_SOON.map((show) => (
-              <article key={show.title} className="flex overflow-hidden rounded-xl border border-stoneBorder bg-white">
+              <article key={show.title} className="flex overflow-hidden rounded-2xl border border-stoneBorder bg-white">
                 <img
                   src={`/home/poster-${show.poster}.webp`}
                   alt=""

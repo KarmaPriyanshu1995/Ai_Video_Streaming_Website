@@ -16,3 +16,6 @@ export const seriesPath = (slug: string) => `/series/${encodeURIComponent(slug)}
 export const videoPath = (slug: string, ep: EpisodeRef) => `${seriesPath(slug)}/${episodeSlug(ep)}`;
 export const promptPath = (slug: string, ep: EpisodeRef) =>
   `/prompts/${encodeURIComponent(slug)}/${episodeSlug(ep)}`;
+
+/** Names a prompt's picture, so its card and its page know they show the same one. */
+export const promptPhotoId = (slug: string, ep: EpisodeRef) => `prompt:${slug}/${episodeSlug(ep)}`;

@@ -2,15 +2,20 @@ import Link from 'next/link';
 import { Eye } from 'lucide-react';
 import { SeriesItem } from '@/lib/api';
 import { CoverImage } from './CoverImage';
+import { SharedPhoto } from './motion/SharedPhoto';
 import { LinkPending } from './LinkPending';
 
 export function SeriesCard({ item }: { item: SeriesItem }) {
   return (
     <Link
       href={`/series/${item.slug}`}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-stoneBorder bg-white transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+      className="group flex flex-col overflow-hidden rounded-2xl border border-stoneBorder bg-white transition-colors hover:border-borderStrong"
     >
-      <div className="relative aspect-[16/10] w-full overflow-hidden bg-sand">
+      <SharedPhoto
+        id={`series:${item.slug}`}
+        side="card"
+        className="relative aspect-[16/10] w-full overflow-hidden bg-sand"
+      >
         <CoverImage
           src={item.coverUrl}
           alt={item.title}
@@ -25,7 +30,7 @@ export function SeriesCard({ item }: { item: SeriesItem }) {
             {item.aiToolUsed}
           </span>
         )}
-      </div>
+      </SharedPhoto>
 
       <div className="flex flex-1 flex-col justify-between p-5">
         <div>

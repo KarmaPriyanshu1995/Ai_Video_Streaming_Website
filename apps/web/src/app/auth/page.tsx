@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Clapperboard, Eye, EyeOff, User } from 'lucide-react';
 import { apiFetch, User as UserType } from '@/lib/api';
+import { Toggle } from '@/components/motion/Toggle';
 import { useAuth } from '@/context/AuthContext';
 import { SITE_NAME } from '@/lib/site';
 
@@ -319,14 +320,9 @@ export default function AuthPage() {
                 </p>
               </div>
               {mode === 'register' && (
-                <label className="flex items-center gap-2 text-xs text-inkMuted">
-                  <input
-                    type="checkbox"
-                    checked={acceptedTerms}
-                    onChange={(e) => setAcceptedTerms(e.target.checked)}
-                  />
+                <Toggle checked={acceptedTerms} onChange={setAcceptedTerms}>
                   I accept the Terms &amp; Privacy Policy.
-                </label>
+                </Toggle>
               )}
             </>
           )}
@@ -340,8 +336,8 @@ export default function AuthPage() {
               >
                 Forgot Password?
               </button>
-              <Link href="/browse" className="font-medium text-inkMuted hover:text-ink">
-                Continue Browsing →
+              <Link href="/browse" className="inline-flex min-h-11 items-center font-medium text-inkMuted hover:text-ink">
+                Continue browsing
               </Link>
             </div>
           )}

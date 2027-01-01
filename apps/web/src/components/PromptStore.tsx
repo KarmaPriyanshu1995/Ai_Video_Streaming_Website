@@ -6,12 +6,15 @@ import { useRouter } from 'next/navigation';
 import { ShoppingBag, Sparkles } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { FirstPage, usePagedList } from '@/lib/hooks';
-import { promptPath, videoPath } from '@/lib/paths';
+import { promptPath, promptPhotoId, videoPath } from '@/lib/paths';
 import { buyPromptPack } from '@/lib/razorpay';
 import { useAuth } from '@/context/AuthContext';
 import { CoverImage } from '@/components/CoverImage';
 import { EmptyState, LoadError, LoadMoreButton } from '@/components/EmptyState';
 import { RefundList, RefundNote, RefundRequest, useRefunds } from '@/components/Refunds';
+import { HoldButton } from '@/components/motion/HoldButton';
+import { failed, Notice, NoticeValue } from '@/components/motion/Notice';
+import { SharedPhoto } from '@/components/motion/SharedPhoto';
 import { PromptText } from '@/components/PromptText';
 import { CARD_GRID, CardGridSkeleton } from '@/components/Skeleton';
 
@@ -52,7 +55,7 @@ export function PromptStore({ initial }: { initial: FirstPage<StorePack> | null 
   const { refunds, reload: reloadRefunds } = useRefunds(token);
   const [tab, setTab] = useState<'store' | 'mine'>('store');
   const [buyingId, setBuyingId] = useState<string | null>(null);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<NoticeValue | null>(null);
 
   const loadPurchases = useCallback(async () => {
     if (!token) {
@@ -66,7 +69,7 @@ export function PromptStore({ initial }: { initial: FirstPage<StorePack> | null 
       });
       setPurchases(mine.purchases.filter((p) => p.promptPackId));
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Failed to load your prompts');
+      setNotice(failed(err, 'Failed to load your prompts'));
     }
   }, [token]);
 
@@ -82,7 +85,7 @@ export function PromptStore({ initial }: { initial: FirstPage<StorePack> | null 
       return;
     }
     setBuyingId(pack._id);
-    setNotice('');
+    setNotice(null);
     try {
       if (pack.priceMinor === 0) {
         await apiFetch(`/api/prompts/${pack._id}/unlock-coins`, { method: 'POST', token });
@@ -91,29 +94,32 @@ export function PromptStore({ initial }: { initial: FirstPage<StorePack> | null 
       }
       await Promise.all([loadPurchases(), reloadRefunds()]);
       setTab('mine');
-      setNotice('Unlocked! Your prompt is below.');
+      setNotice({ tone: 'success', text: 'Unlocked! Your prompt is below.' });
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Purchase failed');
+      setNotice(failed(err, 'Purchase failed'));
     } finally {
       setBuyingId(null);
     }
   };
 
   const remove = async (pack: StorePack) => {
-    setNotice('');
+    setNotice(null);
     // Gone from the screen at once; it comes back if the server refuses.
     store.setItems((prev) => prev.filter((p) => p._id !== pack._id));
     try {
       await apiFetch(`/api/prompts/${pack._id}/archive`, { method: 'POST', token });
-      setNotice('Removed from the store. People who bought it can still see it.');
+      setNotice({
+        tone: 'success',
+        text: 'Removed from the store. People who bought it can still see it.',
+      });
     } catch (err) {
       store.reload();
-      setNotice(err instanceof Error ? err.message : 'Could not remove the prompt');
+      setNotice(failed(err, 'Could not remove the prompt'));
     }
   };
 
   const tabClass = (active: boolean) =>
-    `rounded-full px-4 py-1.5 text-sm font-medium ${
+    `h-11 rounded-full px-4 text-sm font-medium transition-colors ${
       active
         ? 'bg-ink text-white'
         : 'border border-stoneBorder bg-white text-inkMuted hover:bg-sand'
@@ -133,11 +139,7 @@ export function PromptStore({ initial }: { initial: FirstPage<StorePack> | null 
           My prompts ({purchases.length})
         </button>
       </div>
-      {notice && (
-        <p role="status" className="mt-4 rounded-xl bg-sand px-4 py-3 text-sm text-ink">
-          {notice}
-        </p>
-      )}
+      <Notice value={notice} className="mt-4" />
 
       {tab === 'store' ? (
         <div className="mt-8">
@@ -160,9 +162,21 @@ export function PromptStore({ initial }: { initial: FirstPage<StorePack> | null 
                   key={pack._id}
                   className="flex flex-col overflow-hidden rounded-2xl border border-stoneBorder bg-white"
                 >
-                  <div className="aspect-[16/10] overflow-hidden bg-sand">
-                    <CoverImage src={pack.seriesId.coverUrl} alt={pack.seriesId.title} />
-                  </div>
+                  {/* The title below is the same link, so screen readers and the Tab key skip this one. */}
+                  <Link
+                    href={promptPath(pack.seriesId.slug, pack.episodeId)}
+                    tabIndex={-1}
+                    aria-hidden
+                    className="block rounded-t-2xl"
+                  >
+                    <SharedPhoto
+                      id={promptPhotoId(pack.seriesId.slug, pack.episodeId)}
+                      side="card"
+                      className="aspect-[16/10] overflow-hidden bg-sand"
+                    >
+                      <CoverImage src={pack.seriesId.coverUrl} alt="" />
+                    </SharedPhoto>
+                  </Link>
                   <div className="flex flex-1 flex-col p-5">
                     <h2 className="font-serif text-lg font-semibold text-ink">
                       <Link
@@ -190,7 +204,7 @@ export function PromptStore({ initial }: { initial: FirstPage<StorePack> | null 
                       <button
                         type="button"
                         onClick={() => setTab('mine')}
-                        className="mt-4 rounded-xl border border-stoneBorder py-2 text-sm font-semibold text-petrol"
+                        className="mt-4 min-h-11 rounded-xl border border-stoneBorder text-sm font-semibold text-petrol"
                       >
                         View prompt
                       </button>
@@ -203,7 +217,7 @@ export function PromptStore({ initial }: { initial: FirstPage<StorePack> | null 
                         type="button"
                         disabled={buyingId === pack._id}
                         onClick={() => buy(pack)}
-                        className="mt-4 rounded-xl bg-petrol py-2 text-sm font-semibold text-white hover:bg-petrol/90 disabled:opacity-60"
+                        className="mt-4 min-h-11 rounded-xl bg-petrol text-sm font-semibold text-white hover:bg-petrol/90 disabled:opacity-60"
                       >
                         {buyingId === pack._id
                           ? 'Please wait...'
@@ -213,13 +227,9 @@ export function PromptStore({ initial }: { initial: FirstPage<StorePack> | null 
                       </button>
                     )}
                     {user && (user.role === 'admin' || pack.creatorId?._id === user.id) && (
-                      <button
-                        type="button"
-                        onClick={() => remove(pack)}
-                        className="mt-2 text-xs font-medium text-red-700 hover:underline"
-                      >
-                        Remove from store
-                      </button>
+                      <div className="mt-2 grid">
+                        <HoldButton label="Hold to remove from store" onConfirm={() => remove(pack)} />
+                      </div>
                     )}
                   </div>
                 </article>

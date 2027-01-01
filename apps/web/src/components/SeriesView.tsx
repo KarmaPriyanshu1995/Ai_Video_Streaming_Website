@@ -21,7 +21,19 @@ import { LoadError } from '@/components/EmptyState';
 import { SeriesSkeleton } from '@/components/Skeleton';
 import { RewardedAdModal } from '@/components/RewardedAdModal';
 import { AdSenseBanner } from '@/components/AdSenseBanner';
+import { Menu } from '@/components/motion/Menu';
+import { failed, Notice, NoticeValue } from '@/components/motion/Notice';
+import { SharedPhoto } from '@/components/motion/SharedPhoto';
 import { getPlayerAspectClass } from '@/components/AspectRatioSelector';
+
+const REPORT_REASONS = [
+  { value: 'inappropriate', label: 'Not appropriate' },
+  { value: 'copyright', label: 'Copied from someone' },
+  { value: 'misleading_ai', label: 'Misleading AI content' },
+  { value: 'harassment', label: 'Harassment' },
+  { value: 'spam', label: 'Spam' },
+  { value: 'other', label: 'Something else' },
+];
 
 export interface SeriesViewData {
   series: SeriesItem;
@@ -67,7 +79,7 @@ export function SeriesView({
   const [videoError, setVideoError] = useState(false);
   const [loading, setLoading] = useState(!initial);
   const [loadError, setLoadError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<NoticeValue | null>(null);
 
   // Loaded on its own, so buying a prompt doesn't restart the video.
   const loadPrompts = useCallback(
@@ -182,18 +194,22 @@ export function SeriesView({
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <Link
         href="/"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-inkMuted hover:text-ink"
+        className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-inkMuted hover:text-ink"
       >
         <ArrowLeft className="h-4 w-4" />
         Back to Webseries
       </Link>
 
-      <div className="mt-5 grid grid-cols-1 gap-8 lg:grid-cols-12">
+      <div className="mt-2 grid grid-cols-1 gap-8 lg:grid-cols-12">
         {/* Video Player Area */}
         <div className="lg:col-span-8">
-          <div className="overflow-hidden rounded-2xl border border-stoneBorder bg-white shadow-xs">
-            <div
-              className={`relative bg-sand ${getPlayerAspectClass(
+          <div className="rounded-2xl border border-stoneBorder bg-white">
+            <SharedPhoto
+              id={`series:${series.slug}`}
+              side="page"
+              className={`relative overflow-hidden rounded-t-[23px] bg-sand ${
+                activeEp?.isUnlocked ? '' : 'min-h-72'
+              } ${getPlayerAspectClass(
                 activeEp?.aspectRatio || series.aspectRatio
               )}`}
             >
@@ -259,7 +275,7 @@ export function SeriesView({
                   )}
                 </div>
               )}
-            </div>
+            </SharedPhoto>
 
             {activeEp?.isUnlocked && !videoError && (
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stoneBorder bg-alabaster px-6 py-2.5 text-xs">
@@ -306,7 +322,7 @@ export function SeriesView({
                 {series.creatorId?._id && (
                   <Link
                     href={`/studios/${series.creatorId._id}`}
-                    className="font-semibold text-petrol hover:underline"
+                    className="inline-flex min-h-11 items-center font-semibold text-petrol hover:underline"
                   >
                     Studio: {series.creatorId.creatorChannelName || series.creatorId.name} →
                   </Link>
@@ -354,50 +370,41 @@ export function SeriesView({
                         router.push('/auth');
                         return;
                       }
-                      setNotice('');
-                      await toggleBookmark(series).catch((err) => setNotice(err.message));
+                      setNotice(null);
+                      await toggleBookmark(series).catch((err) => setNotice(failed(err, 'Could not save it')));
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-stoneBorder bg-alabaster px-2.5 py-1 text-xs font-semibold text-ink hover:bg-sand"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-stoneBorder bg-alabaster px-3.5 text-sm font-semibold text-ink hover:bg-sand"
                   >
-                    <Bookmark className="h-3.5 w-3.5 text-terracotta" />
+                    <Bookmark
+                      className={`h-4 w-4 text-terracotta ${user?.bookmarks?.some((b) => b._id === series._id) ? 'fill-current' : ''}`}
+                      aria-hidden
+                    />
                     {user?.bookmarks?.some((b) => b._id === series._id) ? 'Saved' : 'Watchlist'}
                   </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const reason = window.prompt(
-                        'Report reason (inappropriate, copyright, misleading_ai, harassment, spam):',
-                        'inappropriate'
-                      );
-                      if (!reason) return;
-                      await apiFetch(`/api/series/${series._id}/report`, {
+                  <Menu
+                    label="Why are you reporting this?"
+                    options={REPORT_REASONS}
+                    onChoose={(reason) =>
+                      apiFetch(`/api/series/${series._id}/report`, {
                         method: 'POST',
                         token,
-                        body: JSON.stringify({
-                          reason: ['inappropriate', 'copyright', 'misleading_ai', 'harassment', 'spam'].includes(
-                            reason.trim()
-                          )
-                            ? reason.trim()
-                            : 'other',
-                          episodeId: activeEp?._id,
-                        }),
+                        body: JSON.stringify({ reason, episodeId: activeEp?._id }),
                       }).then(
-                        () => setNotice('Report submitted for moderation review.'),
-                        (err) => setNotice(err.message)
-                      );
-                    }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-stoneBorder px-2.5 py-1 text-xs font-medium text-inkMuted hover:bg-sand"
-                  >
-                    <Flag className="h-3.5 w-3.5" />
-                    Report
-                  </button>
+                        () => setNotice({ tone: 'success', text: 'Report submitted. Our team will look at it.' }),
+                        (err) => setNotice(failed(err, 'Could not send the report'))
+                      )
+                    }
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-stoneBorder px-3.5 text-sm font-medium text-inkMuted hover:bg-sand"
+                    trigger={
+                      <>
+                        <Flag className="h-4 w-4" aria-hidden />
+                        Report
+                      </>
+                    }
+                  />
                 </div>
               </div>
-              {notice && (
-                <p role="status" className="mt-4 rounded-xl bg-sand px-4 py-3 text-sm text-ink">
-                  {notice}
-                </p>
-              )}
+              <Notice value={notice} className="mt-4" />
               {promptPacks
                 .filter((pack) => pack.episodeId === activeEp?._id)
                 .map((pack) => (
@@ -442,7 +449,7 @@ export function SeriesView({
                             }
                             await loadPrompts(series._id);
                           } catch (err) {
-                            setNotice(err instanceof Error ? err.message : 'Could not unlock the prompt pack');
+                            setNotice(failed(err, 'Could not unlock the prompt pack'));
                           } finally {
                             setUnlockingPackId(null);
                           }
@@ -527,17 +534,15 @@ export function SeriesView({
           <div className="rounded-2xl border border-stoneBorder bg-white p-5">
             <div className="flex items-center justify-between border-b border-stoneBorder pb-3">
               <h2 className="font-serif text-xl font-semibold text-ink">Episodes</h2>
-              <select
-                value={selectedSeason}
-                onChange={(e) => setSelectedSeason(Number(e.target.value))}
-                className="rounded-lg border border-stoneBorder bg-alabaster px-2.5 py-1 text-xs font-semibold text-ink"
-              >
-                {seasons.map((sNum) => (
-                  <option key={sNum} value={sNum}>
-                    Season {sNum}
-                  </option>
-                ))}
-              </select>
+              {seasons.length > 1 && (
+                <Menu
+                  label="Season"
+                  value={selectedSeason}
+                  options={seasons.map((n) => ({ value: n, label: `Season ${n}` }))}
+                  onChoose={setSelectedSeason}
+                  className="-mr-2 flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-semibold text-ink hover:bg-sand"
+                />
+              )}
             </div>
 
             <div className="mt-4 space-y-2.5">
@@ -609,7 +614,7 @@ export function SeriesView({
           onClose={() => setUnlockModalEp(null)}
           onRequireAuth={() => router.push(`/auth?redirect=${encodeURIComponent(window.location.pathname)}`)}
           onUnlocked={() => {
-            setUnlockModalEp(null);
+            setNotice({ tone: 'success', text: `Episode ${unlockModalEp.episodeNumber} is unlocked.` });
             loadSeries();
           }}
         />

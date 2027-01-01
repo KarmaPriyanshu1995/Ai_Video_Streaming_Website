@@ -1,5 +1,5 @@
 export function Skeleton({ className = '' }: { className?: string }) {
-  return <div aria-hidden className={`animate-pulse rounded-lg bg-ink/[0.07] ${className}`} />;
+  return <div aria-hidden className={`shimmer rounded-lg bg-ink/[0.07] ${className}`} />;
 }
 
 /** Tells screen readers what the grey boxes mean. */
