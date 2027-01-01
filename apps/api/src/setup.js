@@ -4,6 +4,7 @@ import { checkPassword, hashPassword } from './lib/passwords.js';
 import { User } from './models/User.js';
 import { AdConfig } from './models/AdConfig.js';
 import { SiteSettings } from './models/SiteSettings.js';
+import { turnOnAutoApproval } from './services/approvals.js';
 import { PolicyDocument } from './models/PolicyDocument.js';
 
 export const DEMO_PASSWORD = 'Demo@1234';
@@ -20,6 +21,7 @@ const MIN_ADMIN_PASSWORD_LENGTH = 12;
 export async function ensureSiteDefaults() {
   await Promise.all([AdConfig.init(), SiteSettings.init(), PolicyDocument.init()]);
   await createSiteDefaults();
+  await turnOnAutoApproval();
 }
 
 // Safe when two instances start together: the second one finds the first one's document.

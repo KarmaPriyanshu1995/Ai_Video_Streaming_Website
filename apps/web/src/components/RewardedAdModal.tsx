@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Clock, Gift, PlayCircle, Share2, Sparkles, X } from 'lucide-react';
 import { AdConfig, apiFetch, EpisodeItem } from '@/lib/api';
+import { SITE_NAME } from '@/lib/site';
 
 interface RewardedAdModalProps {
   episode: EpisodeItem;
@@ -77,8 +78,8 @@ export function RewardedAdModal({
       setShareUrl(fullUrl);
       if (navigator.share) {
         await navigator.share({
-          title: `Watch Episode 1 free on StoryLoom`,
-          text: `I'm watching this AI webseries on StoryLoom — open Ep 1 free here:`,
+          title: `Watch Episode 1 free on ${SITE_NAME}`,
+          text: `I'm watching this AI webseries on ${SITE_NAME} — open Ep 1 free here:`,
           url: fullUrl,
         }).catch(() => {});
       } else if (navigator.clipboard) {
@@ -229,7 +230,7 @@ export function RewardedAdModal({
                 <p className="mt-1 truncate text-inkMuted">{shareUrl}</p>
                 <div className="mt-2 flex gap-2">
                   <a
-                    href={`https://wa.me/?text=${encodeURIComponent(`Watch Episode 1 free on StoryLoom: ${shareUrl}`)}`}
+                    href={`https://wa.me/?text=${encodeURIComponent(`Watch Episode 1 free on ${SITE_NAME}: ${shareUrl}`)}`}
                     target="_blank"
                     rel="noreferrer"
                     className="rounded-lg bg-petrol px-3 py-1.5 font-semibold text-white"

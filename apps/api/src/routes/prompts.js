@@ -121,7 +121,12 @@ router.post('/:id/archive', requireAuth, requireRole('creator', 'admin'), async 
 // Public / Authenticated: get the prompts of a series' videos (strictly redact full prompt unless entitled!)
 router.get('/series/:seriesId', optionalAuth, async (req, res) => {
   try {
-    const active = await PromptPack.find({ seriesId: req.params.seriesId, status: 'active' })
+    // While a series is hidden, its prompts are only for its creator, admins and past buyers.
+    const series = await Series.findById(req.params.seriesId).select('status creatorId').lean();
+    const open =
+      series?.status === 'approved' ||
+      (req.user && (req.user.role === 'admin' || String(series?.creatorId) === String(req.user._id)));
+    const active = !open ? [] : await PromptPack.find({ seriesId: req.params.seriesId, status: 'active' })
       .sort({ createdAt: -1 })
       .lean();
 
@@ -220,6 +225,10 @@ router.post('/:id/unlock-coins', requireAuth, async (req, res) => {
       return res.json({ unlocked: true, alreadyUnlocked: true, pack });
     }
 
+    if (!(await Series.exists({ _id: pack.seriesId, status: 'approved' }))) {
+      return res.status(404).json({ error: 'This prompt is not available right now' });
+    }
+
     // Coins are given away free, so a coin sale would leave the creator with nothing to withdraw.
     if (pack.priceMinor !== 0) {
       return res.status(402).json({ error: 'This prompt pack can only be bought with a payment.' });
@@ -239,6 +248,8 @@ router.post('/:id/unlock-coins', requireAuth, async (req, res) => {
 
     return res.status(201).json({ unlocked: true, purchase, pack });
   } catch (err) {
+    // Two taps at the same moment: the other one has it.
+    if (err?.code === 11000) return res.json({ unlocked: true, alreadyUnlocked: true });
     return fail(res, err, 'Could not unlock prompt pack');
   }
 });

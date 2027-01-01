@@ -11,7 +11,8 @@ export default function GlobalError({
     <div className="mx-auto max-w-lg px-4 py-20 text-center">
       <h2 className="font-serif text-3xl font-semibold text-ink">Something went wrong</h2>
       <p className="mt-2 text-sm text-inkMuted">
-        {error?.message || 'An unexpected error occurred while loading this page.'}
+        {/* In a live build a server error carries only a note for developers, and a digest. */}
+        {(!error?.digest && error?.message) || 'This page could not be loaded. Please try again in a minute.'}
       </p>
       <button
         onClick={reset}

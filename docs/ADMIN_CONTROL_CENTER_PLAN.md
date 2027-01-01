@@ -1,6 +1,6 @@
 # StoryLoom — Executive Admin & CMS Control Center Plan
 
-> **Status:** Architecture & Schema Blueprint for Review (No code modified yet per Strict Rule)  
+> **Status:** Built, then redesigned in January 2027: the panel now has a side menu and a home page, and the tabs below are out of date. Settings that nothing read were removed from it.
 > **Scope:** `apps/api` (Models & Routes), `apps/admin` (5-Tab Control Center), `apps/web` & `apps/mobile` (Public CMS & Analytics Hooks)
 
 ---

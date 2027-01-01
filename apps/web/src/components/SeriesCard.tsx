@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Eye } from 'lucide-react';
 import { SeriesItem } from '@/lib/api';
 import { CoverImage } from './CoverImage';
+import { LinkPending } from './LinkPending';
 
 export function SeriesCard({ item }: { item: SeriesItem }) {
   return (
@@ -12,9 +13,10 @@ export function SeriesCard({ item }: { item: SeriesItem }) {
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-sand">
         <CoverImage
           src={item.coverUrl}
-          alt=""
+          alt={item.title}
           className="group-hover:scale-105"
         />
+        <LinkPending />
         <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-semibold text-ink shadow-xs">
           {item.genre}
         </span>

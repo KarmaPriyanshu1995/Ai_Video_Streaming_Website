@@ -23,6 +23,7 @@ import { useAuth } from '@/context/AuthContext';
 import { CoverImage } from '@/components/CoverImage';
 import { EmptyState } from '@/components/EmptyState';
 import { RowsSkeleton, Skeleton, TileRowSkeleton } from '@/components/Skeleton';
+import { SITE_NAME } from '@/lib/site';
 
 interface AdvertiserAccount {
   _id: string;
@@ -224,7 +225,7 @@ export default function BusinessAdManagerPage() {
           key: order.keyId,
           amount: order.amountMinor,
           currency: order.currency,
-          name: 'StoryLoom Ads',
+          name: `${SITE_NAME} Ads`,
           description: `Ad Wallet Top-up (₹${(amountMinor / 100).toFixed(0)})`,
           order_id: order.razorpayOrderId,
           prefill: { name: user?.name || '', email: user?.email || '' },
@@ -358,7 +359,7 @@ export default function BusinessAdManagerPage() {
           <div className="max-w-2xl">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-sand px-3 py-1 text-xs font-semibold text-terracotta">
               <Megaphone className="h-3.5 w-3.5" />
-              StoryLoom Ads Manager • Web Portal Only
+              {SITE_NAME} Ads Manager • Web Portal Only
             </span>
             <h1 className="mt-3 font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
               Show your shop ad to 10,000 people for just ₹99
@@ -422,7 +423,7 @@ export default function BusinessAdManagerPage() {
             Sign in to launch your first ₹49/day ad
           </h2>
           <p className="mt-2 text-sm text-inkMuted">
-            Use your StoryLoom account to manage your prepaid ad wallet, hyper-local targeting, and
+            Use your {SITE_NAME} account to manage your prepaid ad wallet, hyper-local targeting, and
             live campaign stats.
           </p>
           <Link
@@ -821,7 +822,7 @@ export default function BusinessAdManagerPage() {
                 <span>Live Ad Card Preview</span>
               </div>
               <p className="mt-1 text-xs text-inkMuted">
-                How viewers will see your ad inside StoryLoom ({placement.replace('_', ' ')}):
+                How viewers will see your ad inside {SITE_NAME} ({placement.replace('_', ' ')}):
               </p>
 
               <div className="mt-4 rounded-2xl border border-stoneBorder bg-alabaster p-4">
@@ -860,7 +861,7 @@ export default function BusinessAdManagerPage() {
                   What You Get (₹{selectedPack.priceRupees} {selectedPack.tag})
                 </p>
                 <p className="mt-1">
-                  Your ad will be shown <strong>{selectedPack.viewsLabel}</strong> to StoryLoom
+                  Your ad will be shown <strong>{selectedPack.viewsLabel}</strong> to {SITE_NAME}
                   viewers in <strong>{targetCity || 'All India'}</strong>.
                 </p>
               </div>

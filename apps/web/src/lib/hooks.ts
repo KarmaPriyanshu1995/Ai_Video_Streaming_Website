@@ -13,6 +13,11 @@ export function useDebounced<T>(value: T, delayMs = 350): T {
   return settled;
 }
 
+export interface FirstPage<T> {
+  items: T[];
+  pagination: PageInfo;
+}
+
 /**
  * Loads a list one page at a time. `path` is the endpoint with its filters; changing it
  * starts again from page 1 and cancels the request that is no longer needed.
@@ -20,12 +25,15 @@ export function useDebounced<T>(value: T, delayMs = 350): T {
 export function usePagedList<T extends { _id: string }>(
   path: string,
   field: string,
-  token?: string | null
+  token?: string | null,
+  /** Page 1 of the first `path`, when the server already read it. */
+  initial?: FirstPage<T> | null
 ) {
-  const [items, setItems] = useState<T[]>([]);
+  const [items, setItems] = useState<T[]>(initial?.items || []);
   const [response, setResponse] = useState<Record<string, unknown> | null>(null);
-  const [info, setInfo] = useState<PageInfo | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [info, setInfo] = useState<PageInfo | null>(initial?.pagination || null);
+  const [loading, setLoading] = useState(!initial);
+  const skipFirstLoad = useRef(Boolean(initial));
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const request = useRef<AbortController | null>(null);
@@ -67,6 +75,10 @@ export function usePagedList<T extends { _id: string }>(
   );
 
   useEffect(() => {
+    if (skipFirstLoad.current) {
+      skipFirstLoad.current = false;
+      return;
+    }
     load(1);
     return () => request.current?.abort();
   }, [load]);

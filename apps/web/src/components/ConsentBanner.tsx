@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { SITE_NAME } from '@/lib/site';
 
 const CONSENT_KEY = 'storyloom_cookie_consent';
 
@@ -18,7 +19,7 @@ export function ConsentBanner() {
   return (
     <div className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-3xl rounded-2xl border border-stoneBorder bg-white p-4 shadow-lg sm:flex sm:items-center sm:justify-between sm:gap-4">
       <p className="text-xs leading-relaxed text-inkMuted">
-        StoryLoom uses essential cookies for login and ad-unlock tracking. Read our{' '}
+        {SITE_NAME} uses essential cookies for login and ad-unlock tracking. Read our{' '}
         <Link href="/legal/privacy" className="font-semibold text-petrol underline">
           Privacy Policy
         </Link>{' '}

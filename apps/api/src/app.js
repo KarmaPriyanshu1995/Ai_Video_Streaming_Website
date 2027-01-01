@@ -25,6 +25,7 @@ import reelsRoutes from './routes/reels.js';
 import rewardsRoutes from './routes/rewards.js';
 import promptsRoutes from './routes/prompts.js';
 import earningsRoutes from './routes/earnings.js';
+import refundRoutes from './routes/refunds.js';
 import adminRoutes from './routes/admin.js';
 import publicRoutes from './routes/public.js';
 
@@ -148,6 +149,7 @@ export function createApp() {
   app.use('/api/rewards', rewardsRoutes);
   app.use('/api/prompts', promptsRoutes);
   app.use('/api/earnings', earningsRoutes);
+  app.use('/api/refunds', refundRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/public', publicRoutes);
 
@@ -155,6 +157,8 @@ export function createApp() {
 
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
+    // multer: for example two files where one belongs
+    if (err.name === 'MulterError') err.status = 400;
     const expected = err.status && err.status < 500;
     req.log[expected ? 'warn' : 'error']({ err }, 'request failed');
     if (err.code === 'LIMIT_FILE_SIZE') {

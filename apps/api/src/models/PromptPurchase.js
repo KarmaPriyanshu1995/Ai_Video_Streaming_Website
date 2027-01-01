@@ -33,6 +33,7 @@ const promptPurchaseSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+promptPurchaseSchema.index({ paymentOrderId: 1 });
 promptPurchaseSchema.index({ buyerUserId: 1, promptPackId: 1 }, { unique: true });
 
 export const PromptPurchase = mongoose.model('PromptPurchase', promptPurchaseSchema);

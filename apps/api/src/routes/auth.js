@@ -17,6 +17,7 @@ import { enqueue } from '../jobs/queue.js';
 import { isEmailConfigured } from '../lib/email.js';
 import { checkPassword, hashPassword } from '../lib/passwords.js';
 import { fail } from '../lib/fail.js';
+import { newCreatorStatus, takeDownCreator } from '../services/approvals.js';
 
 const router = express.Router();
 const MAX_CODE_TRIES = 5;
@@ -25,7 +26,7 @@ const hashCode = (email, code) =>
   crypto.createHmac('sha256', env.jwtSecret).update(`${email}:${code}`).digest('hex');
 
 const registerSchema = z.object({
-  name: z.string().min(2).max(80),
+  name: z.string().trim().min(2, 'Enter your name (at least 2 letters)').max(80),
   email: z.string().email(),
   password: z.string().min(8, 'Use at least 8 characters for the password').max(100),
   role: z.enum(['viewer', 'creator']).optional().default('viewer'),
@@ -50,7 +51,7 @@ router.post('/register', async (req, res) => {
       passwordHash,
       role: isCreatorRequest ? 'creator' : 'viewer',
       isCreatorEnrolled: isCreatorRequest,
-      creatorStatus: isCreatorRequest ? 'pending' : 'none',
+      creatorStatus: isCreatorRequest ? await newCreatorStatus() : 'none',
       creatorChannelName: data.creatorChannelName || `${data.name} Studios`,
       creatorBio: data.creatorBio,
     });
@@ -73,6 +74,8 @@ router.post('/register', async (req, res) => {
     if (err instanceof z.ZodError) {
       return res.status(400).json({ error: err.issues[0]?.message || 'Invalid input' });
     }
+    // Two taps on the button at the same moment.
+    if (err?.code === 11000) return res.status(409).json({ error: 'Email already registered' });
     return fail(res, err, 'Registration failed');
   }
 });
@@ -311,7 +314,7 @@ router.post('/apply-creator', requireAuth, async (req, res) => {
     // An admin or an approved creator must not lose that by applying again.
     if (req.user.role !== 'admin') {
       req.user.role = 'creator';
-      if (req.user.creatorStatus !== 'approved') req.user.creatorStatus = 'pending';
+      req.user.creatorStatus = await newCreatorStatus(req.user.creatorStatus);
     }
     req.user.isCreatorEnrolled = true;
     req.user.creatorTermsAcceptedAt = new Date();
@@ -373,6 +376,8 @@ router.get('/me/export', requireAuth, async (req, res) => {
 router.delete('/me', requireAuth, async (req, res) => {
   try {
     const userId = req.user._id;
+    // First, so nothing of theirs is still on sale once the account is gone.
+    await takeDownCreator(userId);
     await Promise.all([
       UnlockRecord.deleteMany({ userId }),
       AnalyticsEvent.deleteMany({ userId }),

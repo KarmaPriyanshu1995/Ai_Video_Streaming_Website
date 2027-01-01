@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { adminFetch } from '@/lib/adminApi';
-import { RowsSkeleton } from './ListParts';
+import { RowsSkeleton } from '@/components/ListParts';
+import { PageHead, Panel } from '@/components/ui';
 
 interface Timing {
   count: number;
@@ -29,7 +30,16 @@ const ms = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)} s` : `${n} ms`)
 const when = (iso: string) =>
   new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 
-export function PerformancePanel() {
+export function HealthSection() {
+  return (
+    <>
+      <PageHead title="Site health" note="How fast and how reliably the site answers." />
+      <Health />
+    </>
+  );
+}
+
+function Health() {
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState('');
 
@@ -46,7 +56,7 @@ export function PerformancePanel() {
 
   if (!report) {
     return (
-      <div className="mt-6">
+      <div>
         {error ? (
           <p role="alert" className="text-sm text-red-700">
             {error}{' '}
@@ -65,7 +75,7 @@ export function PerformancePanel() {
   const slow = perf.overall.p95 > perf.limitMs;
   const tiles = [
     {
-      label: 'p95 response time',
+      label: 'Slow requests (p95)',
       value: perf.overall.count ? ms(perf.overall.p95) : 'No data',
       note: slow ? `Above the ${ms(perf.limitMs)} limit` : '95 of 100 requests are faster',
       bad: slow,
@@ -90,26 +100,27 @@ export function PerformancePanel() {
   ];
 
   return (
-    <div className="mt-6 space-y-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-stoneBorder bg-stoneBorder bg-clip-padding lg:grid-cols-4">
         {tiles.map((t) => (
-          <div key={t.label} className="rounded-2xl border border-stoneBorder bg-white p-5">
-            <p className="text-xs font-semibold text-inkMuted">{t.label}</p>
-            <p className={`mt-2 text-2xl font-semibold ${t.bad ? 'text-red-700' : 'text-ink'}`}>
+          <div key={t.label} className="bg-white p-4 sm:p-5">
+            <p className="text-sm font-semibold text-inkMuted">{t.label}</p>
+            <p
+              className={`mt-1 text-2xl font-bold tracking-tight ${t.bad ? 'text-red-700' : 'text-ink'}`}
+            >
               {t.value}
             </p>
-            <p className="mt-1 text-xs text-inkLight">{t.note}</p>
+            <p className="mt-0.5 text-sm text-inkMuted">{t.note}</p>
           </div>
         ))}
       </div>
 
-      <section className="rounded-2xl border border-stoneBorder bg-white p-6">
-        <h2 className="font-serif text-xl font-semibold text-ink">Slowest requests</h2>
+      <Panel title="Slowest requests">
         {perf.routes.length === 0 ? (
           <p className="mt-3 text-sm text-inkMuted">Numbers appear once people use the site.</p>
         ) : (
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-stoneBorder text-inkMuted">
                   <th className="py-2 pr-4 font-semibold">Request</th>
@@ -124,14 +135,16 @@ export function PerformancePanel() {
                   <tr key={r.route} className="border-b border-stoneBorder">
                     <td className="py-2 pr-4 font-mono text-ink">{r.route}</td>
                     <td
-                      className={`py-2 pr-4 text-right font-semibold ${
+                      className={`whitespace-nowrap py-2 pr-4 text-right font-semibold ${
                         r.p95 > perf.limitMs ? 'text-red-700' : 'text-ink'
                       }`}
                     >
                       {ms(r.p95)}
                     </td>
-                    <td className="py-2 pr-4 text-right">{ms(r.p50)}</td>
-                    <td className="py-2 pr-4 text-right">{r.count.toLocaleString()}</td>
+                    <td className="whitespace-nowrap py-2 pr-4 text-right">{ms(r.p50)}</td>
+                    <td className="whitespace-nowrap py-2 pr-4 text-right">
+                      {r.count.toLocaleString()}
+                    </td>
                     <td className="py-2 text-right">{r.errorCount}</td>
                   </tr>
                 ))}
@@ -139,12 +152,11 @@ export function PerformancePanel() {
             </table>
           </div>
         )}
-      </section>
+      </Panel>
 
       {jobs.failed.length > 0 && (
-        <section className="rounded-2xl border border-stoneBorder bg-white p-6">
-          <h2 className="font-serif text-xl font-semibold text-ink">Failed background jobs</h2>
-          <ul className="mt-3 divide-y divide-stoneBorder text-xs">
+        <Panel title="Failed background jobs">
+          <ul className="mt-3 divide-y divide-stoneBorder text-sm">
             {jobs.failed.map((j) => (
               <li key={j._id} className="py-2">
                 <span className="font-semibold text-ink">{j.type}</span>{' '}
@@ -154,7 +166,7 @@ export function PerformancePanel() {
               </li>
             ))}
           </ul>
-        </section>
+        </Panel>
       )}
     </div>
   );

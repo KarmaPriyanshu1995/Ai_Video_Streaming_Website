@@ -3,6 +3,8 @@
 > **Design System:** Daylight Editorial Cinema (Warm Alabaster `#FAF9F6`, Pure Surface `#FFFFFF`, Subtle Sand `#F3F1EC`, Deep Ink `#111215`, Primary Play `#E04F33`, Rewards `#D97706`, Filmmaker Studio `#0F766E`)  
 > **Zero-Regression Contract:** 100% of existing API routes, auth/guest sessions, unlock timers, Share-to-Unlock tokens, Scratch Card claim/reveal endpoints, and CreatorLedger calculations remain untouched.
 
+> **Website update (January 2027):** the website now uses neutral greys (`#FAFAFA`, `#F1F1F3`) and one typeface, Plus Jakarta Sans. Accents are unchanged. The home page is a marketing page: `HomeScreen.tsx` lists its sections, `components/home` holds them, and `home/samples.ts` has the poster wall, free prompts and "Coming soon" titles. Admin and mobile keep the values above.
+
 ---
 
 ## 1. Surface & Adapter Mapping (UI-Only Layer)

@@ -2,15 +2,16 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Clapperboard, Film, LogOut, User as UserIcon } from 'lucide-react';
+import { Clapperboard, Film, LogOut } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { Skeleton } from './Skeleton';
 import { adManagerOpen } from '@/lib/features';
+import { SITE_NAME } from '@/lib/site';
 
 const LINKS = [
-  { href: '/browse', label: 'Browse' },
-  { href: '/reels', label: 'Reels' },
+  { href: '/browse', label: 'Videos' },
   { href: '/prompts', label: 'Prompts' },
+  { href: '/reels', label: 'Reels' },
   { href: '/rewards', label: 'Rewards' },
 ];
 
@@ -24,7 +25,7 @@ export function Navbar({
   const isCreator = Boolean(user && (user.role === 'creator' || user.role === 'admin'));
 
   return (
-    <header className="sticky top-0 z-40 border-b border-stoneBorder bg-alabaster/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-40 border-b border-stoneBorder bg-white/95 backdrop-blur-sm">
       {announcement && (
         <div className="bg-petrol px-4 py-1.5 text-center text-xs font-medium text-white">
           <Link href={announcement.link} className="hover:underline">
@@ -37,14 +38,7 @@ export function Navbar({
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-terracotta text-white transition-colors group-hover:bg-terracottaHover">
             <Film className="h-5 w-5" />
           </div>
-          <div>
-            <span className="font-serif text-xl font-semibold tracking-tight text-ink">
-              StoryLoom
-            </span>
-            <span className="ml-2 hidden rounded-full bg-sand px-2 py-0.5 text-[11px] font-medium text-inkMuted sm:inline-block">
-              AI Webseries
-            </span>
-          </div>
+          <span className="text-xl font-bold tracking-tight text-ink">{SITE_NAME}</span>
         </Link>
 
         <div className="flex items-center gap-2 lg:gap-4">
@@ -88,13 +82,20 @@ export function Navbar({
               </button>
             </div>
           ) : (
-            <Link
-              href="/auth"
-              className="flex items-center gap-1.5 rounded-lg bg-ink px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-ink/90"
-            >
-              <UserIcon className="h-4 w-4" />
-              <span>Sign In</span>
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/auth?redirect=/creator"
+                className="hidden rounded-lg px-3.5 py-2 text-sm font-semibold text-ink transition-colors hover:bg-sand sm:block"
+              >
+                Sell a prompt
+              </Link>
+              <Link
+                href="/auth"
+                className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-ink/90"
+              >
+                Sign in
+              </Link>
+            </div>
           )}
         </div>
       </div>

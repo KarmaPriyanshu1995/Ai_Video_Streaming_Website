@@ -5,13 +5,11 @@ import { useEffect } from 'react';
 interface AdSenseBannerProps {
   publisherId?: string;
   slotId?: string;
-  label?: string;
 }
 
 export function AdSenseBanner({
   publisherId,
   slotId,
-  label = 'Sponsored Placement',
 }: AdSenseBannerProps) {
   const client = publisherId || process.env.NEXT_PUBLIC_ADSENSE_CLIENT || '';
 
@@ -44,22 +42,6 @@ export function AdSenseBanner({
     );
   }
 
-  return (
-    <div className="my-6 flex min-h-[152px] flex-col items-center justify-between gap-3 rounded-xl border border-stoneBorder bg-sand/70 px-5 py-4 sm:min-h-[122px] sm:flex-row">
-      <div>
-        <span className="inline-block rounded bg-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-inkMuted border border-stoneBorder">
-          {label}
-        </span>
-        <p className="mt-1 text-sm font-medium text-ink">
-          Ad-Supported Free Streaming
-        </p>
-        <p className="text-xs text-inkMuted">
-          Short creator-supporting sponsorships keep pilot episodes free for everyone.
-        </p>
-      </div>
-      <div className="shrink-0 rounded-lg border border-stoneBorder bg-white px-3 py-1.5 text-xs font-semibold text-petrol">
-        StoryLoom Partner Slot
-      </div>
-    </div>
-  );
+  // No ad account yet: show nothing rather than an empty box.
+  return null;
 }

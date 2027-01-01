@@ -32,6 +32,8 @@ const seriesSchema = new mongoose.Schema(
       enum: ['pending', 'approved', 'rejected'],
       default: 'pending',
     },
+    // Several viewers reported it, so it waits for an admin.
+    hiddenByReports: { type: Boolean, default: false },
     rejectionReason: { type: String, default: '' },
     totalViews: { type: Number, default: 0 },
     featured: { type: Boolean, default: false },
