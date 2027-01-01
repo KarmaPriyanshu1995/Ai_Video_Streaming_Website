@@ -18,6 +18,7 @@ const withdrawable = (creatorId) => ({
   sourceChannel: 'prompt_sale',
   direction: 'credit',
   idempotencyKey: { $regex: '^prompt_rzp:' },
+  status: { $ne: 'reversed' },
 });
 
 const sum = (entries) => entries.reduce((total, e) => total + e.amountMinor, 0);

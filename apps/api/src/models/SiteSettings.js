@@ -12,7 +12,8 @@ const siteSettingsSchema = new mongoose.Schema(
   {
     key: { type: String, default: 'global', unique: true },
     maintenanceMode: { type: Boolean, default: false },
-    autoApproveCreators: { type: Boolean, default: false },
+    autoApproveCreators: { type: Boolean, default: true },
+    autoApproveSeries: { type: Boolean, default: true },
     supportEmail: { type: String, default: 'support@storyloom.in' },
     announcementEnabled: { type: Boolean, default: true },
     announcementText: {

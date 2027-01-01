@@ -3,6 +3,7 @@ import { isEmailConfigured } from '../lib/email.js';
 import { logger } from '../lib/logger.js';
 import { flushMetrics } from '../lib/metrics.js';
 import { isRemoteStorage } from '../storage.js';
+import { settleDueRefunds } from '../services/refunds.js';
 import { enqueue } from './queue.js';
 
 let timer = null;
@@ -21,6 +22,7 @@ export async function everyMinute() {
       { uniqueKey: `slow-alert:${Math.floor(Date.now() / (6 * 3600 * 1000))}` }
     );
   }
+  await settleDueRefunds();
   // The first server awake on a new day (India time) makes that day's backup.
   if (isRemoteStorage()) {
     const day = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);

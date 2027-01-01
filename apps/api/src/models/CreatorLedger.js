@@ -28,7 +28,7 @@ const creatorLedgerSchema = new mongoose.Schema(
     amountMinor: { type: Number, required: true, min: 0 }, // Integer minor units (paise/cents)
     status: {
       type: String,
-      enum: ['pending', 'cleared', 'escrow', 'paid'],
+      enum: ['pending', 'cleared', 'escrow', 'paid', 'reversed'], // reversed: the sale was refunded
       default: 'pending',
     },
     availableAt: { type: Date, required: true },

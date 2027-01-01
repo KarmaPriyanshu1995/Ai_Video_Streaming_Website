@@ -3,9 +3,9 @@
 @tailwind utilities;
 
 :root {
-  --bg-canvas: #FAF9F6;
+  --bg-canvas: #FAFAFA;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #F3F1EC;
+  --bg-subtle: #F1F1F3;
   --bg-dark-ink: #111215;
   --text-primary: #111215;
   --text-secondary: #52525B;
@@ -79,5 +79,14 @@
   .animate-editorial-2,
   .animate-editorial-3 {
     animation: none !important;
+  }
+}
+
+/* An iPhone zooms into the page when a field's text is smaller than this. */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  select,
+  textarea {
+    font-size: 16px !important;
   }
 }

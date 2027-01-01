@@ -12,6 +12,8 @@ import { PolicyDocument } from '../src/models/PolicyDocument.js';
 import { PaymentOrder } from '../src/models/PaymentOrder.js';
 import { CreatorLedger } from '../src/models/CreatorLedger.js';
 import { AdvertiserAccount } from '../src/models/AdvertiserAccount.js';
+import { AnalyticsEvent } from '../src/models/AnalyticsEvent.js';
+import { PromptPurchase } from '../src/models/PromptPurchase.js';
 
 let server;
 let baseUrl;
@@ -137,6 +139,40 @@ test('admin can view stats and approve pending creator', async () => {
   assert.equal(statsRes.status, 200);
   const { stats } = await statsRes.json();
   assert.ok(stats.totalSeries >= 4);
+});
+
+test('admin overview counts only what is in the database', async () => {
+  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'admin@storyloom.in', password: 'Demo@1234' }),
+  });
+  const { token } = await loginRes.json();
+  const get = async (path) => {
+    const res = await fetch(`${baseUrl}/api/admin${path}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(res.status, 200);
+    return res.json();
+  };
+  const { analytics } = await get('/analytics/overview');
+
+  // The demo data has three visits, all from today.
+  assert.equal(analytics.dailyVisits.length, 30);
+  assert.equal(
+    analytics.dailyVisits.reduce((n, d) => n + d.visits, 0),
+    await AnalyticsEvent.countDocuments({ eventType: 'page_visit' })
+  );
+  assert.ok(analytics.dailyVisits.at(-1).visits >= 3);
+  assert.equal(
+    analytics.sales.allTime.count,
+    await PromptPurchase.countDocuments({ paymentMethod: 'razorpay', status: 'completed' })
+  );
+
+  const open = await get('/payouts?status=open');
+  assert.equal(open.payouts.length, analytics.waiting.payouts);
+  assert.ok(open.payouts.every((p) => ['pending', 'approved'].includes(p.status)));
+  assert.equal((await get('/reports?status=open')).reports.length, analytics.waiting.reports);
 });
 
 test('RBAC blocks unauthenticated admin access and pending creator episode uploads', async () => {

@@ -158,6 +158,17 @@ Pricing: Free (0) or ₹29–₹999 (2900–99900 minor units).
 
 ---
 
+## Refunds · `/api/refunds`
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| POST | `/` | ✓ | Ask for a refund: `{ purchaseId, reason, details }`, reason `missing`, `wrong_video` or `charged_twice`. |
+| GET | `/mine` | ✓ | The buyer's refunds and their status. |
+| GET | `/claims` | ✓ creator | Claims about the creator's prompts. |
+| POST | `/:id/answer` | ✓ creator | Answer a claim: `{ agree, note }`. |
+
+---
+
 ## Payments · `/api/payments`
 
 | Method | Path | Auth | Description |
@@ -196,6 +207,8 @@ All endpoints require `role: admin`.
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/dashboard` | Counts: users, series, episodes, revenue. |
+| GET | `/analytics/overview` | The admin home page: what waits for a decision, prompt sales, visits per day (30 days, India time), people and top series. Counted, never estimated. |
+| GET | `/payouts`, `/reports` | Newest first. `?status=open` leaves out the finished ones. |
 | GET | `/users` | Paginated user list. |
 | PUT | `/users/:id/role` | Change user role. |
 | DELETE | `/users/:id` | Hard-delete a user. |

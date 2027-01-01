@@ -107,10 +107,21 @@ test('logs are one JSON object per line and never hold a token', async () => {
 test('on a deploy, the old server finishes open requests and stops cleanly', async () => {
   const [a] = servers;
   const exited = new Promise((resolve) => a.child.once('exit', resolve));
-  const open = fetch(`${a.base}/api/series`);
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  // Half of this request arrives before the stop and half after it, on a connection that the
+  // client would like to keep.
+  const agent = new http.Agent({ keepAlive: true });
+  const body = JSON.stringify({ email: 'owner@example.com', password: 'a-long-enough-password' });
+  const headers = { 'Content-Type': 'application/json', 'Content-Length': body.length };
+  const open = http.request(`${a.base}/api/auth/login`, { method: 'POST', agent, headers });
+  const answered = new Promise((resolve, reject) => {
+    open.on('error', reject).on('response', (res) => res.resume().on('end', () => resolve(res.statusCode)));
+  });
+  open.write(body.slice(0, 10));
+  await new Promise((resolve) => setTimeout(resolve, 200));
   a.child.kill('SIGTERM'); // to npm, as Railway does
-  assert.equal((await open).status, 200);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  open.end(body.slice(10));
+  assert.equal(await answered, 200);
   assert.equal(await exited, 0);
   assert.match(a.logs, /shutting down/);
   assert.ok(traces > 0, 'OpenTelemetry traces reached the collector');

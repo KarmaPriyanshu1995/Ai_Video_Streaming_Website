@@ -4,8 +4,8 @@ export default {
   theme: {
     extend: {
       colors: {
-        alabaster: '#FAF9F6',
-        sand: '#F3F1EC',
+        alabaster: '#FAFAFA',
+        sand: '#F1F1F3',
         stoneBorder: 'rgba(17, 18, 21, 0.08)',
         borderStrong: 'rgba(17, 18, 21, 0.16)',
         ink: '#111215',
@@ -21,7 +21,8 @@ export default {
       },
       fontFamily: {
         sans: ['var(--font-jakarta-ext)', 'var(--font-jakarta)', 'system-ui', 'sans-serif'],
-        serif: ['var(--font-newsreader-ext)', 'var(--font-newsreader)', 'Georgia', 'serif'],
+        // Headings use the same typeface as the text. The class name is from the earlier look.
+        serif: ['var(--font-jakarta-ext)', 'var(--font-jakarta)', 'system-ui', 'sans-serif'],
       },
     },
   },

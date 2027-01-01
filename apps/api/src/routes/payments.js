@@ -5,24 +5,21 @@ import { PaymentOrder } from '../models/PaymentOrder.js';
 import { AdvertiserAccount } from '../models/AdvertiserAccount.js';
 import { PromptPack } from '../models/PromptPack.js';
 import { PromptPurchase } from '../models/PromptPurchase.js';
-import { CreatorLedger } from '../models/CreatorLedger.js';
+import { Series } from '../models/Series.js';
 import { PRIVATE_USER_FIELDS, User } from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
-import { CircuitBreaker } from '../lib/breaker.js';
+import { isRazorpayLive, razorpayRequest } from '../lib/razorpay.js';
 import { idempotent } from '../middleware/idempotency.js';
 import { fail } from '../lib/fail.js';
+import { deliverPrompt } from '../services/promptOrders.js';
+import { refundBounced, refundPayment } from '../services/refunds.js';
 
 const router = express.Router();
-const razorpay = new CircuitBreaker('Payment service', { isFailure: (err) => !(err.status < 500) });
 
 const sameText = (a, b) => {
   const [x, y] = [Buffer.from(String(a)), Buffer.from(String(b))];
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 };
-
-function isRazorpayLive() {
-  return Boolean(env.razorpayKeyId && env.razorpayKeySecret);
-}
 
 // Demo orders and Razorpay test keys move no money, so production must refuse both.
 function paymentsAvailable() {
@@ -81,6 +78,9 @@ router.post('/razorpay/create-order', requireAuth, idempotent, async (req, res) 
       if (String(pack.creatorId) === String(req.user._id)) {
         return res.status(400).json({ error: 'This is your own prompt pack' });
       }
+      if (!(await Series.exists({ _id: pack.seriesId, status: 'approved' }))) {
+        return res.status(404).json({ error: 'This prompt is not on sale right now' });
+      }
       const versions = await PromptPack.distinct('_id', { episodeId: pack.episodeId });
       const owned = await PromptPurchase.exists({
         buyerUserId: req.user._id,
@@ -88,6 +88,9 @@ router.post('/razorpay/create-order', requireAuth, idempotent, async (req, res) 
         status: 'completed',
       });
       if (owned) return res.status(409).json({ error: 'You already own the prompt for this video' });
+      if (await PromptPurchase.exists({ buyerUserId: req.user._id, promptPackId: pack._id })) {
+        return res.status(409).json({ error: 'You already got a refund for this prompt' });
+      }
       finalAmt = pack.priceMinor;
     }
 
@@ -108,38 +111,14 @@ router.post('/razorpay/create-order', requireAuth, idempotent, async (req, res) 
     let mode = 'demo';
 
     if (isRazorpayLive()) {
-      const auth = Buffer.from(`${env.razorpayKeyId}:${env.razorpayKeySecret}`).toString('base64');
-      const rzpBody = await razorpay.run(async () => {
-        const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Basic ${auth}`,
-          },
-          body: JSON.stringify({
-            amount: amt,
-            currency: 'INR',
-            receipt: `sl_${Date.now()}`,
-            notes: {
-              userId: String(req.user._id),
-              purpose,
-            },
-          }),
-          signal: AbortSignal.timeout(10000),
-        }).catch((err) => {
-          req.log.error({ err }, 'Razorpay did not answer');
-          throw Object.assign(new Error('The payment service did not answer. Please try again.'), {
-            status: 504,
-          });
-        });
-        const body = await rzpRes.json().catch(() => ({}));
-        if (!rzpRes.ok || !body.id) {
-          const message = body?.error?.description || 'Failed to create Razorpay order';
-          // Our own bad request is not an outage, so it must not trip the breaker.
-          const status = rzpRes.status >= 400 && rzpRes.status < 500 ? 400 : 502;
-          throw Object.assign(new Error(message), { status });
-        }
-        return body;
+      const rzpBody = await razorpayRequest('POST', '/orders', {
+        body: {
+          amount: amt,
+          currency: 'INR',
+          receipt: `sl_${Date.now()}`,
+          notes: { userId: String(req.user._id), purpose },
+        },
+        failMessage: 'Failed to create Razorpay order',
       });
       razorpayOrderId = rzpBody.id;
       mode = 'live';
@@ -177,7 +156,7 @@ router.post('/razorpay/create-order', requireAuth, idempotent, async (req, res) 
   }
 });
 
-async function fulfillOrder(order, paymentId) {
+export async function fulfillOrder(order, paymentId) {
   // The browser and the webhook can both report the same payment at once.
   // Only the call that flips the status may credit the user.
   const claimed = await PaymentOrder.findOneAndUpdate(
@@ -185,7 +164,11 @@ async function fulfillOrder(order, paymentId) {
     { $set: { status: 'paid', razorpayPaymentId: paymentId || `pay_demo_${Date.now()}` } },
     { returnDocument: 'after' }
   );
-  if (!claimed) return { alreadyPaid: true };
+  if (!claimed) {
+    // If the server stopped between taking the payment and giving the prompt, finish it now.
+    const paid = await PaymentOrder.findOne({ _id: order._id, purpose: 'prompt_pack', status: 'paid' });
+    return { ...(paid ? await deliverPrompt(paid) : {}), alreadyPaid: true };
+  }
   order.status = claimed.status;
   order.razorpayPaymentId = claimed.razorpayPaymentId;
 
@@ -238,52 +221,7 @@ async function fulfillOrder(order, paymentId) {
     return { user };
   }
 
-  if (order.purpose === 'prompt_pack' && order.meta?.promptPackId) {
-    const pack = await PromptPack.findById(order.meta.promptPackId).lean();
-    if (pack) {
-      await PromptPurchase.updateOne(
-        { buyerUserId: order.userId, promptPackId: pack._id },
-        {
-          $setOnInsert: {
-            buyerUserId: order.userId,
-            promptPackId: pack._id,
-            creatorId: pack.creatorId,
-            paymentMethod: 'razorpay',
-            paymentOrderId: order._id,
-            priceMinor: order.amountMinor,
-            status: 'completed',
-            firstAccessedAt: new Date(),
-          },
-        },
-        { upsert: true }
-      );
-      await PromptPack.updateOne({ _id: pack._id }, { $inc: { salesCount: 1 } });
-
-      // 80% Creator / 20% StoryLoom split
-      if (String(pack.creatorId) !== String(order.userId)) {
-        const creatorShare = Math.round(order.amountMinor * 0.8);
-        await CreatorLedger.updateOne(
-          { idempotencyKey: `prompt_rzp:${order._id}` },
-          {
-            $setOnInsert: {
-              entryGroupId: `grp_prompt_${order._id}`,
-              creatorId: pack.creatorId,
-              seriesId: pack.seriesId,
-              sourceChannel: 'prompt_sale',
-              direction: 'credit',
-              amountMinor: creatorShare,
-              status: 'pending',
-              availableAt: new Date(Date.now() + 7 * 86400000),
-              idempotencyKey: `prompt_rzp:${order._id}`,
-              note: `Prompt pack sale (${pack.title})`,
-            },
-          },
-          { upsert: true }
-        );
-      }
-      return { promptPackId: pack._id, unlocked: true };
-    }
-  }
+  if (order.purpose === 'prompt_pack') return deliverPrompt(claimed);
 
   return {};
 }
@@ -358,8 +296,18 @@ router.post('/razorpay/webhook', async (req, res) => {
       const order = await PaymentOrder.findOne({ razorpayOrderId: entity.order_id });
       if (order) {
         await fulfillOrder(order, entity.id);
+        // A second payment for an order that was already paid.
+        const settled = await PaymentOrder.findById(order._id).lean();
+        if (settled.mode === 'live' && entity.id && settled.razorpayPaymentId !== entity.id) {
+          await refundPayment(settled, 'charged_twice', {
+            paymentId: entity.id,
+            amountMinor: entity.amount,
+          });
+        }
       }
     }
+    const refund = req.body?.payload?.refund?.entity;
+    if (event === 'refund.failed' && refund?.id) await refundBounced(refund);
     return res.json({ ok: true });
   } catch (err) {
     return fail(res, err, 'Webhook processing failed');

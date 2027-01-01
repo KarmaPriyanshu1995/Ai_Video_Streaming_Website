@@ -7,15 +7,29 @@ import { AuthProvider } from '@/context/AuthContext';
 import { Navbar } from '@/components/Navbar';
 import { ConsentBanner } from '@/components/ConsentBanner';
 import { readPublic } from '@/lib/server';
+import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from '@/lib/site';
 
 interface SiteConfig {
   settings?: { announcementEnabled?: boolean; announcementText?: string; announcementLink?: string };
 }
 
+const FOOTER = [
+  { title: 'Watch', links: [['Videos', '/browse'], ['Reels', '/reels'], ['Rewards', '/rewards']] },
+  {
+    title: 'Prompts',
+    links: [['Buy prompts', '/prompts'], ['Sell your prompts', '/creator'], ['Creator guidelines', '/legal/creator-guidelines']],
+  },
+  {
+    title: 'Help',
+    links: [['Your account', '/auth'], ['Terms', '/legal/terms'], ['Privacy', '/legal/privacy'], ['Cookies and refunds', '/legal/cookies-refund']],
+  },
+];
+
 export const metadata: Metadata = {
-  title: 'StoryLoom — AI Video Story Webseries Platform',
-  description:
-    'Discover original AI-crafted video webseries. Watch free episodes, unlock next chapters with short ads, or publish your own series.',
+  metadataBase: new URL(siteUrl()),
+  title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
+  description: SITE_DESCRIPTION,
+  openGraph: { siteName: SITE_NAME, type: 'website' },
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -45,31 +59,32 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 {/* A full screen tall, so the footer never jumps while a page is loading. */}
                 <main className="min-h-screen flex-1">{children}</main>
                 <ConsentBanner />
-                <footer className="border-t border-stoneBorder bg-white py-8 mt-16">
-                  <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-inkMuted sm:flex-row sm:px-6">
-                    <p>© {new Date().getFullYear()} StoryLoom. Crafted for AI Storytellers & Viewers.</p>
-                    <div className="flex flex-wrap items-center gap-4">
-                      <Link href="/prompts" className="hover:text-ink">
-                        Prompt Store
-                      </Link>
-                      <span>•</span>
-                      <Link href="/legal/privacy" className="hover:text-ink">
-                        Privacy
-                      </Link>
-                      <span>•</span>
-                      <Link href="/legal/terms" className="hover:text-ink">
-                        Terms
-                      </Link>
-                      <span>•</span>
-                      <Link href="/legal/creator-guidelines" className="hover:text-ink">
-                        Creator Guidelines
-                      </Link>
-                      <span>•</span>
-                      <Link href="/auth" className="hover:text-ink">
-                        Account
-                      </Link>
+                <footer className="mt-16 border-t border-stoneBorder bg-white py-12">
+                  <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 md:grid-cols-[2fr_1fr_1fr_1fr]">
+                    <div>
+                      <p className="text-lg font-bold text-ink">{SITE_NAME}</p>
+                      <p className="mt-1 max-w-xs text-sm text-inkMuted">
+                        Watch AI videos. Buy and sell the prompts behind them.
+                      </p>
                     </div>
+                    {FOOTER.map(({ title, links }) => (
+                      <nav key={title} aria-label={title}>
+                        <p className="text-sm font-semibold text-ink">{title}</p>
+                        <ul className="mt-2">
+                          {links.map(([label, href]) => (
+                            <li key={href}>
+                              <Link href={href} className="inline-block py-1.5 text-sm text-inkMuted hover:text-ink">
+                                {label}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      </nav>
+                    ))}
                   </div>
+                  <p className="mx-auto mt-10 max-w-6xl px-4 text-sm text-inkLight sm:px-6">
+                    © {new Date().getFullYear()} {SITE_NAME}
+                  </p>
                 </footer>
               </AuthProvider>
             </body>

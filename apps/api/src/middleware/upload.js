@@ -17,6 +17,9 @@ const ALLOWED_IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 const ALLOWED_VIDEO_MIMES = new Set(['video/mp4', 'video/quicktime', 'video/webm']);
 const ALLOWED_VIDEO_EXTS = new Set(['.mp4', '.mov', '.webm']);
 
+// Without a status the visitor would only see "Internal server error".
+const refuse = (message) => Object.assign(new Error(message), { status: 400 });
+
 function makeStorage(destDir, fallbackExt) {
   return multer.diskStorage({
     destination: (_req, _file, cb) => cb(null, destDir),
@@ -33,7 +36,7 @@ export const uploadCover = multer({
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname || '').toLowerCase();
     if (!ALLOWED_IMAGE_MIMES.has(file.mimetype) || !ALLOWED_IMAGE_EXTS.has(ext)) {
-      return cb(new Error('Only JPG, PNG, or WebP cover images are allowed'));
+      return cb(refuse('Only JPG, PNG, or WebP cover images are allowed'));
     }
     cb(null, true);
   },
@@ -45,7 +48,7 @@ export const uploadVideo = multer({
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname || '').toLowerCase();
     if (!ALLOWED_VIDEO_MIMES.has(file.mimetype) || !ALLOWED_VIDEO_EXTS.has(ext)) {
-      return cb(new Error('Only MP4, MOV, or WebM videos are allowed'));
+      return cb(refuse('Only MP4, MOV, or WebM videos are allowed'));
     }
     cb(null, true);
   },
@@ -61,7 +64,7 @@ export const uploadAdCreative = multer({
     const isImage = ALLOWED_IMAGE_MIMES.has(file.mimetype) && ALLOWED_IMAGE_EXTS.has(ext);
     const isVideo = ALLOWED_VIDEO_MIMES.has(file.mimetype) && ALLOWED_VIDEO_EXTS.has(ext);
     if (!isImage && !isVideo) {
-      return cb(new Error('Only JPG, PNG, WebP images or MP4, MOV, WebM videos are allowed'));
+      return cb(refuse('Only JPG, PNG, WebP images or MP4, MOV, WebM videos are allowed'));
     }
     cb(null, true);
   },

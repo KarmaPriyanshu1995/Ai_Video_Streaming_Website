@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Clapperboard, Eye, EyeOff, User } from 'lucide-react';
 import { apiFetch, User as UserType } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
+import { SITE_NAME } from '@/lib/site';
 
 interface SignupAnswer {
   signupId: string;
@@ -197,9 +198,9 @@ export default function AuthPage() {
 
         <h1 className="mt-6 font-serif text-2xl font-semibold text-ink">
           {mode === 'login'
-            ? 'Welcome back to StoryLoom'
+            ? `Welcome back to ${SITE_NAME}`
             : mode === 'register'
-              ? 'Join StoryLoom'
+              ? `Join ${SITE_NAME}`
               : mode === 'verify'
                 ? 'Check your email'
                 : mode === 'forgot'

@@ -1,3 +1,5 @@
+import { SITE_NAME } from './site';
+
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001';
 
@@ -75,6 +77,22 @@ export interface SeriesItem {
   };
 }
 
+/** A prompt on sale. The five prompt fields come only when the visitor may read them. */
+export interface PromptPackItem {
+  _id: string;
+  episodeId: string;
+  title: string;
+  aiTools: string[];
+  previewText: string;
+  priceMinor: number;
+  unlocked: boolean;
+  fullPromptText?: string;
+  negativePrompt?: string;
+  characterSeed?: string;
+  cameraSettings?: string;
+  audioCue?: string;
+}
+
 export interface EpisodeItem {
   _id: string;
   seriesId: string;
@@ -89,6 +107,7 @@ export interface EpisodeItem {
   accessType: 'free' | 'ad_locked' | 'timer_locked';
   timerHours: number;
   thumbnailUrl?: string;
+  createdAt?: string;
   views: number;
   adUnlocks: number;
   isUnlocked?: boolean;
@@ -119,6 +138,7 @@ export const COOKIE_SESSION = 'cookie';
 
 const REQUEST_TIMEOUT_MS = 15_000;
 const UPLOAD_TIMEOUT_MS = 15 * 60_000;
+const MAX_UPLOAD_MB = 250; // the API's own limit
 
 export class ApiError extends Error {
   constructor(
@@ -138,6 +158,14 @@ type ApiOptions = RequestInit & {
 export async function apiFetch<T = any>(endpoint: string, options: ApiOptions = {}): Promise<T> {
   const { token, idempotencyKey, headers, ...rest } = options;
   const isUpload = rest.body instanceof FormData;
+  if (rest.body instanceof FormData) {
+    // Said before the upload, not after minutes of it.
+    for (const value of rest.body.values()) {
+      if (value instanceof File && value.size > MAX_UPLOAD_MB * 1024 * 1024) {
+        throw new ApiError(`This file is too big. The limit is ${MAX_UPLOAD_MB} MB.`, 413);
+      }
+    }
+  }
   const finalHeaders: Record<string, string> = { ...(headers as Record<string, string>) };
   let base = API_BASE;
   let credentials: RequestCredentials = 'omit';
@@ -185,7 +213,7 @@ export async function apiFetch<T = any>(endpoint: string, options: ApiOptions = 
     throw new ApiError(
       controller.signal.aborted
         ? 'This is taking too long. Please try again.'
-        : 'Could not reach StoryLoom. Check your internet connection and try again.',
+        : `Could not reach ${SITE_NAME}. Check your internet connection and try again.`,
       0
     );
   } finally {

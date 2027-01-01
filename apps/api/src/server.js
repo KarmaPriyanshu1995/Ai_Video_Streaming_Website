@@ -47,8 +47,12 @@ async function bootstrap() {
     setTimeout(() => process.exit(1), SHUTDOWN_MS).unref();
     stopSchedule();
     const closed = new Promise((resolve) => server.close(resolve));
+    // A connection goes idle when its last answer is sent, and would otherwise stay open for
+    // the whole keep-alive time, so keep closing them until none is left.
     server.closeIdleConnections();
+    const closeIdle = setInterval(() => server.closeIdleConnections(), 100);
     await Promise.all([closed, stopWorker()]);
+    clearInterval(closeIdle);
     await flushMetrics();
     await globalThis.stopTelemetry?.().catch(() => { });
     await closeRedis();

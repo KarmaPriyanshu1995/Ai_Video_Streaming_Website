@@ -17,6 +17,7 @@ import { readPromptFields, savePromptForEpisode } from '../promptPacks.js';
 import { enqueue } from '../jobs/queue.js';
 import { cached, invalidate } from '../lib/cache.js';
 import { fail } from '../lib/fail.js';
+import { newSeriesStatus } from '../services/approvals.js';
 
 const engageSchema = z.object({
   action: z.enum(['like', 'share', 'comment']),
@@ -56,7 +57,7 @@ async function findOrCreateShorts(user) {
     aspectRatio: '9:16',
     posterRatio: '9:16',
     creatorId: user._id,
-    status: 'approved',
+    status: await newSeriesStatus(user),
     tags: ['short'],
   });
   return created.toObject();
@@ -127,7 +128,7 @@ router.post(
           title,
           caption,
           aspectRatio,
-          status: 'approved',
+          status: series.status === 'approved' ? 'approved' : 'hidden',
         });
       } catch (err) {
         // Don't leave half a reel behind.

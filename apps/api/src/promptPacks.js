@@ -2,12 +2,24 @@ import { PromptPack } from './models/PromptPack.js';
 
 const text = (value, max = 20000) => String(value || '').trim().slice(0, max);
 
+const words = new Intl.Segmenter('en', { granularity: 'word' });
+
+/** Why this can't be a real prompt, or '' if it reads like one. Works in any language. */
+export function promptProblem(value) {
+  const plain = String(value || '').replace(/https?:\/\/\S+/gi, ' ').trim();
+  if (plain.length < 20) return 'Enter the prompt you used to make this video (at least 20 characters).';
+  const found = new Set();
+  for (const { segment, isWordLike } of words.segment(plain)) {
+    if (isWordLike) found.add(segment.toLowerCase());
+  }
+  return found.size < 5 ? 'Write the full prompt in words, not a link or repeated text.' : '';
+}
+
 // Reads the prompt a creator enters for a video. Returns { error } or { fields }.
 export function readPromptFields(body = {}) {
   const fullPromptText = text(body.fullPromptText);
-  if (fullPromptText.length < 20) {
-    return { error: 'Enter the prompt you used to make this video (at least 20 characters).' };
-  }
+  const problem = promptProblem(fullPromptText);
+  if (problem) return { error: problem };
   const priceMinor = Math.round(Number(body.priceMinor ?? 4900));
   if (!Number.isInteger(priceMinor) || (priceMinor !== 0 && (priceMinor < 2900 || priceMinor > 99900))) {
     return { error: 'Prompt price must be Free (₹0) or between ₹29 and ₹999.' };

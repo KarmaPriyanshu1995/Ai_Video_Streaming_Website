@@ -1,3 +1,5 @@
+import { Button } from './ui';
+
 export function Skeleton({ className = '' }: { className?: string }) {
   return <div aria-hidden className={`animate-pulse rounded-lg bg-ink/[0.07] ${className}`} />;
 }
@@ -60,16 +62,14 @@ export function ListFrame({
         className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
       >
         <span>{list.error}</span>
-        <button onClick={list.reload} className="text-xs font-bold">
-          Retry
-        </button>
+        <Button onClick={list.reload}>Try again</Button>
       </div>
     );
   }
   if (list.loading) return <RowsSkeleton label={`Loading ${name}`} />;
   if (list.items.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed border-borderStrong px-4 py-6 text-center text-sm text-inkMuted">
+      <p className="rounded-xl border border-dashed border-borderStrong bg-white px-4 py-10 text-center text-sm text-inkMuted">
         {empty}
       </p>
     );
@@ -78,13 +78,9 @@ export function ListFrame({
     <>
       {children}
       {list.hasMore && (
-        <button
-          onClick={list.loadMore}
-          disabled={list.loadingMore}
-          className="mt-3 w-full rounded-xl border border-stoneBorder bg-white py-2 text-xs font-semibold text-ink hover:bg-sand disabled:opacity-60"
-        >
+        <Button onClick={list.loadMore} busy={list.loadingMore} className="mt-3 w-full">
           {list.loadingMore ? 'Loading...' : `Show more ${name}`}
-        </button>
+        </Button>
       )}
     </>
   );

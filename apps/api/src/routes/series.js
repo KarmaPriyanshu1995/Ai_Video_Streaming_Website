@@ -17,6 +17,7 @@ import { pageInfo, readPage } from '../lib/paging.js';
 import { uploadCover } from '../middleware/upload.js';
 import { cleanStagedFile, discardUpload, persistUpload, withPlayableVideo } from '../storage.js';
 import { fail } from '../lib/fail.js';
+import { hideIfReported, newSeriesStatus } from '../services/approvals.js';
 
 const router = express.Router();
 const RATIOS = ['16:9', '9:16', '21:9', '4:5', '1:1'];
@@ -26,14 +27,12 @@ function escapeRegex(str) {
 }
 
 function makeSlug(title) {
-  return (
-    title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '') +
-    '-' +
-    Math.random().toString(36).slice(2, 6)
-  );
+  const words = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+  // A title with no Latin letters, such as a Hindi one, leaves nothing.
+  return `${words || 'video'}-${Math.random().toString(36).slice(2, words ? 6 : 10)}`;
 }
 
 const SORTS = {
@@ -156,15 +155,6 @@ router.get('/creator/analytics', requireAuth, requireRole('creator', 'admin'), a
     const availableBalanceUsd = Number((estimatedEarningsUsd * 0.7).toFixed(2));
     const pendingBalanceUsd = Number((estimatedEarningsUsd - availableBalanceUsd).toFixed(2));
 
-    // Build 7-day trend anchored on current views & unlocks
-    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const weights = [0.1, 0.12, 0.11, 0.15, 0.16, 0.19, 0.17];
-    const dailyTrend = days.map((day, idx) => ({
-      day,
-      views: Math.round(totalViews * weights[idx]),
-      unlocks: Math.round(totalAdUnlocks * weights[idx]),
-    }));
-
     return res.json({
       analytics: {
         totalSeries: mySeries.length,
@@ -172,12 +162,14 @@ router.get('/creator/analytics', requireAuth, requireRole('creator', 'admin'), a
         totalViews,
         estimatedWatchHours,
         totalAdUnlocks,
-        followersCount: Math.max(12, Math.round(totalViews * 0.045)),
+        // Nobody can follow a creator yet and views per day are not kept. The mobile app
+        // still reads both, so they stay, without made-up numbers.
+        followersCount: 0,
         estimatedEarningsUsd,
         availableBalanceUsd,
         pendingBalanceUsd,
         payoutThresholdUsd: 50,
-        dailyTrend,
+        dailyTrend: [],
       },
     });
   } catch (err) {
@@ -299,7 +291,7 @@ router.post(
         coverUrl: uploadedCover,
         tags: typeof tags === 'string' ? tags.split(',').map((t) => t.trim()).filter(Boolean) : [],
         creatorId: req.user._id,
-        status: req.user.role === 'admin' ? 'approved' : 'pending',
+        status: await newSeriesStatus(req.user),
       }).catch(async (err) => {
         if (req.file) await discardUpload(req.file, 'covers');
         throw err;
@@ -331,6 +323,7 @@ router.post('/:id/report', optionalAuth, async (req, res) => {
       reason,
       details: details ? String(details).slice(0, 500) : '',
     });
+    await hideIfReported(series._id);
     return res.status(201).json({ ok: true, reportId: report._id });
   } catch (err) {
     return fail(res, err, 'Could not submit report');
