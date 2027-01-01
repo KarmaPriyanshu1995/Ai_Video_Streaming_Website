@@ -67,11 +67,11 @@ test('--check sends nothing', async () => {
   assert.equal(await Series.countDocuments({ title: 'Godan' }), 0);
 });
 
-test('a video is published once with its prompt, and a new series waits for approval', async () => {
+test('a video is published once with its prompt, and a new series is public at once', async () => {
   const first = JSON.parse((await publish(video)).stdout);
-  assert.equal(first.visibleToViewers, false);
+  assert.equal(first.visibleToViewers, true);
   const series = await Series.findOne({ title: 'Godan' }).lean();
-  assert.equal(series.status, 'pending');
+  assert.equal(series.status, 'approved');
 
   const episode = await Episode.findOne({ sourceId: 'godan-part-1' }).lean();
   assert.equal(episode.aspectRatio, '9:16');
@@ -83,7 +83,6 @@ test('a video is published once with its prompt, and a new series waits for appr
   assert.equal(JSON.parse((await publish(video)).stdout).alreadyThere, true);
   assert.equal(await Episode.countDocuments({ seriesId: series._id }), 1);
 
-  await Series.updateOne({ _id: series._id }, { $set: { status: 'approved' } });
   const next = JSON.parse((await publish({ ...video, id: 'godan-part-2', title: 'Karz' })).stdout);
   assert.equal(next.visibleToViewers, true);
   assert.equal((await Episode.findOne({ sourceId: 'godan-part-2' }).lean()).episodeNumber, 2);

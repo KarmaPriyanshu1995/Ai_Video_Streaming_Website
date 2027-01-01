@@ -158,6 +158,17 @@ Pricing: Free (0) or ₹29–₹999 (2900–99900 minor units).
 
 ---
 
+## Refunds · `/api/refunds`
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| POST | `/` | ✓ | Ask for a refund: `{ purchaseId, reason, details }`, reason `missing`, `wrong_video` or `charged_twice`. |
+| GET | `/mine` | ✓ | The buyer's refunds and their status. |
+| GET | `/claims` | ✓ creator | Claims about the creator's prompts. |
+| POST | `/:id/answer` | ✓ creator | Answer a claim: `{ agree, note }`. |
+
+---
+
 ## Payments · `/api/payments`
 
 | Method | Path | Auth | Description |

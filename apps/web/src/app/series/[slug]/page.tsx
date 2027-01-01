@@ -12,6 +12,7 @@ import {
   resolveMediaUrl,
   SeriesItem,
 } from '@/lib/api';
+import { RefundNote } from '@/components/Refunds';
 import { buyPromptPack } from '@/lib/razorpay';
 import { useAuth } from '@/context/AuthContext';
 import { LoadError } from '@/components/EmptyState';
@@ -423,6 +424,7 @@ export default function SeriesDetailPage() {
                   </div>
 
                   <p className="mt-1.5 text-xs text-inkMuted">{pack.previewText}</p>
+                  {!pack.unlocked && pack.priceMinor > 0 && <RefundNote className="mt-2" />}
 
                   {pack.unlocked && pack.fullPromptText && (
                     <div className="mt-3 space-y-2 rounded-lg border border-stoneBorder bg-white p-3 text-xs">

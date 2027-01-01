@@ -17,6 +17,7 @@ import { enqueue } from '../jobs/queue.js';
 import { isEmailConfigured } from '../lib/email.js';
 import { checkPassword, hashPassword } from '../lib/passwords.js';
 import { fail } from '../lib/fail.js';
+import { newCreatorStatus } from '../services/approvals.js';
 
 const router = express.Router();
 const MAX_CODE_TRIES = 5;
@@ -50,7 +51,7 @@ router.post('/register', async (req, res) => {
       passwordHash,
       role: isCreatorRequest ? 'creator' : 'viewer',
       isCreatorEnrolled: isCreatorRequest,
-      creatorStatus: isCreatorRequest ? 'pending' : 'none',
+      creatorStatus: isCreatorRequest ? await newCreatorStatus() : 'none',
       creatorChannelName: data.creatorChannelName || `${data.name} Studios`,
       creatorBio: data.creatorBio,
     });
@@ -311,7 +312,7 @@ router.post('/apply-creator', requireAuth, async (req, res) => {
     // An admin or an approved creator must not lose that by applying again.
     if (req.user.role !== 'admin') {
       req.user.role = 'creator';
-      if (req.user.creatorStatus !== 'approved') req.user.creatorStatus = 'pending';
+      req.user.creatorStatus = await newCreatorStatus(req.user.creatorStatus);
     }
     req.user.isCreatorEnrolled = true;
     req.user.creatorTermsAcceptedAt = new Date();

@@ -17,6 +17,7 @@ import { pageInfo, readPage } from '../lib/paging.js';
 import { uploadCover } from '../middleware/upload.js';
 import { cleanStagedFile, discardUpload, persistUpload, withPlayableVideo } from '../storage.js';
 import { fail } from '../lib/fail.js';
+import { hideIfReported, newSeriesStatus } from '../services/approvals.js';
 
 const router = express.Router();
 const RATIOS = ['16:9', '9:16', '21:9', '4:5', '1:1'];
@@ -299,7 +300,7 @@ router.post(
         coverUrl: uploadedCover,
         tags: typeof tags === 'string' ? tags.split(',').map((t) => t.trim()).filter(Boolean) : [],
         creatorId: req.user._id,
-        status: req.user.role === 'admin' ? 'approved' : 'pending',
+        status: await newSeriesStatus(req.user),
       }).catch(async (err) => {
         if (req.file) await discardUpload(req.file, 'covers');
         throw err;
@@ -331,6 +332,7 @@ router.post('/:id/report', optionalAuth, async (req, res) => {
       reason,
       details: details ? String(details).slice(0, 500) : '',
     });
+    await hideIfReported(series._id);
     return res.status(201).json({ ok: true, reportId: report._id });
   } catch (err) {
     return fail(res, err, 'Could not submit report');

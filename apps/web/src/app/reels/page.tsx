@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Film, Gift, Heart, MessageCircle, Play, Share2, Sparkles } from 'lucide-react';
 import { apiFetch, resolveMediaUrl } from '@/lib/api';
+import { RefundNote } from '@/components/Refunds';
 import { buyPromptPack } from '@/lib/razorpay';
 import { usePagedList } from '@/lib/hooks';
 import { useAuth } from '@/context/AuthContext';
@@ -335,6 +336,9 @@ export default function ReelsPage() {
                       )}
                     </div>
                     <p className="mt-1.5 text-inkMuted">{reel.promptPack.previewText}</p>
+                    {!reel.promptPack.unlocked && reel.promptPack.priceMinor > 0 && (
+                      <RefundNote className="mt-2" />
+                    )}
                     {reel.promptPack.unlocked && reel.promptPack.fullPromptText && (
                       <div className="mt-3 rounded-xl border border-stoneBorder bg-white p-3 font-mono text-[11px] text-ink">
                         {reel.promptPack.fullPromptText}

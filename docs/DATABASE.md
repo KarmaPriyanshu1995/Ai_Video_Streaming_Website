@@ -175,6 +175,26 @@ Collection: `promptpurchases`
 
 ---
 
+## Refund
+
+Collection: `refunds`. Code: `apps/api/src/services/refunds.js`, where all limits are constants.
+
+Money goes back only for a fault, and no admin takes part:
+
+| Case | Who decides |
+|------|-------------|
+| Charged twice | Our own payment records; "charged twice" also asks Razorpay about unfinished orders |
+| Prompt missing or junk | The same check that refuses junk prompts at upload |
+| Prompt for a different video | The creator has 3 days: agrees or stays silent → refund. Disagrees → refund only if at least 3 buyers, and 20% of all buyers of that prompt, report it within 10 days of the claim |
+
+Claims must start within 7 days of paying. The creator can't withdraw a sale with an open claim. A buyer gets at most 3 refunds in 90 days from creators staying silent.
+
+`status`: `waiting_creator` · `contested` · `approved` (money being sent) · `refunded` · `declined` · `failed` (Razorpay could not pay it for 7 days or the bank returned it: refund it in the Razorpay dashboard).
+
+`key` is unique, so one purchase or payment is never refunded twice. Razorpay must send the `payment.captured` and `refund.failed` webhook events.
+
+---
+
 ## CreatorLedger
 
 Collection: `creatorledgers`
@@ -190,7 +210,7 @@ Append-only revenue ledger. Idempotency key prevents duplicate entries.
 | `sourceChannel` | String | `ad_direct` · `ad_fallback` · `growth_pool` · `coin_unlock` · `pass_pool` · `tip` · `prompt_sale` |
 | `direction` | String | `credit` · `debit` |
 | `amountMinor` | Number | integer paise/cents |
-| `status` | String | `pending` · `cleared` · `escrow` · `paid` |
+| `status` | String | `pending` · `cleared` · `escrow` · `paid` · `reversed` (sale refunded) |
 | `availableAt` | Date | 7-day hold window |
 | `idempotencyKey` | String | unique — format `<channel>:<purchaseId>` |
 | `note` | String | human-readable description |

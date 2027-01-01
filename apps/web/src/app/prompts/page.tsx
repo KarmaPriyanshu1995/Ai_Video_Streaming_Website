@@ -10,6 +10,7 @@ import { buyPromptPack } from '@/lib/razorpay';
 import { useAuth } from '@/context/AuthContext';
 import { CoverImage } from '@/components/CoverImage';
 import { EmptyState, LoadError, LoadMoreButton } from '@/components/EmptyState';
+import { RefundList, RefundNote, RefundRequest, useRefunds } from '@/components/Refunds';
 import { CARD_GRID, CardGridSkeleton } from '@/components/Skeleton';
 
 interface StorePack {
@@ -26,6 +27,8 @@ interface StorePack {
 
 interface Purchase {
   _id: string;
+  paymentMethod?: string;
+  createdAt?: string;
   promptPackId: {
     _id: string;
     title: string;
@@ -44,6 +47,7 @@ export default function PromptStorePage() {
   const store = usePagedList<StorePack>('/api/prompts?limit=12', 'packs');
   const packs = store.items;
   const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const { refunds, reload: reloadRefunds } = useRefunds(token);
   const [tab, setTab] = useState<'store' | 'mine'>('store');
   const [buyingId, setBuyingId] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
@@ -79,7 +83,7 @@ export default function PromptStorePage() {
       } else if (!(await buyPromptPack(pack, token, user))) {
         return;
       }
-      await loadPurchases();
+      await Promise.all([loadPurchases(), reloadRefunds()]);
       setTab('mine');
       setNotice('Unlocked! Your prompt is below.');
     } catch (err) {
@@ -131,6 +135,7 @@ export default function PromptStorePage() {
 
       {tab === 'store' ? (
         <div className="mt-8">
+          <RefundNote className="mb-5 max-w-2xl" />
           {store.error ? (
             <LoadError message={store.error} onRetry={store.reload} />
           ) : store.loading ? (
@@ -227,9 +232,9 @@ export default function PromptStorePage() {
         </div>
       ) : (
         <div className="mt-8 space-y-4">
-          {purchases.map(({ _id, promptPackId: pack }) =>
+          {purchases.map(({ promptPackId: pack, ...purchase }) =>
             pack ? (
-              <article key={_id} className="rounded-2xl border border-stoneBorder bg-white p-5">
+              <article key={purchase._id} className="rounded-2xl border border-stoneBorder bg-white p-5">
                 <h2 className="font-serif text-lg font-semibold text-ink">{pack.title}</h2>
                 {[
                   ['Scene prompt', pack.fullPromptText],
@@ -247,11 +252,20 @@ export default function PromptStorePage() {
                     </div>
                   ) : null,
                 )}
+                <RefundRequest
+                  token={token}
+                  purchase={purchase}
+                  refunds={refunds}
+                  onDone={async () => {
+                    await Promise.all([loadPurchases(), reloadRefunds()]);
+                  }}
+                />
               </article>
             ) : null,
           )}
         </div>
       )}
+      {tab === 'mine' && <RefundList refunds={refunds} />}
     </div>
   );
 }

@@ -20,6 +20,8 @@ import { performanceReport } from '../lib/metrics.js';
 import { pageInfo, readPage } from '../lib/paging.js';
 import { Job } from '../models/Job.js';
 import { fail } from '../lib/fail.js';
+import { Refund } from '../models/Refund.js';
+import { showReels } from '../services/approvals.js';
 
 const router = express.Router();
 
@@ -47,6 +49,7 @@ const siteSettingsSchema = z
   .object({
     maintenanceMode: z.boolean().optional(),
     autoApproveCreators: z.boolean().optional(),
+    autoApproveSeries: z.boolean().optional(),
     supportEmail: z.string().email().optional(),
     announcementEnabled: z.boolean().optional(),
     announcementText: z.string().max(240).optional(),
@@ -59,8 +62,7 @@ const siteSettingsSchema = z
     primaryCtaText: z.string().max(60).optional(),
     creatorPitchTitle: z.string().max(160).optional(),
     creatorPitchSubtitle: z.string().max(320).optional(),
-  })
-  .strict();
+  }); // the admin panel sends the whole document back, so other fields are dropped, not refused
 
 router.use(requireAuth, requireRole('admin'));
 
@@ -325,6 +327,7 @@ router.patch('/series/:id/moderate', async (req, res) => {
     const update = {};
     if (status && ['approved', 'rejected', 'pending'].includes(status)) {
       update.status = status;
+      update.hiddenByReports = false;
     }
     if (typeof featured === 'boolean') {
       update.featured = featured;
@@ -334,6 +337,14 @@ router.patch('/series/:id/moderate', async (req, res) => {
     }
     const series = await Series.findByIdAndUpdate(req.params.id, update, { returnDocument: 'after' }).lean();
     if (!series) return res.status(404).json({ error: 'Series not found' });
+    if (update.status) {
+      await showReels(series._id, update.status === 'approved');
+      // Decided, so old reports don't count towards hiding it again.
+      await ContentReport.updateMany(
+        { seriesId: series._id, status: 'open' },
+        { $set: { status: update.status === 'approved' ? 'dismissed' : 'reviewed' } }
+      );
+    }
     await invalidate('series', 'prompts', 'reels');
     return res.json({ series });
   } catch (err) {
@@ -426,6 +437,21 @@ router.delete('/offers/:id', async (req, res) => {
     return res.json({ ok: true });
   } catch (err) {
     return fail(res, err, 'Failed to delete offer');
+  }
+});
+
+// Refunds decide themselves; this is only to see them. "failed" ones need paying by hand.
+router.get('/refunds', async (req, res) => {
+  try {
+    const [{ items, pagination }, failedCount] = await Promise.all([
+      listPage(req, Refund, {}, (query) =>
+        query.populate('promptPackId', 'title').populate('buyerUserId', 'name email')
+      ),
+      Refund.countDocuments({ status: 'failed' }),
+    ]);
+    return res.json({ refunds: items, pagination, failedCount });
+  } catch (err) {
+    return fail(res, err, 'Failed to load refunds');
   }
 });
 

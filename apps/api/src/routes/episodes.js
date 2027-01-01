@@ -199,6 +199,12 @@ router.get('/:id/watch', optionalAuth, async (req, res) => {
       return res.status(404).json({ error: 'Series not found' });
     }
 
+    const mayPreview =
+      req.user && (req.user.role === 'admin' || String(series.creatorId) === String(req.user._id));
+    if (series.status !== 'approved' && !mayPreview) {
+      return res.status(404).json({ error: 'Episode not available' });
+    }
+
     let unlocked = episode.accessType === 'free';
     if (!unlocked && req.user) {
       const isOwner = series.creatorId.toString() === req.user._id.toString();

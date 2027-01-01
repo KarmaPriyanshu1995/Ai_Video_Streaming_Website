@@ -113,9 +113,21 @@ interface PayoutRow {
   creatorId?: { name: string; email: string; creatorChannelName?: string };
 }
 
+interface RefundRow {
+  _id: string;
+  reason: string;
+  status: string;
+  amountMinor: number;
+  razorpayPaymentId: string;
+  lastError?: string;
+  promptPackId?: { title: string };
+  buyerUserId?: { name: string; email: string };
+}
+
 interface SiteSettingsForm {
   maintenanceMode: boolean;
   autoApproveCreators: boolean;
+  autoApproveSeries: boolean;
   supportEmail: string;
   announcementEnabled: boolean;
   announcementText: string;
@@ -266,6 +278,11 @@ export default function AdminDashboardPage() {
   const payouts = usePagedList<PayoutRow>(
     on('finance') ? '/api/admin/payouts' : null,
     'payouts',
+    handleSignedOut,
+  );
+  const refunds = usePagedList<RefundRow>(
+    on('finance') ? '/api/admin/refunds' : null,
+    'refunds',
     handleSignedOut,
   );
   // Always loaded: the tab shows how many ads are waiting.
@@ -768,7 +785,7 @@ export default function AdminDashboardPage() {
                   <ListFrame
                     list={series}
                     name="series"
-                    empty="No series yet. New ones from creators appear here for approval."
+                    empty="No series yet. New ones from creators appear here."
                   >
                     {series.items.map((s) => (
                       <div
@@ -1498,6 +1515,50 @@ export default function AdminDashboardPage() {
               )}
 
               <section>
+                <h2 className="font-serif text-xl font-semibold text-ink">Prompt Refunds</h2>
+                <p className="mt-1 text-xs text-inkMuted">
+                  These are decided and paid automatically. Only the ones marked failed need you: refund
+                  them in the Razorpay dashboard.
+                  {Number(refunds.response?.failedCount || 0) > 0 && (
+                    <strong className="text-red-700">
+                      {' '}
+                      Failed now: {Number(refunds.response?.failedCount)}
+                    </strong>
+                  )}
+                </p>
+                <div className="mt-3 space-y-2.5">
+                  <ListFrame list={refunds} name="refunds" empty="No refunds so far.">
+                    {refunds.items.map((r) => (
+                      <div
+                        key={r._id}
+                        className="flex flex-col justify-between gap-2 rounded-xl border border-stoneBorder bg-white p-4 text-xs sm:flex-row sm:items-center"
+                      >
+                        <div>
+                          <p className="font-semibold text-ink">
+                            {r.promptPackId?.title || 'Prompt'} • ₹{(r.amountMinor / 100).toFixed(0)}
+                          </p>
+                          <p className="text-inkMuted">
+                            {r.reason.replace(/_/g, ' ')} • {r.buyerUserId?.email || 'deleted account'} •{' '}
+                            {r.razorpayPaymentId}
+                          </p>
+                          {r.status === 'failed' && r.lastError && (
+                            <p className="mt-1 text-red-700">{r.lastError}</p>
+                          )}
+                        </div>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                            r.status === 'failed' ? 'bg-red-100 text-red-700' : 'bg-sand text-ink'
+                          }`}
+                        >
+                          {r.status.replace(/_/g, ' ')}
+                        </span>
+                      </div>
+                    ))}
+                  </ListFrame>
+                </div>
+              </section>
+
+              <section>
                 <h2 className="font-serif text-xl font-semibold text-ink">
                   Creator Payout Requests
                 </h2>
@@ -1642,6 +1703,16 @@ export default function AdminDashboardPage() {
                       }
                     />
                     Auto-Approve Creators
+                  </label>
+                  <label className="flex items-center gap-2 text-xs font-semibold text-ink">
+                    <input
+                      type="checkbox"
+                      checked={siteSettings.autoApproveSeries}
+                      onChange={(e) =>
+                        setSiteSettings({ ...siteSettings, autoApproveSeries: e.target.checked })
+                      }
+                    />
+                    Auto-Approve Videos
                   </label>
                 </div>
                 <button

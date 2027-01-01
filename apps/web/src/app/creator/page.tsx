@@ -20,6 +20,7 @@ import { apiFetch, AspectRatio, EpisodeItem, SeriesItem } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { EmptyState } from '@/components/EmptyState';
 import { CardGridSkeleton, Skeleton, TileRowSkeleton } from '@/components/Skeleton';
+import { RefundClaims } from '@/components/Refunds';
 import { PromptEarnings } from '@/components/PromptEarnings';
 import { PromptPackCard } from '@/components/PromptPackCard';
 import { EMPTY_PROMPT, PromptDraft, PromptFields } from '@/components/PromptFields';
@@ -818,6 +819,7 @@ export default function CreatorStudioPage() {
             </div>
           </div>
 
+          {token && <RefundClaims token={token} />}
           {token && <PromptEarnings token={token} />}
 
           {/* Series Catalog Performance */}

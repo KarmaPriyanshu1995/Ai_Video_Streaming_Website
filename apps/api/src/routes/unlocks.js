@@ -212,7 +212,7 @@ router.get('/admob-ssv', async (req, res) => {
 // Creator / Admin: view unified revenue-share ledger (Pending vs. Cleared & Channel Breakdown)
 router.get('/creator-ledger', requireAuth, requireRole('creator', 'admin'), async (req, res) => {
   try {
-    const entries = await CreatorLedger.find({ creatorId: req.user._id })
+    const entries = await CreatorLedger.find({ creatorId: req.user._id, status: { $ne: 'reversed' } })
       .sort({ createdAt: -1 })
       .limit(50)
       .lean();
