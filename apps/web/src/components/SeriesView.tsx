@@ -160,7 +160,7 @@ export function SeriesView({
 
   if (loadError && !series) {
     return (
-      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+      <div className="wrap py-16 sm:px-6">
         <LoadError message={loadError} onRetry={loadSeries} />
       </div>
     );
@@ -168,9 +168,9 @@ export function SeriesView({
 
   if (!series) {
     return (
-      <div className="mx-auto max-w-6xl px-4 py-16 text-center sm:px-6">
-        <h1 className="font-serif text-2xl font-semibold text-ink">Series not found</h1>
-        <Link href="/" className="mt-4 inline-block text-sm font-semibold text-terracotta">
+      <div className="wrap py-16 text-center sm:px-6">
+        <h1 className="font-display text-title font-semibold text-surface">Series not found</h1>
+        <Link href="/" className="mt-4 inline-block text-ui font-semibold text-accent">
           ← Back to Browse
         </Link>
       </div>
@@ -178,28 +178,28 @@ export function SeriesView({
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+    <div className="wrap py-12">
       <Link
         href="/"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-inkMuted hover:text-ink"
+        className="inline-flex items-center gap-2 text-ui font-medium text-muted hover:text-surface"
       >
         <ArrowLeft className="h-4 w-4" />
         Back to Webseries
       </Link>
 
-      <div className="mt-5 grid grid-cols-1 gap-8 lg:grid-cols-12">
+      <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-12">
         {/* Video Player Area */}
         <div className="lg:col-span-8">
-          <div className="overflow-hidden rounded-2xl border border-stoneBorder bg-white shadow-xs">
+          <div className="overflow-hidden rounded border border-line bg-panel">
             <div
-              className={`relative bg-sand ${getPlayerAspectClass(
+              className={`relative bg-raised ${getPlayerAspectClass(
                 activeEp?.aspectRatio || series.aspectRatio
               )}`}
             >
               {activeEp && activeEp.isUnlocked ? (
                 videoError || (loadError && !activeEp.videoUrl) ? (
-                  <div className="flex h-full flex-col items-center justify-center p-6 text-center bg-alabaster">
-                    <p className="font-serif text-xl font-semibold text-ink">
+                  <div className="flex h-full flex-col items-center justify-center p-6 text-center bg-ink">
+                    <p className="font-display text-title font-semibold text-surface">
                       Video failed to load
                     </p>
                     <button
@@ -208,7 +208,7 @@ export function SeriesView({
                         setVideoError(false);
                         loadSeries();
                       }}
-                      className="mt-4 rounded-xl bg-terracotta px-4 py-2 text-xs font-semibold text-white"
+                      className="mt-4 rounded bg-accent px-4 py-2 text-label font-semibold text-ink"
                     >
                       Retry Playback
                     </button>
@@ -232,16 +232,16 @@ export function SeriesView({
                   />
                 )
               ) : (
-                <div className="flex h-full flex-col items-center justify-center p-6 text-center bg-alabaster">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-terracotta/10 text-terracotta">
+                <div className="flex h-full flex-col items-center justify-center p-6 text-center bg-ink">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-accent/10 text-accent">
                     <Lock className="h-6 w-6" />
                   </div>
-                  <h3 className="mt-4 font-serif text-2xl font-semibold text-ink">
+                  <h3 className="mt-4 font-display text-title font-semibold text-surface">
                     {activeEp
                       ? `Episode ${activeEp.episodeNumber}: ${activeEp.title}`
                       : 'No episodes yet'}
                   </h3>
-                  <p className="mt-1.5 max-w-md text-sm text-inkMuted">
+                  <p className="mt-2 max-w-md text-ui text-muted">
                     {activeEp
                       ? 'Watch a short sponsored ad or use your daily free pass to unlock this episode instantly.'
                       : 'The creator is still working on the first episode.'}
@@ -249,7 +249,7 @@ export function SeriesView({
                   {activeEp && (
                     <button
                       onClick={() => setUnlockModalEp(activeEp)}
-                      className="mt-5 inline-flex items-center gap-2 rounded-xl bg-terracotta px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-terracottaHover"
+                      className="mt-6 inline-flex items-center gap-2 rounded bg-accent px-6 py-4 text-ui font-semibold text-ink transition-colors hover:bg-accentLit"
                     >
                       <Play className="h-4 w-4 fill-current" />
                       Unlock Episode {activeEp.episodeNumber}
@@ -260,7 +260,7 @@ export function SeriesView({
             </div>
 
             {activeEp?.isUnlocked && !videoError && (
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stoneBorder bg-alabaster px-6 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-ink px-6 py-2 text-label">
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
@@ -272,7 +272,7 @@ export function SeriesView({
                         );
                       }
                     }}
-                    className="rounded-lg border border-stoneBorder bg-white px-2.5 py-1 font-semibold text-ink hover:bg-sand"
+                    className="rounded border border-line bg-panel px-2 py-2 font-semibold text-surface hover:bg-raised"
                   >
                     « 10s
                   </button>
@@ -283,7 +283,7 @@ export function SeriesView({
                         videoRef.current.currentTime += 10;
                       }
                     }}
-                    className="rounded-lg border border-stoneBorder bg-white px-2.5 py-1 font-semibold text-ink hover:bg-sand"
+                    className="rounded border border-line bg-panel px-2 py-2 font-semibold text-surface hover:bg-raised"
                   >
                     10s »
                   </button>
@@ -295,7 +295,7 @@ export function SeriesView({
                       setPlaybackRate(next);
                       if (videoRef.current) videoRef.current.playbackRate = next;
                     }}
-                    className="rounded-lg border border-stoneBorder bg-white px-2.5 py-1 font-semibold text-petrol hover:bg-sand"
+                    className="rounded border border-line bg-panel px-2 py-2 font-semibold text-surface hover:bg-raised"
                   >
                     Speed: {playbackRate}x
                   </button>
@@ -304,7 +304,7 @@ export function SeriesView({
                 {series.creatorId?._id && (
                   <Link
                     href={`/studios/${series.creatorId._id}`}
-                    className="font-semibold text-petrol hover:underline"
+                    className="font-semibold text-surface hover:underline"
                   >
                     Studio: {series.creatorId.creatorChannelName || series.creatorId.name} →
                   </Link>
@@ -314,31 +314,31 @@ export function SeriesView({
 
             <div className="p-6">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-terracotta/10 px-3 py-0.5 text-xs font-semibold text-terracotta">
+                <span className="rounded bg-accent/10 px-4 py-0 text-label font-semibold text-accent">
                   {series.genre}
                 </span>
-                <span className="rounded-full bg-sand px-3 py-0.5 text-xs font-medium text-inkMuted">
+                <span className="rounded bg-raised px-4 py-0 text-label font-medium text-muted">
                   {series.language}
                 </span>
-                <span className="inline-flex items-center gap-1 text-xs text-inkLight">
-                  <Sparkles className="h-3.5 w-3.5 text-petrol" />
+                <span className="inline-flex items-center gap-2 text-label text-soft">
+                  <Sparkles className="h-3.5 w-3.5 text-surface" />
                   {series.aiToolUsed}
                 </span>
               </div>
 
-              <h1 className="mt-3 font-serif text-3xl font-semibold text-ink">
+              <h1 className="mt-4 font-display text-section font-semibold text-surface">
                 {series.title}
                 {activeEp && (
-                  <span className="mt-1 block font-sans text-sm font-semibold text-petrol">
+                  <span className="mt-2 block font-sans text-ui font-semibold text-surface">
                     Now Playing: Ep {activeEp.episodeNumber} — {activeEp.title}
                   </span>
                 )}
               </h1>
               {activeEp?.description && (
-                <p className="mt-3 text-sm leading-relaxed text-ink">{activeEp.description}</p>
+                <p className="mt-4 text-ui leading-relaxed text-surface">{activeEp.description}</p>
               )}
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm leading-relaxed text-inkMuted">{series.synopsis}</p>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+                <p className="text-ui leading-relaxed text-muted">{series.synopsis}</p>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
@@ -355,9 +355,9 @@ export function SeriesView({
                       setNotice('');
                       await toggleBookmark(series).catch((err) => setNotice(err.message));
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-stoneBorder bg-alabaster px-2.5 py-1 text-xs font-semibold text-ink hover:bg-sand"
+                    className="inline-flex items-center gap-2 rounded border border-line bg-ink px-2 py-2 text-label font-semibold text-surface hover:bg-raised"
                   >
-                    <Bookmark className="h-3.5 w-3.5 text-terracotta" />
+                    <Bookmark className="h-3.5 w-3.5 text-accent" />
                     {user?.bookmarks?.some((b) => b._id === series._id) ? 'Saved' : 'Watchlist'}
                   </button>
                   <button
@@ -384,7 +384,7 @@ export function SeriesView({
                         (err) => setNotice(err.message)
                       );
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-stoneBorder px-2.5 py-1 text-xs font-medium text-inkMuted hover:bg-sand"
+                    className="inline-flex items-center gap-2 rounded border border-line px-2 py-2 text-label font-medium text-muted hover:bg-raised"
                   >
                     <Flag className="h-3.5 w-3.5" />
                     Report
@@ -392,7 +392,7 @@ export function SeriesView({
                 </div>
               </div>
               {notice && (
-                <p role="status" className="mt-4 rounded-xl bg-sand px-4 py-3 text-sm text-ink">
+                <p role="status" className="mt-4 rounded bg-raised px-4 py-4 text-ui text-surface">
                   {notice}
                 </p>
               )}
@@ -401,21 +401,21 @@ export function SeriesView({
                 .map((pack) => (
                 <div
                   key={pack._id}
-                  className="mt-4 rounded-xl border border-petrol/30 bg-alabaster p-4"
+                  className="mt-4 rounded border border-surface/30 bg-ink p-4"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-petrol">
+                      <span className="text-label font-bold uppercase tracking-wider text-surface">
                         The prompt behind this video
                       </span>
-                      <h3 className="font-serif text-base font-semibold text-ink">
+                      <h3 className="font-display text-body font-semibold text-surface">
                         <Link href={promptPath(series.slug, activeEp!)} className="hover:underline">
                           {pack.title}
                         </Link>
                       </h3>
                     </div>
                     {pack.unlocked ? (
-                      <span className="rounded-full bg-green-100 px-2.5 py-0.5 text-[11px] font-semibold text-green-800">
+                      <span className="rounded bg-surface/10 px-2 py-0 text-label font-semibold text-surface">
                         Unlocked
                       </span>
                     ) : (
@@ -445,7 +445,7 @@ export function SeriesView({
                             setUnlockingPackId(null);
                           }
                         }}
-                        className="rounded-lg bg-petrol px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-petrol/90 disabled:opacity-60"
+                        className="rounded bg-accent px-4 py-2 text-label font-semibold text-ink hover:bg-accentLit disabled:opacity-60"
                       >
                         {unlockingPackId === pack._id
                           ? 'Please wait...'
@@ -456,36 +456,36 @@ export function SeriesView({
                     )}
                   </div>
 
-                  <p className="mt-1.5 text-xs text-inkMuted">{pack.previewText}</p>
+                  <p className="mt-2 text-label text-muted">{pack.previewText}</p>
 
                   {pack.unlocked && pack.fullPromptText && (
-                    <div className="mt-3 space-y-2 rounded-lg border border-stoneBorder bg-white p-3 text-xs">
+                    <div className="mt-4 space-y-2 rounded border border-line bg-panel p-4 text-label">
                       <div>
-                        <span className="font-semibold text-ink">Scene Prompt:</span>
-                        <p className="mt-0.5 font-mono text-[11px] text-inkMuted">
+                        <span className="font-semibold text-surface">Scene Prompt:</span>
+                        <p className="mt-0 tabular-nums text-label text-muted">
                           {pack.fullPromptText}
                         </p>
                       </div>
                       {pack.negativePrompt && (
-                        <p className="text-[11px] text-inkMuted">
-                          <strong className="text-ink">Negative:</strong>{' '}
+                        <p className="text-label text-muted">
+                          <strong className="text-surface">Negative:</strong>{' '}
                           {pack.negativePrompt}
                         </p>
                       )}
                       {pack.characterSeed && (
-                        <p className="text-[11px] text-inkMuted">
-                          <strong className="text-ink">Seed:</strong> {pack.characterSeed}
+                        <p className="text-label text-muted">
+                          <strong className="text-surface">Seed:</strong> {pack.characterSeed}
                         </p>
                       )}
                       {pack.cameraSettings && (
-                        <p className="font-mono text-[11px] text-inkMuted">
-                          <strong className="font-sans text-ink">Camera:</strong>{' '}
+                        <p className="tabular-nums text-label text-muted">
+                          <strong className="font-sans text-surface">Camera:</strong>{' '}
                           {pack.cameraSettings}
                         </p>
                       )}
                       {pack.audioCue && (
-                        <p className="text-[11px] text-inkMuted">
-                          <strong className="text-ink">Audio Cue:</strong> {pack.audioCue}
+                        <p className="text-label text-muted">
+                          <strong className="text-surface">Audio Cue:</strong> {pack.audioCue}
                         </p>
                       )}
                     </div>
@@ -493,17 +493,17 @@ export function SeriesView({
                 </div>
               ))}
               {series.behindThePrompt && (
-                <div className="mt-4 border-t border-stoneBorder pt-3">
+                <div className="mt-4 border-t border-line pt-4">
                   <button
                     type="button"
                     onClick={() => setShowPromptNote((p) => !p)}
-                    className="text-xs font-semibold text-petrol hover:underline"
+                    className="text-label font-semibold text-surface hover:underline"
                   >
                     {showPromptNote ? 'Hide Behind the Prompt ▲' : 'Behind the Prompt & AI Stack ▼'}
                   </button>
                   {showPromptNote && (
-                    <div className="mt-3 space-y-3">
-                      <p className="text-xs leading-relaxed text-inkMuted">
+                    <div className="mt-4 space-y-4">
+                      <p className="text-label leading-relaxed text-muted">
                         {series.behindThePrompt}
                       </p>
                     </div>
@@ -522,13 +522,13 @@ export function SeriesView({
 
         {/* Episodes Sidebar with Season Dropdown */}
         <aside className="lg:col-span-4">
-          <div className="rounded-2xl border border-stoneBorder bg-white p-5">
-            <div className="flex items-center justify-between border-b border-stoneBorder pb-3">
-              <h2 className="font-serif text-xl font-semibold text-ink">Episodes</h2>
+          <div className="rounded border border-line bg-panel p-6">
+            <div className="flex items-center justify-between border-b border-line pb-4">
+              <h2 className="font-display text-title font-semibold text-surface">Episodes</h2>
               <select
                 value={selectedSeason}
                 onChange={(e) => setSelectedSeason(Number(e.target.value))}
-                className="rounded-lg border border-stoneBorder bg-alabaster px-2.5 py-1 text-xs font-semibold text-ink"
+                className="rounded border border-line bg-ink px-2 py-2 text-label font-semibold text-surface"
               >
                 {seasons.map((sNum) => (
                   <option key={sNum} value={sNum}>
@@ -538,9 +538,9 @@ export function SeriesView({
               </select>
             </div>
 
-            <div className="mt-4 space-y-2.5">
+            <div className="mt-4 space-y-2">
               {episodes.length === 0 && (
-                <p className="py-6 text-center text-sm text-inkMuted">
+                <p className="py-6 text-center text-ui text-muted">
                   The first episode is on its way. Save this series to your watchlist to find it
                   again.
                 </p>
@@ -561,32 +561,32 @@ export function SeriesView({
                       e.preventDefault();
                       handleSelectEpisode(ep);
                     }}
-                    className={`flex w-full items-start justify-between gap-3 rounded-xl border p-3.5 text-left transition-colors ${
+                    className={`flex w-full items-start justify-between gap-4 rounded border p-4 text-left transition-colors ${
                       isActive
-                        ? 'border-terracotta bg-terracotta/5'
-                        : 'border-stoneBorder bg-alabaster/60 hover:bg-sand'
+                        ? 'border-accent bg-accent/5'
+                        : 'border-line bg-ink/60 hover:bg-raised'
                     }`}
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-inkLight">
+                        <span className="text-label font-bold text-soft">
                           EP {ep.episodeNumber}
                         </span>
                         {ep.isUnlocked ? (
-                          <span className="inline-flex items-center gap-1 rounded bg-green-100 px-1.5 py-0.5 text-[10px] font-semibold text-green-800">
+                          <span className="inline-flex items-center gap-2 rounded bg-surface/10 px-2 py-0 text-label font-semibold text-surface">
                             <CheckCircle2 className="h-3 w-3" />
                             {ep.accessType === 'free' ? 'Free' : 'Unlocked'}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                          <span className="inline-flex items-center gap-2 rounded bg-accent/10 px-2 py-0 text-label font-semibold text-accent">
                             <Lock className="h-3 w-3" />
                             Watch Ad
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 truncate text-sm font-semibold text-ink">{ep.title}</p>
+                      <p className="mt-2 truncate text-ui font-semibold text-surface">{ep.title}</p>
                       {ep.description && (
-                        <p className="mt-0.5 line-clamp-1 text-xs text-inkMuted">
+                        <p className="mt-0 line-clamp-1 text-label text-muted">
                           {ep.description}
                         </p>
                       )}

@@ -352,83 +352,83 @@ export default function BusinessAdManagerPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+    <div className="wrap py-12">
       {/* Micro-Business Hero Banner */}
-      <section className="rounded-3xl border border-stoneBorder bg-white p-6 shadow-xs sm:p-8">
+      <section className="rounded border border-line bg-panel p-6 sm:p-8">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
           <div className="max-w-2xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-sand px-3 py-1 text-xs font-semibold text-terracotta">
+            <span className="inline-flex items-center gap-2 rounded bg-raised px-4 py-2 text-label font-semibold text-accent">
               <Megaphone className="h-3.5 w-3.5" />
               {SITE_NAME} Ads Manager • Web Portal Only
             </span>
-            <h1 className="mt-3 font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+            <h1 className="mt-4 font-display text-section font-semibold text-surface">
               Show your shop ad to 10,000 people for just ₹99
             </h1>
-            <p className="mt-2 text-sm text-inkMuted sm:text-base">
+            <p className="mt-2 text-ui text-muted">
               Simple, fixed packs for local shops, cafés, coaching centers &amp; brands. Pick a
               pack, upload your photo or video, and reach viewers in your city.
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 rounded-2xl border border-stoneBorder bg-alabaster p-4 text-center">
+          <div className="grid grid-cols-3 gap-4 rounded border border-line bg-ink p-4 text-center">
             <div>
-              <p className="text-lg font-bold text-ink">₹99</p>
-              <p className="text-[11px] text-inkMuted">10,000 Views</p>
+              <p className="text-body font-bold text-surface">₹99</p>
+              <p className="text-label text-muted">10,000 Views</p>
             </div>
             <div>
-              <p className="text-lg font-bold text-terracotta">₹249</p>
-              <p className="text-[11px] text-inkMuted">25,000 Views</p>
+              <p className="text-body font-bold text-accent">₹249</p>
+              <p className="text-label text-muted">25,000 Views</p>
             </div>
             <div>
-              <p className="text-lg font-bold text-petrol">₹499</p>
-              <p className="text-[11px] text-inkMuted">50,000 Views</p>
+              <p className="text-body font-bold text-surface">₹499</p>
+              <p className="text-label text-muted">50,000 Views</p>
             </div>
           </div>
         </div>
       </section>
 
       {/* Phase 2 — Meta Ads Teaser */}
-      <section className="mt-5 flex flex-col items-start justify-between gap-4 rounded-2xl border border-stoneBorder/60 bg-gradient-to-r from-[#1877F2]/5 via-alabaster to-alabaster px-5 py-4 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1877F2]/10">
-            <svg viewBox="0 0 24 24" className="h-5 w-5 fill-[#1877F2]" aria-hidden="true">
+      <section className="mt-6 flex flex-col items-start justify-between gap-4 rounded border border-line bg-gradient-to-r from-surface/5 via-ink to-ink px-6 py-4 sm:flex-row sm:items-center">
+        <div className="flex items-center gap-4">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-surface/10">
+            <svg viewBox="0 0 24 24" className="h-5 w-5 fill-surface" aria-hidden="true">
               <path d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.41c0-3.025 1.792-4.697 4.533-4.697 1.312 0 2.686.236 2.686.236v2.97h-1.513c-1.491 0-1.956.93-1.956 1.885v2.268h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z"/>
             </svg>
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="rounded-full bg-[#1877F2]/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#1877F2]">
+              <span className="rounded bg-surface/10 px-2 py-0 text-label font-bold uppercase tracking-wider text-surface">
                 Phase 2
               </span>
-              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700">
+              <span className="rounded bg-accent/10 px-2 py-0 text-label font-bold uppercase tracking-wider text-accent">
                 Coming Soon
               </span>
             </div>
-            <p className="mt-1 text-sm font-semibold text-ink">
+            <p className="mt-2 text-ui font-semibold text-surface">
               Meta Ads (Facebook &amp; Instagram) integration
             </p>
-            <p className="text-xs text-inkMuted">
+            <p className="text-label text-muted">
               Run the same campaign on Facebook, Instagram Reels &amp; Stories — directly from this dashboard.
             </p>
           </div>
         </div>
-        <span className="shrink-0 rounded-xl border border-stoneBorder bg-white px-4 py-2 text-xs font-semibold text-inkMuted">
+        <span className="shrink-0 rounded border border-line bg-panel px-4 py-2 text-label font-semibold text-muted">
           Notify me when live →
         </span>
       </section>
 
       {!user ? (
-        <div className="mt-6 rounded-2xl border border-stoneBorder bg-white p-8 text-center">
-          <h2 className="font-serif text-2xl font-semibold text-ink">
+        <div className="mt-6 rounded border border-line bg-panel p-8 text-center">
+          <h2 className="font-display text-title font-semibold text-surface">
             Sign in to launch your first ₹49/day ad
           </h2>
-          <p className="mt-2 text-sm text-inkMuted">
+          <p className="mt-2 text-ui text-muted">
             Use your {SITE_NAME} account to manage your prepaid ad wallet, hyper-local targeting, and
             live campaign stats.
           </p>
           <Link
             href="/auth?redirect=/ads"
-            className="mt-5 inline-flex items-center gap-2 rounded-xl bg-terracotta px-5 py-2.5 text-sm font-semibold text-white hover:bg-terracottaHover"
+            className="mt-6 inline-flex items-center gap-2 rounded bg-accent px-6 py-2 text-ui font-semibold text-ink hover:bg-accentLit"
           >
             Sign In / Create Business Account
           </Link>
@@ -436,40 +436,40 @@ export default function BusinessAdManagerPage() {
       ) : (
         <>
           {error && (
-            <div className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            <div className="mt-6 rounded border border-accent/40 bg-accent/10 px-4 py-4 text-ui text-accent">
               {error}
             </div>
           )}
           {message && (
-            <div className="mt-5 flex items-center gap-2 rounded-xl border border-petrol/25 bg-alabaster px-4 py-3 text-sm font-medium text-petrol">
+            <div className="mt-6 flex items-center gap-2 rounded border border-surface/25 bg-ink px-4 py-4 text-ui font-medium text-surface">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               <span>{message}</span>
             </div>
           )}
 
           {/* Wallet Strip */}
-          <section className="mt-6 flex flex-col justify-between gap-4 rounded-2xl border border-stoneBorder bg-white p-5 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sand text-terracotta">
+          <section className="mt-6 flex flex-col justify-between gap-4 rounded border border-line bg-panel p-6 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-4">
+              <div className="flex h-11 w-11 items-center justify-center rounded bg-raised text-accent">
                 <Wallet className="h-5 w-5" />
               </div>
               <div>
-                <p className="text-xs font-medium text-inkMuted">
-                  Prepaid Ad Wallet Balance • <span className="text-petrol font-semibold">Razorpay Enabled</span>
+                <p className="text-label font-medium text-muted">
+                  Prepaid Ad Wallet Balance • <span className="text-surface font-semibold">Razorpay Enabled</span>
                 </p>
-                <p className="text-2xl font-bold text-ink">
+                <p className="text-title font-bold text-surface">
                   ₹{((account?.walletBalanceMinor || 0) / 100).toFixed(2)}
                 </p>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-inkMuted mr-1">Quick Add:</span>
+              <span className="text-label font-medium text-muted mr-2">Quick Add:</span>
               {TOPUP_CHIPS.map((amt) => (
                 <button
                   key={amt}
                   type="button"
                   onClick={() => handleTopup(amt)}
-                  className="rounded-lg border border-stoneBorder bg-alabaster px-3 py-1.5 text-xs font-semibold text-ink hover:border-terracotta hover:text-terracotta"
+                  className="rounded border border-line bg-ink px-4 py-2 text-label font-semibold text-surface hover:border-accent hover:text-accent"
                 >
                   + ₹{amt / 100}
                 </button>
@@ -481,34 +481,34 @@ export default function BusinessAdManagerPage() {
           <section className="mt-6 grid gap-6 lg:grid-cols-3">
             <form
               onSubmit={handleCreateCampaign}
-              className="space-y-5 rounded-2xl border border-stoneBorder bg-white p-6 lg:col-span-2"
+              className="space-y-6 rounded border border-line bg-panel p-6 lg:col-span-2"
             >
               <div className="flex items-center gap-2">
-                <Plus className="h-5 w-5 text-terracotta" />
-                <h2 className="font-serif text-xl font-semibold text-ink">
+                <Plus className="h-5 w-5 text-accent" />
+                <h2 className="font-display text-title font-semibold text-surface">
                   Create Micro-Budget Campaign
                 </h2>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-ink">Business Name</label>
+                  <label className="mb-2 block text-label font-semibold text-surface">Business Name</label>
                   <input
                     value={businessName}
                     onChange={(e) => setBusinessName(e.target.value)}
                     placeholder="e.g., Jaipur Chai House"
                     required
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm text-ink outline-none focus:border-terracotta"
+                    className="w-full rounded border border-line bg-ink px-4 py-2 text-ui text-surface outline-none focus:border-accent"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-ink">Campaign Title</label>
+                  <label className="mb-2 block text-label font-semibold text-surface">Campaign Title</label>
                   <input
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="e.g., Weekend Monsoon Offer"
                     required
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm text-ink outline-none focus:border-terracotta"
+                    className="w-full rounded border border-line bg-ink px-4 py-2 text-ui text-surface outline-none focus:border-accent"
                   />
                 </div>
               </div>
@@ -516,13 +516,13 @@ export default function BusinessAdManagerPage() {
               {/* Placement & Format */}
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-ink">Where to Show</label>
+                  <label className="mb-2 block text-label font-semibold text-surface">Where to Show</label>
                   <select
                     value={placement}
                     onChange={(e) =>
                       setPlacement(e.target.value as 'both' | 'web' | 'mobile_app')
                     }
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm text-ink"
+                    className="w-full rounded border border-line bg-ink px-4 py-2 text-ui text-surface"
                   >
                     <option value="both">Web + Mobile App (Recommended)</option>
                     <option value="mobile_app">Mobile App Only</option>
@@ -530,7 +530,7 @@ export default function BusinessAdManagerPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-ink">Ad Type</label>
+                  <label className="mb-2 block text-label font-semibold text-surface">Ad Type</label>
                   <select
                     value={format}
                     onChange={(e) =>
@@ -542,7 +542,7 @@ export default function BusinessAdManagerPage() {
                           | 'scratch_card'
                       )
                     }
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm text-ink"
+                    className="w-full rounded border border-line bg-ink px-4 py-2 text-ui text-surface"
                   >
                     <option value="banner">Photo / Poster Banner</option>
                     <option value="video_rewarded">Full-Screen Video Ad</option>
@@ -553,20 +553,20 @@ export default function BusinessAdManagerPage() {
               </div>
 
               {format === 'scratch_card' && (
-                <div className="space-y-3 rounded-xl border border-terracotta/30 bg-sand/40 p-4">
-                  <p className="text-xs font-semibold text-terracotta">
+                <div className="space-y-4 rounded border border-accent/30 bg-raised/40 p-4">
+                  <p className="text-label font-semibold text-accent">
                     Scratch Card Coupon Setup (Billed only when user scratches!)
                   </p>
-                  <div className="grid gap-2.5 sm:grid-cols-2">
+                  <div className="grid gap-2 sm:grid-cols-2">
                     {SCRATCH_PACKS.map((sp) => (
                       <button
                         key={sp.id}
                         type="button"
                         onClick={() => setScratchPackId(sp.id)}
-                        className={`rounded-xl border p-3 text-left text-xs ${
+                        className={`rounded border p-4 text-left text-label ${
                           scratchPackId === sp.id
-                            ? 'border-terracotta bg-terracotta text-white'
-                            : 'border-stoneBorder bg-white text-ink'
+                            ? 'border-accent bg-accent text-ink'
+                            : 'border-line bg-panel text-surface'
                         }`}
                       >
                         <p className="font-bold">₹{sp.priceRupees.toLocaleString()}</p>
@@ -574,52 +574,52 @@ export default function BusinessAdManagerPage() {
                       </button>
                     ))}
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid gap-4 sm:grid-cols-2">
                     <input
                       value={scratchOfferHeadline}
                       onChange={(e) => setScratchOfferHeadline(e.target.value)}
                       placeholder="Offer (e.g., Flat ₹150 Off)"
-                      className="rounded-lg border border-stoneBorder bg-white px-3 py-2 text-xs text-ink"
+                      className="rounded border border-line bg-panel px-4 py-2 text-label text-surface"
                     />
                     <input
                       value={scratchCouponCode}
                       onChange={(e) => setScratchCouponCode(e.target.value)}
                       placeholder="Coupon Code(s), e.g., CHAI150"
-                      className="rounded-lg border border-stoneBorder bg-white px-3 py-2 text-xs text-ink"
+                      className="rounded border border-line bg-panel px-4 py-2 text-label text-surface"
                     />
                   </div>
                 </div>
               )}
 
               {/* Hyper-Local Targeting */}
-              <div className="rounded-xl border border-stoneBorder bg-alabaster p-4">
-                <div className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-petrol">
+              <div className="rounded border border-line bg-ink p-4">
+                <div className="mb-4 flex items-center gap-2 text-label font-semibold text-surface">
                   <MapPin className="h-3.5 w-3.5" />
                   <span>Hyper-Local Geo-Targeting</span>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div className="grid gap-4 sm:grid-cols-3">
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-inkMuted">City</label>
+                    <label className="mb-2 block text-label font-medium text-muted">City</label>
                     <input
                       value={targetCity}
                       onChange={(e) => setTargetCity(e.target.value)}
                       placeholder="All India or Jaipur"
-                      className="w-full rounded-lg border border-stoneBorder bg-white px-3 py-1.5 text-sm text-ink"
+                      className="w-full rounded border border-line bg-panel px-4 py-2 text-ui text-surface"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-inkMuted">
+                    <label className="mb-2 block text-label font-medium text-muted">
                       PIN Code (Optional)
                     </label>
                     <input
                       value={targetPostalCode}
                       onChange={(e) => setTargetPostalCode(e.target.value)}
                       placeholder="e.g., 302001"
-                      className="w-full rounded-lg border border-stoneBorder bg-white px-3 py-1.5 text-sm text-ink"
+                      className="w-full rounded border border-line bg-panel px-4 py-2 text-ui text-surface"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-inkMuted">
+                    <label className="mb-2 block text-label font-medium text-muted">
                       Radius ({radiusKm} km)
                     </label>
                     <input
@@ -628,19 +628,19 @@ export default function BusinessAdManagerPage() {
                       max={50}
                       value={radiusKm}
                       onChange={(e) => setRadiusKm(Number(e.target.value))}
-                      className="mt-2 w-full accent-terracotta"
+                      className="mt-2 w-full accent-accent"
                     />
                   </div>
                 </div>
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-inkMuted">
+                    <label className="mb-2 block text-label font-medium text-muted">
                       Target Age Group
                     </label>
                     <select
                       value={targetAgeGroup}
                       onChange={(e) => setTargetAgeGroup(e.target.value)}
-                      className="w-full rounded-lg border border-stoneBorder bg-white px-3 py-1.5 text-sm text-ink"
+                      className="w-full rounded border border-line bg-panel px-4 py-2 text-ui text-surface"
                     >
                       <option value="all">All Ages (18+)</option>
                       <option value="18-24">18–24 yrs</option>
@@ -650,13 +650,13 @@ export default function BusinessAdManagerPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-inkMuted">
+                    <label className="mb-2 block text-label font-medium text-muted">
                       Target Gender
                     </label>
                     <select
                       value={targetGender}
                       onChange={(e) => setTargetGender(e.target.value)}
-                      className="w-full rounded-lg border border-stoneBorder bg-white px-3 py-1.5 text-sm text-ink"
+                      className="w-full rounded border border-line bg-panel px-4 py-2 text-ui text-surface"
                     >
                       <option value="all">All Genders</option>
                       <option value="male">Male</option>
@@ -668,13 +668,13 @@ export default function BusinessAdManagerPage() {
 
               {/* Simple Fixed Rupee-for-Views Packs */}
               <div>
-                <label className="mb-1 block text-xs font-semibold text-ink">
+                <label className="mb-2 block text-label font-semibold text-surface">
                   Choose Your Ad Pack (Fixed Price, No Hidden Math)
                 </label>
-                <p className="mb-2.5 text-[11px] text-inkMuted">
+                <p className="mb-2 text-label text-muted">
                   Pick how many people should see your ad. Your ad runs until all views are delivered.
                 </p>
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {AD_PACKS.map((pack) => {
                     const active = selectedPack.id === pack.id;
                     return (
@@ -682,23 +682,23 @@ export default function BusinessAdManagerPage() {
                         key={pack.id}
                         type="button"
                         onClick={() => setSelectedPackId(pack.id)}
-                        className={`rounded-xl border p-3 text-left transition-colors ${
+                        className={`rounded border p-4 text-left transition-colors ${
                           active
-                            ? 'border-terracotta bg-terracotta text-white'
-                            : 'border-stoneBorder bg-alabaster text-ink hover:border-terracotta/60'
+                            ? 'border-accent bg-accent text-ink'
+                            : 'border-line bg-ink text-surface hover:border-accent/60'
                         }`}
                       >
                         <p
-                          className={`text-[10px] font-semibold uppercase ${
-                            active ? 'text-white/85' : 'text-petrol'
+                          className={`text-label font-semibold uppercase ${
+                            active ? 'text-ink/80' : 'text-surface'
                           }`}
                         >
                           {pack.tag}
                         </p>
-                        <p className="mt-0.5 text-lg font-bold">₹{pack.priceRupees}</p>
+                        <p className="mt-0 text-body font-bold">₹{pack.priceRupees}</p>
                         <p
-                          className={`text-xs font-medium ${
-                            active ? 'text-white/95' : 'text-inkMuted'
+                          className={`text-label font-medium ${
+                            active ? 'text-ink/80' : 'text-muted'
                           }`}
                         >
                           {pack.viewsLabel}
@@ -712,29 +712,29 @@ export default function BusinessAdManagerPage() {
               {/* Creative */}
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-ink">Ad Headline</label>
+                  <label className="mb-2 block text-label font-semibold text-surface">Ad Headline</label>
                   <input
                     value={headline}
                     onChange={(e) => setHeadline(e.target.value)}
                     placeholder="Flat 20% Off Masala Chai Today!"
                     required
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm text-ink"
+                    className="w-full rounded border border-line bg-ink px-4 py-2 text-ui text-surface"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-ink">Button Text</label>
+                  <label className="mb-2 block text-label font-semibold text-surface">Button Text</label>
                   <input
                     value={ctaText}
                     onChange={(e) => setCtaText(e.target.value)}
                     placeholder="Visit Store"
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm text-ink"
+                    className="w-full rounded border border-line bg-ink px-4 py-2 text-ui text-surface"
                   />
                 </div>
               </div>
 
               <div className="space-y-4">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-ink">
+                  <label className="mb-2 block text-label font-semibold text-surface">
                     Destination URL / WhatsApp Link
                   </label>
                   <input
@@ -742,22 +742,22 @@ export default function BusinessAdManagerPage() {
                     onChange={(e) => setDestinationUrl(e.target.value)}
                     placeholder="https://wa.me/9198..."
                     required
-                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm text-ink"
+                    className="w-full rounded border border-line bg-ink px-4 py-2 text-ui text-surface"
                   />
                 </div>
 
                 {/* Image / Video Creative Uploader */}
-                <div className="rounded-xl border border-dashed border-stoneBorder bg-alabaster p-4">
+                <div className="rounded border border-dashed border-line bg-ink p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <p className="text-xs font-semibold text-ink">
+                      <p className="text-label font-semibold text-surface">
                         Upload Ad Image or Video (Recommended)
                       </p>
-                      <p className="text-[11px] text-inkMuted">
+                      <p className="text-label text-muted">
                         JPG, PNG, WebP (16:9) or MP4, MOV, WebM (9:16 / 16:9, max 50MB)
                       </p>
                     </div>
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs font-semibold text-ink border border-stoneBorder hover:border-terracotta hover:text-terracotta">
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded bg-panel px-4 py-2 text-label font-semibold text-surface border border-line hover:border-accent hover:text-accent">
                       <Upload className="h-3.5 w-3.5" />
                       <span>{uploadingMedia ? 'Uploading...' : 'Choose Image / Video'}</span>
                       <input
@@ -773,7 +773,7 @@ export default function BusinessAdManagerPage() {
                     </label>
                   </div>
 
-                  <div className="mt-3 flex items-center gap-2">
+                  <div className="mt-4 flex items-center gap-2">
                     <input
                       value={mediaUrl}
                       onChange={(e) => {
@@ -788,7 +788,7 @@ export default function BusinessAdManagerPage() {
                         );
                       }}
                       placeholder="Or paste direct image / video URL (optional)"
-                      className="w-full rounded-lg border border-stoneBorder bg-white px-3 py-1.5 text-xs text-ink"
+                      className="w-full rounded border border-line bg-panel px-4 py-2 text-label text-surface"
                     />
                     {mediaUrl && (
                       <button
@@ -797,7 +797,7 @@ export default function BusinessAdManagerPage() {
                           setMediaUrl('');
                           setMediaType('none');
                         }}
-                        className="shrink-0 rounded-lg border border-stoneBorder bg-white px-2.5 py-1.5 text-xs font-semibold text-inkMuted hover:text-ink"
+                        className="shrink-0 rounded border border-line bg-panel px-2 py-2 text-label font-semibold text-muted hover:text-surface"
                       >
                         Clear
                       </button>
@@ -809,24 +809,24 @@ export default function BusinessAdManagerPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-xl bg-terracotta px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-terracottaHover disabled:opacity-60"
+                className="w-full rounded bg-accent px-6 py-4 text-ui font-semibold text-ink transition-colors hover:bg-accentLit disabled:opacity-60"
               >
                 Launch Ad — Pay ₹{selectedPack.priceRupees} ({selectedPack.viewsLabel})
               </button>
             </form>
 
             {/* Live Ad Preview */}
-            <aside className="rounded-2xl border border-stoneBorder bg-white p-6">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-petrol">
+            <aside className="rounded border border-line bg-panel p-6">
+              <div className="flex items-center gap-2 text-label font-semibold text-surface">
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>Live Ad Card Preview</span>
               </div>
-              <p className="mt-1 text-xs text-inkMuted">
+              <p className="mt-2 text-label text-muted">
                 How viewers will see your ad inside {SITE_NAME} ({placement.replace('_', ' ')}):
               </p>
 
-              <div className="mt-4 rounded-2xl border border-stoneBorder bg-alabaster p-4">
-                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-petrol">
+              <div className="mt-4 rounded border border-line bg-ink p-4">
+                <div className="flex items-center justify-between text-label font-bold uppercase tracking-wider text-surface">
                   <span>Sponsored • {targetCity || 'All India'}</span>
                   <span>{format.replace('_', ' ')}</span>
                 </div>
@@ -836,31 +836,31 @@ export default function BusinessAdManagerPage() {
                     controls
                     muted
                     playsInline
-                    className="mt-3 aspect-video w-full rounded-xl bg-black object-cover"
+                    className="mt-4 aspect-video w-full rounded bg-black object-cover"
                   />
                 )}
                 {mediaUrl && mediaType !== 'video' && (
-                  <div className="mt-3 aspect-video overflow-hidden rounded-xl border border-stoneBorder bg-sand">
+                  <div className="mt-4 aspect-video overflow-hidden rounded border border-line bg-raised">
                     <CoverImage src={mediaUrl} alt="Ad creative preview" sizes="400px" />
                   </div>
                 )}
-                <p className="mt-2 font-serif text-lg font-semibold text-ink">
+                <p className="mt-2 font-display text-title font-semibold text-surface">
                   {headline || 'Your Offer Headline Appears Here'}
                 </p>
-                <p className="mt-1 text-xs text-inkMuted">
+                <p className="mt-2 text-label text-muted">
                   By {businessName || account?.businessName || 'Your Business'}
                 </p>
-                <div className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-terracotta px-3.5 py-2 text-xs font-semibold text-white">
+                <div className="mt-4 inline-flex items-center gap-2 rounded bg-accent px-4 py-2 text-label font-semibold text-ink">
                   <span>{ctaText || 'Visit Store'}</span>
                   <ExternalLink className="h-3.5 w-3.5" />
                 </div>
               </div>
 
-              <div className="mt-5 rounded-xl border border-stoneBorder bg-sand/50 p-3.5 text-xs text-inkMuted">
-                <p className="font-semibold text-ink">
+              <div className="mt-6 rounded border border-line bg-raised/50 p-4 text-label text-muted">
+                <p className="font-semibold text-surface">
                   What You Get (₹{selectedPack.priceRupees} {selectedPack.tag})
                 </p>
-                <p className="mt-1">
+                <p className="mt-2">
                   Your ad will be shown <strong>{selectedPack.viewsLabel}</strong> to {SITE_NAME}
                   viewers in <strong>{targetCity || 'All India'}</strong>.
                 </p>
@@ -869,8 +869,8 @@ export default function BusinessAdManagerPage() {
           </section>
 
           {/* My Campaigns Table */}
-          <section className="mt-8 rounded-2xl border border-stoneBorder bg-white p-6">
-            <h2 className="font-serif text-xl font-semibold text-ink">My Ad Campaigns</h2>
+          <section className="mt-8 rounded border border-line bg-panel p-6">
+            <h2 className="font-display text-title font-semibold text-surface">My Ad Campaigns</h2>
             {loading && campaigns.length === 0 ? (
               <div className="mt-4">
                 <RowsSkeleton count={3} label="Loading your campaigns" />
@@ -885,9 +885,9 @@ export default function BusinessAdManagerPage() {
               </div>
             ) : (
               <div className="mt-4 overflow-x-auto">
-                <table className="w-full text-left text-sm">
+                <table className="w-full text-left text-ui">
                   <thead>
-                    <tr className="border-b border-stoneBorder text-xs text-inkMuted">
+                    <tr className="border-b border-line text-label text-muted">
                       <th className="py-2 pr-4">Campaign</th>
                       <th className="py-2 pr-4">Area</th>
                       <th className="py-2 pr-4">Budget</th>
@@ -898,38 +898,38 @@ export default function BusinessAdManagerPage() {
                   </thead>
                   <tbody>
                     {campaigns.map((c) => (
-                      <tr key={c._id} className="border-b border-stoneBorder/60">
-                        <td className="py-3 pr-4">
-                          <p className="font-semibold text-ink">{c.title}</p>
-                          <p className="text-xs text-inkMuted">{c.headline}</p>
+                      <tr key={c._id} className="border-b border-line">
+                        <td className="py-4 pr-4">
+                          <p className="font-semibold text-surface">{c.title}</p>
+                          <p className="text-label text-muted">{c.headline}</p>
                         </td>
-                        <td className="py-3 pr-4 text-xs text-inkMuted">
+                        <td className="py-4 pr-4 text-label text-muted">
                           {c.targetCity} {c.targetPostalCode ? `(${c.targetPostalCode})` : ''}
                         </td>
-                        <td className="py-3 pr-4 text-xs">
-                          <p className="font-semibold text-ink">
+                        <td className="py-4 pr-4 text-label">
+                          <p className="font-semibold text-surface">
                             ₹{(c.dailyBudgetMinor / 100).toFixed(0)}/day
                           </p>
-                          <p className="text-inkMuted">
+                          <p className="text-muted">
                             Spent ₹{(c.spentMinor / 100).toFixed(2)}
                           </p>
                         </td>
-                        <td className="py-3 pr-4 text-xs text-ink">
+                        <td className="py-4 pr-4 text-label text-surface">
                           {c.impressions} imps • {c.clicks} clicks
                         </td>
-                        <td className="py-3 pr-4">
-                          <span className="rounded-full bg-sand px-2.5 py-0.5 text-xs font-semibold capitalize text-ink">
+                        <td className="py-4 pr-4">
+                          <span className="rounded bg-raised px-2 py-0 text-label font-semibold capitalize text-surface">
                             {c.status.replace('_', ' ')}
                           </span>
                         </td>
-                        <td className="py-3">
+                        <td className="py-4">
                           <div className="flex flex-wrap items-center gap-2">
                             <button
                               onClick={() => loadCampaignAnalytics(c._id)}
-                              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold ${
+                              className={`inline-flex items-center gap-2 rounded border px-2 py-2 text-label font-semibold ${
                                 selectedAnalyticsId === c._id
-                                  ? 'border-petrol bg-petrol text-white'
-                                  : 'border-stoneBorder text-ink hover:bg-sand'
+                                  ? 'border-surface bg-accent text-ink'
+                                  : 'border-line text-surface hover:bg-raised'
                               }`}
                             >
                               <BarChart3 className="h-3 w-3" /> Analytics
@@ -937,7 +937,7 @@ export default function BusinessAdManagerPage() {
                             {(c.status === 'active' || c.status === 'paused') && (
                               <button
                                 onClick={() => handleToggleStatus(c)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-stoneBorder px-2.5 py-1 text-xs font-semibold text-ink hover:bg-sand"
+                                className="inline-flex items-center gap-2 rounded border border-line px-2 py-2 text-label font-semibold text-surface hover:bg-raised"
                               >
                                 {c.status === 'active' ? (
                                   <>
@@ -962,33 +962,33 @@ export default function BusinessAdManagerPage() {
 
           {/* Campaign Analytics: Graphs, Geo, Age & Gender Breakdown */}
           {selectedAnalyticsId && (
-            <section className="mt-6 rounded-2xl border border-stoneBorder bg-white p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stoneBorder pb-4">
+            <section className="mt-6 rounded border border-line bg-panel p-6">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-4">
                 <div>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-petrol">
+                  <span className="inline-flex items-center gap-2 text-label font-semibold uppercase tracking-wider text-surface">
                     <BarChart3 className="h-3.5 w-3.5" />
                     Campaign Performance &amp; Audience Insights
                   </span>
-                  <h2 className="mt-1 font-serif text-2xl font-semibold text-ink">
+                  <h2 className="mt-2 font-display text-title font-semibold text-surface">
                     {analyticsData?.campaign.title || 'Loading Analytics...'}
                   </h2>
                 </div>
                 {analyticsData && (
-                  <span className="rounded-full bg-sand px-3 py-1 text-xs font-semibold text-ink">
+                  <span className="rounded bg-raised px-4 py-2 text-label font-semibold text-surface">
                     {analyticsData.campaign.targetCity} • {analyticsData.campaign.placement}
                   </span>
                 )}
               </div>
 
               {analyticsLoading || !analyticsData ? (
-                <div className="mt-5 space-y-4">
+                <div className="mt-6 space-y-4">
                   <TileRowSkeleton label="Loading campaign numbers" />
-                  <Skeleton className="h-56 rounded-xl" />
+                  <Skeleton className="h-56 rounded" />
                 </div>
               ) : (
-                <div className="mt-5 space-y-6">
+                <div className="mt-6 space-y-6">
                   {/* 6 KPI Cards */}
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
                     {[
                       { label: 'Impressions', val: analyticsData.summary.impressions.toLocaleString() },
                       { label: 'Clicks', val: analyticsData.summary.clicks.toLocaleString() },
@@ -1005,26 +1005,26 @@ export default function BusinessAdManagerPage() {
                     ].map((kpi) => (
                       <div
                         key={kpi.label}
-                        className="rounded-xl border border-stoneBorder bg-alabaster p-3.5"
+                        className="rounded border border-line bg-ink p-4"
                       >
-                        <p className="text-[11px] font-medium text-inkMuted">{kpi.label}</p>
-                        <p className="mt-1 text-lg font-bold text-ink">{kpi.val}</p>
+                        <p className="text-label font-medium text-muted">{kpi.label}</p>
+                        <p className="mt-2 text-body font-bold text-surface">{kpi.val}</p>
                       </div>
                     ))}
                   </div>
 
                   {/* 7-Day Performance Bar Graph */}
-                  <div className="rounded-xl border border-stoneBorder bg-alabaster p-4">
-                    <div className="mb-3 flex items-center justify-between">
-                      <p className="text-xs font-semibold text-ink">
+                  <div className="rounded border border-line bg-ink p-4">
+                    <div className="mb-4 flex items-center justify-between">
+                      <p className="text-label font-semibold text-surface">
                         7-Day Impressions &amp; Clicks Trend
                       </p>
-                      <div className="flex items-center gap-3 text-[11px] text-inkMuted">
-                        <span className="inline-flex items-center gap-1">
-                          <span className="h-2.5 w-2.5 rounded-xs bg-terracotta" /> Impressions
+                      <div className="flex items-center gap-4 text-label text-muted">
+                        <span className="inline-flex items-center gap-2">
+                          <span className="h-2.5 w-2.5 rounded-xs bg-accent" /> Impressions
                         </span>
-                        <span className="inline-flex items-center gap-1">
-                          <span className="h-2.5 w-2.5 rounded-xs bg-petrol" /> Clicks
+                        <span className="inline-flex items-center gap-2">
+                          <span className="h-2.5 w-2.5 rounded-xs bg-accent" /> Clicks
                         </span>
                       </div>
                     </div>
@@ -1035,20 +1035,20 @@ export default function BusinessAdManagerPage() {
                           ...analyticsData.dailyTrend.map((d) => Math.max(d.impressions, d.clicks))
                         );
                         return analyticsData.dailyTrend.map((d) => (
-                          <div key={d.day} className="flex h-full flex-col items-center justify-end gap-1">
-                            <div className="flex w-full items-end justify-center gap-1 flex-1">
+                          <div key={d.day} className="flex h-full flex-col items-center justify-end gap-2">
+                            <div className="flex w-full items-end justify-center gap-2 flex-1">
                               <div
                                 title={`${d.impressions} impressions`}
                                 style={{ height: `${Math.max(6, Math.round((d.impressions / maxVal) * 100))}%` }}
-                                className="w-3 rounded-t bg-terracotta/85"
+                                className="w-3 rounded-t bg-accent/85"
                               />
                               <div
                                 title={`${d.clicks} clicks`}
                                 style={{ height: `${Math.max(6, Math.round((d.clicks / maxVal) * 100))}%` }}
-                                className="w-3 rounded-t bg-petrol"
+                                className="w-3 rounded-t bg-accent"
                               />
                             </div>
-                            <span className="text-[10px] text-inkMuted">{d.day}</span>
+                            <span className="text-label text-muted">{d.day}</span>
                           </div>
                         ));
                       })()}
@@ -1058,21 +1058,21 @@ export default function BusinessAdManagerPage() {
                   {/* Geographical + Age + Gender & Device Breakdown */}
                   <div className="grid gap-4 lg:grid-cols-3">
                     {/* Geo Breakdown */}
-                    <div className="rounded-xl border border-stoneBorder bg-alabaster p-4">
-                      <div className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-ink">
-                        <MapPin className="h-3.5 w-3.5 text-terracotta" />
+                    <div className="rounded border border-line bg-ink p-4">
+                      <div className="mb-4 flex items-center gap-2 text-label font-semibold text-surface">
+                        <MapPin className="h-3.5 w-3.5 text-accent" />
                         <span>Geographical Breakdown</span>
                       </div>
                       {analyticsData.geoBreakdown.length === 0 ? (
-                        <p className="text-xs text-inkMuted">
+                        <p className="text-label text-muted">
                           No geo events recorded yet. Once viewers see or click your ad, city-level
                           stats appear here.
                         </p>
                       ) : (
-                        <div className="space-y-2.5">
+                        <div className="space-y-2">
                           {analyticsData.geoBreakdown.map((g) => (
-                            <div key={g.city} className="text-xs">
-                              <div className="flex justify-between font-medium text-ink">
+                            <div key={g.city} className="text-label">
+                              <div className="flex justify-between font-medium text-surface">
                                 <span>{g.city}</span>
                                 <span>
                                   {g.impressions} imps • {g.clicks} clicks
@@ -1085,24 +1085,24 @@ export default function BusinessAdManagerPage() {
                     </div>
 
                     {/* Age Group Breakdown */}
-                    <div className="rounded-xl border border-stoneBorder bg-alabaster p-4">
-                      <div className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-ink">
-                        <Users className="h-3.5 w-3.5 text-petrol" />
+                    <div className="rounded border border-line bg-ink p-4">
+                      <div className="mb-4 flex items-center gap-2 text-label font-semibold text-surface">
+                        <Users className="h-3.5 w-3.5 text-surface" />
                         <span>Age Group Distribution</span>
                       </div>
                       <div className="space-y-2">
                         {analyticsData.ageBreakdown.map((a) => (
-                          <div key={a.label} className="text-xs">
-                            <div className="mb-1 flex justify-between text-inkMuted">
-                              <span className="font-medium text-ink">{a.label}</span>
+                          <div key={a.label} className="text-label">
+                            <div className="mb-2 flex justify-between text-muted">
+                              <span className="font-medium text-surface">{a.label}</span>
                               <span>
                                 {a.count} ({a.pct}%)
                               </span>
                             </div>
-                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-sand">
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-raised">
                               <div
                                 style={{ width: `${a.pct}%` }}
-                                className="h-full rounded-full bg-petrol"
+                                className="h-full rounded-full bg-accent"
                               />
                             </div>
                           </div>
@@ -1111,38 +1111,38 @@ export default function BusinessAdManagerPage() {
                     </div>
 
                     {/* Gender & Device Breakdown */}
-                    <div className="rounded-xl border border-stoneBorder bg-alabaster p-4 space-y-4">
+                    <div className="rounded border border-line bg-ink p-4 space-y-4">
                       <div>
-                        <p className="mb-2 text-xs font-semibold text-ink">Gender Breakdown</p>
+                        <p className="mb-2 text-label font-semibold text-surface">Gender Breakdown</p>
                         <div className="space-y-2">
                           {analyticsData.genderBreakdown.map((g) => (
-                            <div key={g.label} className="text-xs">
-                              <div className="mb-1 flex justify-between text-inkMuted">
-                                <span className="font-medium text-ink">{g.label}</span>
+                            <div key={g.label} className="text-label">
+                              <div className="mb-2 flex justify-between text-muted">
+                                <span className="font-medium text-surface">{g.label}</span>
                                 <span>
                                   {g.count} ({g.pct}%)
                                 </span>
                               </div>
-                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-sand">
+                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-raised">
                                 <div
                                   style={{ width: `${g.pct}%` }}
-                                  className="h-full rounded-full bg-terracotta"
+                                  className="h-full rounded-full bg-accent"
                                 />
                               </div>
                             </div>
                           ))}
                         </div>
                       </div>
-                      <div className="border-t border-stoneBorder pt-3">
-                        <p className="mb-2 text-xs font-semibold text-ink">Platform Split</p>
-                        <div className="flex gap-3 text-xs">
+                      <div className="border-t border-line pt-4">
+                        <p className="mb-2 text-label font-semibold text-surface">Platform Split</p>
+                        <div className="flex gap-4 text-label">
                           {analyticsData.deviceBreakdown.map((d) => (
                             <div
                               key={d.label}
-                              className="flex-1 rounded-lg border border-stoneBorder bg-white p-2 text-center"
+                              className="flex-1 rounded border border-line bg-panel p-2 text-center"
                             >
-                              <p className="font-bold text-ink">{d.pct}%</p>
-                              <p className="text-[11px] text-inkMuted">{d.label}</p>
+                              <p className="font-bold text-surface">{d.pct}%</p>
+                              <p className="text-label text-muted">{d.label}</p>
                             </div>
                           ))}
                         </div>

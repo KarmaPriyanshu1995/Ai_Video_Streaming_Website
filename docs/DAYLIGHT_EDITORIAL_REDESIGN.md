@@ -3,6 +3,8 @@
 > **Design System:** Daylight Editorial Cinema (Warm Alabaster `#FAF9F6`, Pure Surface `#FFFFFF`, Subtle Sand `#F3F1EC`, Deep Ink `#111215`, Primary Play `#E04F33`, Rewards `#D97706`, Filmmaker Studio `#0F766E`)  
 > **Zero-Regression Contract:** 100% of existing API routes, auth/guest sessions, unlock timers, Share-to-Unlock tokens, Scratch Card claim/reveal endpoints, and CreatorLedger calculations remain untouched.
 
+> **Website replaced (January 2027):** `apps/web` now follows [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). This page still describes the admin panel and the mobile app.
+
 ---
 
 ## 1. Surface & Adapter Mapping (UI-Only Layer)

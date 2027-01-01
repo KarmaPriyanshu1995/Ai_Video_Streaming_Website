@@ -115,14 +115,14 @@ export default function AuthPage() {
 
   return (
     <div className="mx-auto max-w-md px-4 py-12 sm:px-6">
-      <div className="rounded-2xl border border-stoneBorder bg-white p-6 shadow-xs sm:p-8">
+      <div className="rounded border border-line bg-panel p-6 sm:p-8">
         {(mode === 'login' || mode === 'register') && (
-          <div className="flex rounded-xl bg-sand p-1">
+          <div className="flex rounded bg-raised p-2">
             <button
               type="button"
               onClick={() => setMode('login')}
-              className={`flex-1 rounded-lg py-2 text-sm font-semibold transition-colors ${
-                mode === 'login' ? 'bg-white text-ink shadow-xs' : 'text-inkMuted'
+              className={`flex-1 rounded py-2 text-ui font-semibold transition-colors ${
+                mode === 'login' ? 'bg-panel text-surface' : 'text-muted'
               }`}
             >
               Sign In
@@ -130,8 +130,8 @@ export default function AuthPage() {
             <button
               type="button"
               onClick={() => setMode('register')}
-              className={`flex-1 rounded-lg py-2 text-sm font-semibold transition-colors ${
-                mode === 'register' ? 'bg-white text-ink shadow-xs' : 'text-inkMuted'
+              className={`flex-1 rounded py-2 text-ui font-semibold transition-colors ${
+                mode === 'register' ? 'bg-panel text-surface' : 'text-muted'
               }`}
             >
               Create Account
@@ -139,7 +139,7 @@ export default function AuthPage() {
           </div>
         )}
 
-        <h1 className="mt-6 font-serif text-2xl font-semibold text-ink">
+        <h1 className="mt-6 font-display text-title font-semibold text-surface">
           {mode === 'login'
             ? `Welcome back to ${SITE_NAME}`
             : mode === 'register'
@@ -148,7 +148,7 @@ export default function AuthPage() {
                 ? 'Forgot Password'
                 : 'Create New Password'}
         </h1>
-        <p className="mt-1 text-sm text-inkMuted">
+        <p className="mt-2 text-ui text-muted">
           {mode === 'login'
             ? 'Sign in to sync your watchlist, unlocks, or creator studio.'
             : mode === 'register'
@@ -159,26 +159,26 @@ export default function AuthPage() {
         </p>
 
         {error && (
-          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+          <div className="mt-4 rounded border border-accent/40 bg-accent/10 px-4 py-2 text-ui text-accent">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           {mode === 'register' && (
             <>
               <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-inkMuted">
+                <label className="mb-2 block text-label font-semibold uppercase tracking-wide text-muted">
                   Account Type
                 </label>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setRole('viewer')}
-                    className={`flex items-center justify-center gap-2 rounded-xl border py-2.5 text-sm font-medium transition-colors ${
+                    className={`flex items-center justify-center gap-2 rounded border py-2 text-ui font-medium transition-colors ${
                       role === 'viewer'
-                        ? 'border-terracotta bg-terracotta/5 text-terracotta'
-                        : 'border-stoneBorder bg-white text-inkMuted'
+                        ? 'border-accent bg-accent/5 text-accent'
+                        : 'border-line bg-panel text-muted'
                     }`}
                   >
                     <User className="h-4 w-4" />
@@ -187,10 +187,10 @@ export default function AuthPage() {
                   <button
                     type="button"
                     onClick={() => setRole('creator')}
-                    className={`flex items-center justify-center gap-2 rounded-xl border py-2.5 text-sm font-medium transition-colors ${
+                    className={`flex items-center justify-center gap-2 rounded border py-2 text-ui font-medium transition-colors ${
                       role === 'creator'
-                        ? 'border-petrol bg-petrol/5 text-petrol'
-                        : 'border-stoneBorder bg-white text-inkMuted'
+                        ? 'border-surface bg-surface/5 text-surface'
+                        : 'border-line bg-panel text-muted'
                     }`}
                   >
                     <Clapperboard className="h-4 w-4" />
@@ -200,31 +200,31 @@ export default function AuthPage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-inkMuted">Full Name</label>
+                <label className="mb-2 block text-label font-semibold text-muted">Full Name</label>
                 <input
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Aarav Mehta"
-                  className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2.5 text-sm focus:border-terracotta focus:outline-none"
+                  className="w-full rounded border border-line bg-ink px-4 py-2 text-ui focus:border-accent focus:outline-none"
                 />
               </div>
 
               {role === 'creator' && (
                 <>
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-inkMuted">
+                    <label className="mb-2 block text-label font-semibold text-muted">
                       Studio / Channel Name
                     </label>
                     <input
                       value={channelName}
                       onChange={(e) => setChannelName(e.target.value)}
                       placeholder="Mehta AI Studios"
-                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2.5 text-sm focus:border-petrol focus:outline-none"
+                      className="w-full rounded border border-line bg-ink px-4 py-2 text-ui focus:border-surface focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-inkMuted">
+                    <label className="mb-2 block text-label font-semibold text-muted">
                       Short Bio
                     </label>
                     <textarea
@@ -232,7 +232,7 @@ export default function AuthPage() {
                       value={bio}
                       onChange={(e) => setBio(e.target.value)}
                       placeholder="Tell viewers what kind of AI webseries you create..."
-                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2.5 text-sm focus:border-petrol focus:outline-none"
+                      className="w-full rounded border border-line bg-ink px-4 py-2 text-ui focus:border-surface focus:outline-none"
                     />
                   </div>
                 </>
@@ -241,25 +241,25 @@ export default function AuthPage() {
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-inkMuted">Email</label>
+            <label className="mb-2 block text-label font-semibold text-muted">Email</label>
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2.5 text-sm focus:border-terracotta focus:outline-none"
+              className="w-full rounded border border-line bg-ink px-4 py-2 text-ui focus:border-accent focus:outline-none"
             />
           </div>
 
           {mode === 'reset' && (
             <div>
               {devOtpHint && (
-                <p className="mb-1.5 text-xs font-semibold text-terracotta">
+                <p className="mb-2 text-label font-semibold text-accent">
                   Verification Code (Dev): {devOtpHint}
                 </p>
               )}
-              <label className="mb-1 block text-xs font-semibold text-inkMuted">
+              <label className="mb-2 block text-label font-semibold text-muted">
                 6-Digit Verification Code
               </label>
               <input
@@ -267,14 +267,14 @@ export default function AuthPage() {
                 value={otp}
                 onChange={(e) => setOtp(e.target.value)}
                 placeholder="123456"
-                className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2.5 text-sm"
+                className="w-full rounded border border-line bg-ink px-4 py-2 text-ui"
               />
             </div>
           )}
 
           {mode !== 'forgot' && (
             <div>
-              <label className="mb-1 block text-xs font-semibold text-inkMuted">
+              <label className="mb-2 block text-label font-semibold text-muted">
                 {mode === 'reset' ? 'New Password' : 'Password'}
               </label>
               <div className="relative">
@@ -286,13 +286,13 @@ export default function AuthPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2.5 pr-10 text-sm focus:border-terracotta focus:outline-none"
+                  className="w-full rounded border border-line bg-ink px-4 py-2 pr-12 text-ui focus:border-accent focus:outline-none"
                 />
                 <button
                   type="button"
                   aria-label={showPass ? 'Hide password' : 'Show password'}
                   onClick={() => setShowPass((s) => !s)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-inkMuted"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted"
                 >
                   {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -303,7 +303,7 @@ export default function AuthPage() {
           {(mode === 'register' || mode === 'reset') && (
             <>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-inkMuted">
+                <label className="mb-2 block text-label font-semibold text-muted">
                   Confirm Password
                 </label>
                 <input
@@ -312,14 +312,14 @@ export default function AuthPage() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2.5 text-sm"
+                  className="w-full rounded border border-line bg-ink px-4 py-2 text-ui"
                 />
-                <p className="mt-1 text-[11px] font-semibold text-petrol">
+                <p className="mt-2 text-label font-semibold text-surface">
                   {password.length < 8 ? 'At least 8 characters' : `Password Strength: ${strength}`}
                 </p>
               </div>
               {mode === 'register' && (
-                <label className="flex items-center gap-2 text-xs text-inkMuted">
+                <label className="flex items-center gap-2 text-label text-muted">
                   <input
                     type="checkbox"
                     checked={acceptedTerms}
@@ -332,15 +332,15 @@ export default function AuthPage() {
           )}
 
           {mode === 'login' && (
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between text-label">
               <button
                 type="button"
                 onClick={() => setMode('forgot')}
-                className="font-semibold text-petrol hover:underline"
+                className="font-semibold text-surface hover:underline"
               >
                 Forgot Password?
               </button>
-              <Link href="/browse" className="font-medium text-inkMuted hover:text-ink">
+              <Link href="/browse" className="font-medium text-muted hover:text-surface">
                 Continue Browsing →
               </Link>
             </div>
@@ -349,7 +349,7 @@ export default function AuthPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-xl bg-terracotta py-3 text-sm font-semibold text-white transition-colors hover:bg-terracottaHover disabled:opacity-60"
+            className="w-full rounded bg-accent py-4 text-ui font-semibold text-ink transition-colors hover:bg-accentLit disabled:opacity-60"
           >
             {loading
               ? 'Please wait...'
@@ -366,7 +366,7 @@ export default function AuthPage() {
             <button
               type="button"
               onClick={() => setMode('login')}
-              className="w-full text-center text-xs font-semibold text-inkMuted hover:text-ink"
+              className="w-full text-center text-label font-semibold text-muted hover:text-surface"
             >
               ← Back to Sign In
             </button>
@@ -375,22 +375,22 @@ export default function AuthPage() {
 
         {/* Demo accounts exist only in local development */}
         {process.env.NODE_ENV !== 'production' && (
-          <div className="mt-6 border-t border-stoneBorder pt-5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-inkLight">
+          <div className="mt-6 border-t border-line pt-6">
+            <p className="text-label font-semibold uppercase tracking-wider text-soft">
               Quick Demo Access
             </p>
-            <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+            <div className="mt-2 grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => quickDemoLogin('viewer@storyloom.in')}
-                className="rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-xs font-semibold text-ink hover:bg-sand"
+                className="rounded border border-line bg-ink px-4 py-2 text-label font-semibold text-surface hover:bg-raised"
               >
                 Demo Viewer
               </button>
               <button
                 type="button"
                 onClick={() => quickDemoLogin('creator@storyloom.in')}
-                className="rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-xs font-semibold text-petrol hover:bg-sand"
+                className="rounded border border-line bg-ink px-4 py-2 text-label font-semibold text-surface hover:bg-raised"
               >
                 Demo Creator
               </button>

@@ -1,3 +1,4 @@
+import { CopyButton } from '@/components/CopyButton';
 import type { PromptPackItem } from '@/lib/api';
 
 type Fields = Pick<
@@ -17,9 +18,17 @@ export function PromptText({ prompt }: { prompt: Fields }) {
         ['Audio', prompt.audioCue],
       ].map(([label, value]) =>
         value ? (
-          <div key={label} className="mt-3">
-            <p className="text-xs font-semibold text-inkMuted">{label}</p>
-            <p className="mt-1 whitespace-pre-wrap break-words rounded-lg bg-alabaster p-3 text-sm text-ink">
+          <div key={label} className="mt-4">
+            <div className="flex items-center justify-between gap-4">
+              <p className="text-label font-semibold text-muted">{label}</p>
+              <CopyButton
+                text={value}
+                label="Copy"
+                done="Copied"
+                className="inline-flex items-center gap-2 rounded px-2 py-2 text-label font-semibold hover:bg-surface/10"
+              />
+            </div>
+            <p className="mt-0 whitespace-pre-wrap break-words rounded bg-ink p-4 text-ui text-surface">
               {value}
             </p>
           </div>

@@ -19,31 +19,31 @@ export function StudioView({ id, initial }: { id: string; initial: StudioPageDat
   const creator = (list.response?.creator as StudioProfile | undefined) || initial.creator;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+    <div className="wrap py-12">
       <Link
         href="/browse"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-inkMuted hover:text-ink"
+        className="inline-flex items-center gap-2 text-ui font-medium text-muted hover:text-surface"
       >
         <ArrowLeft className="h-4 w-4" />
         Back to Browse
       </Link>
 
-      <div className="mt-5 rounded-2xl border border-stoneBorder bg-white p-6 sm:p-8">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-petrol/10 px-3 py-1 text-xs font-semibold text-petrol">
+      <div className="mt-6 rounded border border-line bg-panel p-6 sm:p-8">
+        <span className="inline-flex items-center gap-2 rounded bg-surface/10 px-4 py-2 text-label font-semibold text-surface">
           <Sparkles className="h-3.5 w-3.5" />
           AI Creator Studio
         </span>
-        <h1 className="mt-3 font-serif text-3xl font-semibold text-ink">
+        <h1 className="mt-4 font-display text-section font-semibold text-surface">
           {creator.creatorChannelName || creator.name}
         </h1>
         {creator.creatorBio && (
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-inkMuted">
+          <p className="mt-2 max-w-2xl text-ui leading-relaxed text-muted">
             {creator.creatorBio}
           </p>
         )}
       </div>
 
-      <h2 className="mt-8 font-serif text-2xl font-semibold text-ink">
+      <h2 className="mt-8 font-display text-title font-semibold text-surface">
         Published Series ({list.total})
       </h2>
       <div className="mt-4">

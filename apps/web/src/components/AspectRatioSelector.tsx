@@ -58,7 +58,7 @@ export function AspectRatioSelector({
 }) {
   return (
     <div>
-      <label className="mb-1.5 block text-xs font-semibold text-inkMuted">{label}</label>
+      <label className="mb-2 block text-label font-semibold text-muted">{label}</label>
       <div className="grid grid-cols-5 gap-2">
         {ASPECT_RATIOS.map((item) => {
           const active = value === item.id;
@@ -67,19 +67,19 @@ export function AspectRatioSelector({
               key={item.id}
               type="button"
               onClick={() => onChange(item.id)}
-              className={`flex flex-col items-center justify-center rounded-xl border p-2 text-center transition-colors ${
+              className={`flex flex-col items-center justify-center rounded border p-2 text-center transition-colors ${
                 active
-                  ? 'border-terracotta bg-terracotta/5 text-terracotta'
-                  : 'border-stoneBorder bg-alabaster text-inkMuted hover:bg-sand'
+                  ? 'border-accent bg-accent/5 text-accent'
+                  : 'border-line bg-ink text-muted hover:bg-raised'
               }`}
             >
               <div
-                className={`mb-1.5 rounded-xs border ${
-                  active ? 'border-terracotta bg-terracotta/15' : 'border-inkLight/50 bg-white'
+                className={`mb-2 rounded-xs border ${
+                  active ? 'border-accent bg-accent/15' : 'border-soft bg-panel'
                 } ${item.boxClass}`}
               />
-              <span className="text-[11px] font-bold">{item.id}</span>
-              <span className="text-[9px] leading-tight">{item.label}</span>
+              <span className="text-label font-bold">{item.id}</span>
+              <span className="text-label leading-tight">{item.label}</span>
             </button>
           );
         })}

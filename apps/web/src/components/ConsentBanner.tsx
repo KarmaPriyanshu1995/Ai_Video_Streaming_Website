@@ -17,25 +17,25 @@ export function ConsentBanner() {
   if (!visible) return null;
 
   return (
-    <div className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-3xl rounded-2xl border border-stoneBorder bg-white p-4 shadow-lg sm:flex sm:items-center sm:justify-between sm:gap-4">
-      <p className="text-xs leading-relaxed text-inkMuted">
+    <div className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-3xl rounded border border-line bg-panel p-4 shadow-lg sm:flex sm:items-center sm:justify-between sm:gap-4">
+      <p className="text-label leading-relaxed text-muted">
         {SITE_NAME} uses essential cookies for login and ad-unlock tracking. Read our{' '}
-        <Link href="/legal/privacy" className="font-semibold text-petrol underline">
+        <Link href="/legal/privacy" className="font-semibold text-surface underline">
           Privacy Policy
         </Link>{' '}
         and{' '}
-        <Link href="/legal/cookies-refund" className="font-semibold text-petrol underline">
+        <Link href="/legal/cookies-refund" className="font-semibold text-surface underline">
           Cookie Policy
         </Link>
         .
       </p>
-      <div className="mt-3 flex shrink-0 gap-2 sm:mt-0">
+      <div className="mt-4 flex shrink-0 gap-2 sm:mt-0">
         <button
           onClick={() => {
             localStorage.setItem(CONSENT_KEY, 'essential');
             setVisible(false);
           }}
-          className="rounded-lg border border-stoneBorder px-3 py-1.5 text-xs font-semibold text-inkMuted hover:bg-sand"
+          className="rounded border border-line px-4 py-2 text-label font-semibold text-muted hover:bg-raised"
         >
           Essential Only
         </button>
@@ -44,7 +44,7 @@ export function ConsentBanner() {
             localStorage.setItem(CONSENT_KEY, 'accepted');
             setVisible(false);
           }}
-          className="rounded-lg bg-ink px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-ink/90"
+          className="rounded bg-surface px-4 py-2 text-label font-semibold text-surface hover:bg-surface/90"
         >
           Accept All
         </button>

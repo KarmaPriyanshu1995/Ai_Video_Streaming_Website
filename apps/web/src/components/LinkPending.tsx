@@ -6,6 +6,6 @@ import { useLinkStatus } from 'next/link';
 export function LinkPending() {
   const { pending } = useLinkStatus();
   return pending ? (
-    <span role="status" aria-label="Opening" className="absolute inset-0 animate-pulse bg-white/60" />
+    <span role="status" aria-label="Opening" className="absolute inset-0 animate-pulse bg-panel/60" />
   ) : null;
 }

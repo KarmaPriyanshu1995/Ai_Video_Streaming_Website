@@ -105,16 +105,16 @@ export function PromptStore({ initial }: { initial: FirstPage<StorePack> | null 
   };
 
   const tabClass = (active: boolean) =>
-    `rounded-full px-4 py-1.5 text-sm font-medium ${
+    `rounded px-4 py-2 text-ui font-medium ${
       active
-        ? 'bg-ink text-white'
-        : 'border border-stoneBorder bg-white text-inkMuted hover:bg-sand'
+        ? 'bg-surface text-ink'
+        : 'border border-line bg-panel text-muted hover:bg-raised'
     }`;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <h1 className="font-serif text-3xl font-semibold text-ink sm:text-4xl">Prompt Store</h1>
-      <p className="mt-2 text-sm text-inkMuted">
+    <div className="wrap py-12">
+      <h1 className="font-display text-section font-semibold text-surface">Prompt Store</h1>
+      <p className="mt-2 text-ui text-muted">
         Liked a video? Buy the exact prompt that made it. Creators keep 80% of every sale.
       </p>
       <div className="mt-6 flex gap-2">
@@ -126,7 +126,7 @@ export function PromptStore({ initial }: { initial: FirstPage<StorePack> | null 
         </button>
       </div>
       {notice && (
-        <p role="status" className="mt-4 rounded-xl bg-sand px-4 py-3 text-sm text-ink">
+        <p role="status" className="mt-4 rounded bg-raised px-4 py-4 text-ui text-surface">
           {notice}
         </p>
       )}
@@ -149,44 +149,44 @@ export function PromptStore({ initial }: { initial: FirstPage<StorePack> | null 
               {packs.map((pack) => (
                 <article
                   key={pack._id}
-                  className="flex flex-col overflow-hidden rounded-2xl border border-stoneBorder bg-white"
+                  className="group flex flex-col overflow-hidden rounded border border-line bg-panel transition duration-200 hover:-translate-y-2 hover:border-surface/40"
                 >
-                  <div className="aspect-[16/10] overflow-hidden bg-sand">
-                    <CoverImage src={pack.seriesId.coverUrl} alt={pack.seriesId.title} />
+                  <div className="aspect-[16/10] overflow-hidden bg-raised">
+                    <CoverImage src={pack.seriesId.coverUrl} alt={pack.seriesId.title} className="group-hover:scale-105" />
                   </div>
-                  <div className="flex flex-1 flex-col p-5">
-                    <h2 className="font-serif text-lg font-semibold text-ink">
+                  <div className="flex flex-1 flex-col p-6">
+                    <h2 className="font-display text-title font-semibold text-surface">
                       <Link
                         href={promptPath(pack.seriesId.slug, pack.episodeId)}
-                        className="hover:text-terracotta"
+                        className="hover:text-accent"
                       >
                         {pack.title}
                       </Link>
                     </h2>
-                    <p className="mt-1 text-xs text-inkLight">
+                    <p className="mt-2 text-label text-soft">
                       {pack.creatorId?.creatorChannelName || pack.creatorId?.name}
                       {' • '}
                       <Link
                         href={videoPath(pack.seriesId.slug, pack.episodeId)}
-                        className="text-petrol hover:underline"
+                        className="text-surface hover:underline"
                       >
                         Watch the video: {pack.seriesId.title}, Ep {pack.episodeId.episodeNumber}
                       </Link>
                     </p>
-                    <p className="mt-2 flex-1 text-sm text-inkMuted">{pack.previewText}</p>
+                    <p className="mt-2 flex-1 text-ui text-muted">{pack.previewText}</p>
                     {pack.aiTools.length > 0 && (
-                      <p className="mt-2 text-xs text-inkLight">{pack.aiTools.join(', ')}</p>
+                      <p className="mt-2 text-label text-soft">{pack.aiTools.join(', ')}</p>
                     )}
                     {owned.has(pack._id) ? (
                       <button
                         type="button"
                         onClick={() => setTab('mine')}
-                        className="mt-4 rounded-xl border border-stoneBorder py-2 text-sm font-semibold text-petrol"
+                        className="mt-4 rounded border border-line py-2 text-ui font-semibold text-surface"
                       >
                         View prompt
                       </button>
                     ) : user && pack.creatorId?._id === user.id ? (
-                      <p className="mt-4 py-2 text-center text-sm font-semibold text-inkMuted">
+                      <p className="mt-4 py-2 text-center text-ui font-semibold text-muted">
                         Your prompt • {pack.salesCount} sold
                       </p>
                     ) : (
@@ -194,7 +194,7 @@ export function PromptStore({ initial }: { initial: FirstPage<StorePack> | null 
                         type="button"
                         disabled={buyingId === pack._id}
                         onClick={() => buy(pack)}
-                        className="mt-4 rounded-xl bg-petrol py-2 text-sm font-semibold text-white hover:bg-petrol/90 disabled:opacity-60"
+                        className="mt-4 rounded bg-accent py-2 text-ui font-semibold text-ink hover:bg-accentLit disabled:opacity-60"
                       >
                         {buyingId === pack._id
                           ? 'Please wait...'
@@ -207,7 +207,7 @@ export function PromptStore({ initial }: { initial: FirstPage<StorePack> | null 
                       <button
                         type="button"
                         onClick={() => remove(pack)}
-                        className="mt-2 text-xs font-medium text-red-700 hover:underline"
+                        className="mt-2 text-label font-medium text-accent hover:underline"
                       >
                         Remove from store
                       </button>
@@ -238,8 +238,8 @@ export function PromptStore({ initial }: { initial: FirstPage<StorePack> | null 
         <div className="mt-8 space-y-4">
           {purchases.map(({ _id, promptPackId: pack }) =>
             pack ? (
-              <article key={_id} className="rounded-2xl border border-stoneBorder bg-white p-5">
-                <h2 className="font-serif text-lg font-semibold text-ink">{pack.title}</h2>
+              <article key={_id} className="rounded border border-line bg-panel p-6">
+                <h2 className="font-display text-title font-semibold text-surface">{pack.title}</h2>
                 <PromptText prompt={pack} />
               </article>
             ) : null,

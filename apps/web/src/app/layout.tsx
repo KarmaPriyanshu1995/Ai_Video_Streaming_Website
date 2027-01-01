@@ -13,6 +13,15 @@ interface SiteConfig {
   settings?: { announcementEnabled?: boolean; announcementText?: string; announcementLink?: string };
 }
 
+const FOOTER_LINKS = [
+  ['/prompts', 'Prompt Store'],
+  ['/legal/creator-guidelines', 'Creator Guidelines'],
+  ['/legal/terms', 'Terms'],
+  ['/legal/privacy', 'Privacy'],
+  ['/legal/cookies-refund', 'Cookies and Refunds'],
+  ['/auth', 'Account'],
+];
+
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
@@ -27,7 +36,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
       <html lang="en" suppressHydrationWarning className={fontVariables}>
-        <body suppressHydrationWarning className="min-h-screen bg-alabaster font-sans text-ink flex flex-col">
+        <body suppressHydrationWarning className="min-h-screen bg-ink font-sans text-surface flex flex-col">
               {adsenseClient ? (
                 <Script
                   async
@@ -47,31 +56,23 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 {/* A full screen tall, so the footer never jumps while a page is loading. */}
                 <main className="min-h-screen flex-1">{children}</main>
                 <ConsentBanner />
-                <footer className="border-t border-stoneBorder bg-white py-8 mt-16">
-                  <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-inkMuted sm:flex-row sm:px-6">
-                    <p>© {new Date().getFullYear()} {SITE_NAME}. Crafted for AI Storytellers & Viewers.</p>
-                    <div className="flex flex-wrap items-center gap-4">
-                      <Link href="/prompts" className="hover:text-ink">
-                        Prompt Store
-                      </Link>
-                      <span>•</span>
-                      <Link href="/legal/privacy" className="hover:text-ink">
-                        Privacy
-                      </Link>
-                      <span>•</span>
-                      <Link href="/legal/terms" className="hover:text-ink">
-                        Terms
-                      </Link>
-                      <span>•</span>
-                      <Link href="/legal/creator-guidelines" className="hover:text-ink">
-                        Creator Guidelines
-                      </Link>
-                      <span>•</span>
-                      <Link href="/auth" className="hover:text-ink">
-                        Account
-                      </Link>
+                <footer className="border-t border-line py-16">
+                  <div className="wrap flex flex-col gap-12 md:flex-row md:items-end md:justify-between">
+                    <div>
+                      <p className="font-display text-section">{SITE_NAME}</p>
+                      <p className="mt-2 text-body text-muted">AI videos, and the prompts behind them.</p>
                     </div>
+                    <nav aria-label="Footer" className="flex flex-wrap gap-x-8 gap-y-2 text-ui">
+                      {FOOTER_LINKS.map(([href, label]) => (
+                        <Link key={href} href={href} className="link py-2">
+                          {label}
+                        </Link>
+                      ))}
+                    </nav>
                   </div>
+                  <p className="wrap mt-12 text-label text-soft">
+                    © {new Date().getFullYear()} {SITE_NAME}
+                  </p>
                 </footer>
               </AuthProvider>
             </body>

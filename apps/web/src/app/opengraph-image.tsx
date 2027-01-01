@@ -17,13 +17,13 @@ export default function OpenGraphImage() {
           flexDirection: 'column',
           justifyContent: 'center',
           padding: 90,
-          background: '#FAF8F5',
-          borderLeft: '28px solid #C84B31',
-          color: '#1C1917',
+          background: '#0B1A1F',
+          borderLeft: '28px solid #F4B23E',
+          color: '#F1E7D3',
         }}
       >
         <div style={{ fontSize: 110, fontWeight: 700 }}>{SITE_NAME}</div>
-        <div style={{ marginTop: 24, fontSize: 46, color: '#57534E' }}>
+        <div style={{ marginTop: 24, fontSize: 46, color: '#BAB6A8' }}>
           Watch AI videos. Buy and sell the prompts behind them.
         </div>
       </div>
