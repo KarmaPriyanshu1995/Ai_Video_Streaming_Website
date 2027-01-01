@@ -468,7 +468,7 @@ export default function CreatorStudioPage() {
 
   if (authLoading) {
     return (
-      <div className="wrap py-12">
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
         <Skeleton className="mb-8 h-14 w-72 max-w-full" />
         <TileRowSkeleton label="Loading Creator Studio" />
       </div>
@@ -478,14 +478,14 @@ export default function CreatorStudioPage() {
   if (!user) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
-        <h1 className="font-display text-section font-semibold text-surface">Creator Studio</h1>
-        <p className="mt-2 text-ui text-muted">
+        <h1 className="font-serif text-3xl font-semibold text-ink">Creator Studio</h1>
+        <p className="mt-2 text-sm text-inkMuted">
           Sign in as a Creator (or register a new Creator account) to publish AI video webseries
           and track your earnings.
         </p>
         <Link
           href="/auth"
-          className="mt-6 inline-block rounded bg-accent px-6 py-4 text-ui font-semibold text-ink"
+          className="mt-6 inline-block rounded-xl bg-petrol px-5 py-3 text-sm font-semibold text-white"
         >
           Sign In / Register as Creator
         </Link>
@@ -498,35 +498,35 @@ export default function CreatorStudioPage() {
       <div className="mx-auto max-w-lg px-4 py-12">
         <form
           onSubmit={handleApplyCreator}
-          className="rounded border border-line bg-panel p-6 sm:p-8 space-y-4"
+          className="rounded-2xl border border-stoneBorder bg-white p-6 sm:p-8 space-y-4"
         >
-          <span className="text-label font-semibold uppercase tracking-wider text-surface">
+          <span className="text-xs font-semibold uppercase tracking-wider text-petrol">
             Creator Enrollment
           </span>
-          <h1 className="font-display text-section font-semibold text-surface">Create Your Studio Profile</h1>
-          <p className="text-ui text-muted">
+          <h1 className="font-serif text-3xl font-semibold text-ink">Create Your Studio Profile</h1>
+          <p className="text-sm text-inkMuted">
             Unlock Creator Studio to publish AI webseries, track watch hours, and earn from ad
             unlocks.
           </p>
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-line bg-ink px-4 py-2 text-label text-muted">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs text-inkMuted">
             <span>
-              Signed in as <strong className="text-surface">{user.name}</strong> ({user.email})
+              Signed in as <strong className="text-ink">{user.name}</strong> ({user.email})
             </span>
             <button
               type="button"
               onClick={logout}
-              className="font-semibold text-accent hover:underline"
+              className="font-semibold text-terracotta hover:underline"
             >
               Switch Account
             </button>
           </div>
           {error && (
-            <div className="rounded border border-accent/40 bg-accent/10 px-4 py-2 text-label text-accent">
+            <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
               {error}
             </div>
           )}
           <div>
-            <label className="mb-2 block text-label font-semibold text-muted">
+            <label className="mb-1 block text-xs font-semibold text-inkMuted">
               Studio / Channel Name
             </label>
             <input
@@ -534,15 +534,15 @@ export default function CreatorStudioPage() {
               value={enrollChannel}
               onChange={(e) => setEnrollChannel(e.target.value)}
               placeholder="e.g., Mehta AI Studios"
-              className="w-full rounded border border-line bg-ink px-4 py-2 text-ui"
+              className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2.5 text-sm"
             />
           </div>
           <div>
-            <label className="mb-2 block text-label font-semibold text-muted">Primary Genre</label>
+            <label className="mb-1 block text-xs font-semibold text-inkMuted">Primary Genre</label>
             <select
               value={enrollGenre}
               onChange={(e) => setEnrollGenre(e.target.value)}
-              className="w-full rounded border border-line bg-ink px-4 py-2 text-ui"
+              className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2.5 text-sm"
             >
               {GENRES.map((g) => (
                 <option key={g} value={g}>
@@ -552,7 +552,7 @@ export default function CreatorStudioPage() {
             </select>
           </div>
           <div>
-            <label className="mb-2 block text-label font-semibold text-muted">
+            <label className="mb-1.5 block text-xs font-semibold text-inkMuted">
               Preferred AI Tools
             </label>
             <div className="flex flex-wrap gap-2">
@@ -567,9 +567,9 @@ export default function CreatorStudioPage() {
                         active ? prev.filter((t) => t !== tool) : [...prev, tool]
                       )
                     }
-                    className={`rounded px-4 py-2 text-label font-semibold border ${active
-                        ? 'border-surface bg-accent text-ink'
-                        : 'border-line bg-ink text-muted'
+                    className={`rounded-full px-3 py-1 text-xs font-semibold border ${active
+                        ? 'border-petrol bg-petrol text-white'
+                        : 'border-stoneBorder bg-alabaster text-inkMuted'
                       }`}
                   >
                     {tool}
@@ -578,7 +578,7 @@ export default function CreatorStudioPage() {
               })}
             </div>
           </div>
-          <label className="flex items-center gap-2 text-label text-muted pt-2">
+          <label className="flex items-center gap-2 text-xs text-inkMuted pt-1">
             <input
               type="checkbox"
               required
@@ -589,7 +589,7 @@ export default function CreatorStudioPage() {
           </label>
           <button
             type="submit"
-            className="w-full rounded bg-accent py-4 text-ui font-semibold text-ink hover:bg-accentLit"
+            className="w-full rounded-xl bg-petrol py-3 text-sm font-semibold text-white hover:bg-petrol/90"
           >
             Enroll &amp; Open Creator Studio
           </button>
@@ -612,36 +612,36 @@ export default function CreatorStudioPage() {
   const myShortsSeries = mySeries.find((s) => s.tags?.includes('short'));
 
   return (
-    <div className="wrap py-12">
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       {/* Studio Header */}
-      <div className="flex flex-col justify-between gap-4 border-b border-line pb-6 sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-4 border-b border-stoneBorder pb-6 sm:flex-row sm:items-center">
         <div>
-          <span className="text-label font-semibold uppercase tracking-wider text-surface">
+          <span className="text-xs font-semibold uppercase tracking-wider text-petrol">
             Executive Creator Studio
           </span>
-          <h1 className="mt-2 font-display text-section font-semibold text-surface">
+          <h1 className="mt-1 font-serif text-3xl font-semibold text-ink">
             {user.creatorChannelName || user.name}
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3">
           {user.creatorStatus === 'approved' ? (
-            <span className="inline-flex items-center gap-2 rounded bg-surface/10 px-4 py-2 text-label font-semibold text-surface">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-800">
               <CheckCircle2 className="h-3.5 w-3.5" />
               Approved Creator
             </span>
           ) : (
-            <span className="inline-flex items-center gap-2 rounded bg-accent/10 px-4 py-2 text-label font-semibold text-accent">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
               <Clock className="h-3.5 w-3.5" />
               Status: {user.creatorStatus}
             </span>
           )}
 
-          <div className="flex rounded border border-line bg-panel p-2">
+          <div className="flex rounded-xl border border-stoneBorder bg-white p-1">
             <button
               type="button"
               onClick={() => setActiveTab('overview')}
-              className={`inline-flex items-center gap-2 rounded px-4 py-2 text-label font-semibold transition-colors ${activeTab === 'overview' ? 'bg-surface text-ink' : 'text-muted hover:text-surface'
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${activeTab === 'overview' ? 'bg-ink text-white' : 'text-inkMuted hover:text-ink'
                 }`}
             >
               <BarChart3 className="h-3.5 w-3.5" />
@@ -650,7 +650,7 @@ export default function CreatorStudioPage() {
             <button
               type="button"
               onClick={() => setActiveTab('publish')}
-              className={`inline-flex items-center gap-2 rounded px-4 py-2 text-label font-semibold transition-colors ${activeTab === 'publish' ? 'bg-accent text-ink' : 'text-muted hover:text-surface'
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${activeTab === 'publish' ? 'bg-petrol text-white' : 'text-inkMuted hover:text-ink'
                 }`}
             >
               <Upload className="h-3.5 w-3.5" />
@@ -661,12 +661,12 @@ export default function CreatorStudioPage() {
       </div>
 
       {message && (
-        <div className="mt-6 rounded border border-surface/40 bg-surface/10 px-4 py-4 text-ui text-surface">
+        <div className="mt-5 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
           {message}
         </div>
       )}
       {error && (
-        <div className="mt-6 rounded border border-accent/40 bg-accent/10 px-4 py-4 text-ui text-accent">
+        <div className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
         </div>
       )}
@@ -678,50 +678,50 @@ export default function CreatorStudioPage() {
             <TileRowSkeleton label="Loading your numbers" />
           ) : (
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              <div className="rounded border border-line bg-panel p-6">
-                <div className="flex items-center justify-between text-muted">
-                  <span className="text-label font-semibold uppercase tracking-wide">Total Views</span>
-                  <Eye className="h-4 w-4 text-surface" />
+              <div className="rounded-2xl border border-stoneBorder bg-white p-5">
+                <div className="flex items-center justify-between text-inkMuted">
+                  <span className="text-xs font-semibold uppercase tracking-wide">Total Views</span>
+                  <Eye className="h-4 w-4 text-petrol" />
                 </div>
-                <p className="mt-2 font-display text-section font-semibold text-surface">
+                <p className="mt-2 font-serif text-3xl font-semibold text-ink">
                   {(analytics?.totalViews || 0).toLocaleString()}
                 </p>
-                <p className="mt-2 text-label text-soft">
+                <p className="mt-1 text-xs text-inkLight">
                   Across {analytics?.totalEpisodes || 0} published episodes
                 </p>
               </div>
 
-              <div className="rounded border border-line bg-panel p-6">
-                <div className="flex items-center justify-between text-muted">
-                  <span className="text-label font-semibold uppercase tracking-wide">Watch Hours</span>
-                  <Clock className="h-4 w-4 text-accent" />
+              <div className="rounded-2xl border border-stoneBorder bg-white p-5">
+                <div className="flex items-center justify-between text-inkMuted">
+                  <span className="text-xs font-semibold uppercase tracking-wide">Watch Hours</span>
+                  <Clock className="h-4 w-4 text-terracotta" />
                 </div>
-                <p className="mt-2 font-display text-section font-semibold text-surface">
+                <p className="mt-2 font-serif text-3xl font-semibold text-ink">
                   {analytics?.estimatedWatchHours || 0}h
                 </p>
-                <p className="mt-2 text-label text-soft">Qualified viewer watch-time</p>
+                <p className="mt-1 text-xs text-inkLight">Qualified viewer watch-time</p>
               </div>
 
-              <div className="rounded border border-line bg-panel p-6">
-                <div className="flex items-center justify-between text-muted">
-                  <span className="text-label font-semibold uppercase tracking-wide">Followers</span>
-                  <Users className="h-4 w-4 text-surface" />
+              <div className="rounded-2xl border border-stoneBorder bg-white p-5">
+                <div className="flex items-center justify-between text-inkMuted">
+                  <span className="text-xs font-semibold uppercase tracking-wide">Followers</span>
+                  <Users className="h-4 w-4 text-petrol" />
                 </div>
-                <p className="mt-2 font-display text-section font-semibold text-surface">
+                <p className="mt-2 font-serif text-3xl font-semibold text-ink">
                   {(analytics?.followersCount || 0).toLocaleString()}
                 </p>
-                <p className="mt-2 text-label text-soft">Subscribed studio fans</p>
+                <p className="mt-1 text-xs text-inkLight">Subscribed studio fans</p>
               </div>
 
-              <div className="rounded border border-line bg-panel p-6">
-                <div className="flex items-center justify-between text-muted">
-                  <span className="text-label font-semibold uppercase tracking-wide">Net Earnings</span>
-                  <DollarSign className="h-4 w-4 text-surface" />
+              <div className="rounded-2xl border border-stoneBorder bg-white p-5">
+                <div className="flex items-center justify-between text-inkMuted">
+                  <span className="text-xs font-semibold uppercase tracking-wide">Net Earnings</span>
+                  <DollarSign className="h-4 w-4 text-green-700" />
                 </div>
-                <p className="mt-2 font-display text-section font-semibold text-surface">
+                <p className="mt-2 font-serif text-3xl font-semibold text-ink">
                   ${(analytics?.estimatedEarningsUsd || 0).toFixed(2)}
                 </p>
-                <p className="mt-2 text-label text-surface font-medium">
+                <p className="mt-1 text-xs text-green-700 font-medium">
                   {(analytics?.totalAdUnlocks || 0).toLocaleString()} ad unlocks
                 </p>
               </div>
@@ -731,78 +731,78 @@ export default function CreatorStudioPage() {
 
           {/* 7-Day Performance Chart + Wallet & Payout Card */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="rounded border border-line bg-panel p-6 lg:col-span-7">
+            <div className="rounded-2xl border border-stoneBorder bg-white p-6 lg:col-span-7">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="font-display text-title font-semibold text-surface">
+                  <h2 className="font-serif text-xl font-semibold text-ink">
                     7-Day Views & Ad-Unlock Trend
                   </h2>
-                  <p className="text-label text-muted">
+                  <p className="text-xs text-inkMuted">
                     Daily audience engagement across your series
                   </p>
                 </div>
-                <span className="rounded bg-raised px-4 py-2 text-label font-semibold text-muted">
+                <span className="rounded-full bg-sand px-3 py-1 text-xs font-semibold text-inkMuted">
                   Last 7 Days
                 </span>
               </div>
 
-              <div className="mt-6 flex h-44 items-end gap-4">
+              <div className="mt-6 flex h-44 items-end gap-3">
                 {(analytics?.dailyTrend || []).map((point) => {
                   const pct = Math.max(12, Math.round((point.views / maxTrendViews) * 100));
                   return (
                     <div key={point.day} className="flex h-full flex-1 flex-col items-center gap-2">
-                      <span className="text-label font-semibold text-soft">
+                      <span className="text-[10px] font-semibold text-inkLight">
                         {point.views > 999
                           ? `${(point.views / 1000).toFixed(1)}k`
                           : point.views}
                       </span>
                       <div className="flex w-full flex-1 items-end">
                         <div
-                          className="w-full rounded-t bg-accent/85 transition-all hover:bg-accent"
+                          className="w-full rounded-t-lg bg-petrol/85 transition-all hover:bg-terracotta"
                           style={{ height: `${pct}%` }}
                           title={`${point.day}: ${point.views} views, ${point.unlocks} unlocks`}
                         />
                       </div>
-                      <span className="text-label font-medium text-muted">{point.day}</span>
+                      <span className="text-xs font-medium text-inkMuted">{point.day}</span>
                     </div>
                   );
                 })}
               </div>
             </div>
 
-            <div className="flex flex-col justify-between rounded border border-line bg-panel p-6 lg:col-span-5">
+            <div className="flex flex-col justify-between rounded-2xl border border-stoneBorder bg-white p-6 lg:col-span-5">
               <div>
                 <div className="flex items-center gap-2">
-                  <Wallet className="h-5 w-5 text-accent" />
-                  <h2 className="font-display text-title font-semibold text-surface">Creator Wallet</h2>
+                  <Wallet className="h-5 w-5 text-terracotta" />
+                  <h2 className="font-serif text-xl font-semibold text-ink">Creator Wallet</h2>
                 </div>
-                <p className="mt-2 text-label text-muted">
+                <p className="mt-1 text-xs text-inkMuted">
                   Ad-supported revenue breakdown (MVP estimate)
                 </p>
 
-                <div className="mt-6 grid grid-cols-2 gap-4">
-                  <div className="rounded border border-line bg-ink p-4">
-                    <p className="text-label font-semibold uppercase text-soft">Available</p>
-                    <p className="mt-2 font-display text-title font-semibold text-surface">
+                <div className="mt-5 grid grid-cols-2 gap-3">
+                  <div className="rounded-xl border border-stoneBorder bg-alabaster p-3.5">
+                    <p className="text-[11px] font-semibold uppercase text-inkLight">Available</p>
+                    <p className="mt-1 font-serif text-2xl font-semibold text-green-700">
                       ${(analytics?.availableBalanceUsd || 0).toFixed(2)}
                     </p>
                   </div>
-                  <div className="rounded border border-line bg-ink p-4">
-                    <p className="text-label font-semibold uppercase text-soft">Pending</p>
-                    <p className="mt-2 font-display text-title font-semibold text-surface">
+                  <div className="rounded-xl border border-stoneBorder bg-alabaster p-3.5">
+                    <p className="text-[11px] font-semibold uppercase text-inkLight">Pending</p>
+                    <p className="mt-1 font-serif text-2xl font-semibold text-ink">
                       ${(analytics?.pendingBalanceUsd || 0).toFixed(2)}
                     </p>
                   </div>
                 </div>
 
-                <div className="mt-6">
-                  <div className="flex items-center justify-between text-label">
-                    <span className="font-medium text-muted">Payout Threshold ($50.00)</span>
-                    <span className="font-semibold text-surface">{payoutProgressPct}%</span>
+                <div className="mt-5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-inkMuted">Payout Threshold ($50.00)</span>
+                    <span className="font-semibold text-ink">{payoutProgressPct}%</span>
                   </div>
-                  <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-raised">
+                  <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-sand">
                     <div
-                      className="h-full rounded-full bg-accent transition-all"
+                      className="h-full rounded-full bg-terracotta transition-all"
                       style={{ width: `${payoutProgressPct}%` }}
                     />
                   </div>
@@ -812,7 +812,7 @@ export default function CreatorStudioPage() {
               <button
                 type="button"
                 onClick={() => setActiveTab('publish')}
-                className="mt-6 w-full rounded bg-accent py-2 text-ui font-semibold text-ink hover:bg-accentLit"
+                className="mt-6 w-full rounded-xl bg-petrol py-2.5 text-sm font-semibold text-white hover:bg-petrol/90"
               >
                 + Publish New Series or Episode
               </button>
@@ -823,7 +823,7 @@ export default function CreatorStudioPage() {
 
           {/* Series Catalog Performance */}
           <section>
-            <h2 className="font-display text-title font-semibold text-surface">Your Webseries</h2>
+            <h2 className="font-serif text-2xl font-semibold text-ink">Your Webseries</h2>
             {loading ? (
               <div className="mt-4">
                 <CardGridSkeleton count={3} label="Loading your webseries" />
@@ -842,41 +842,44 @@ export default function CreatorStudioPage() {
                   {mySeries.map((s) => (
                     <div
                       key={s._id}
-                      className="flex flex-col justify-between rounded border border-line bg-panel p-6"
+                      className="flex flex-col justify-between rounded-2xl border border-stoneBorder bg-white p-5"
                     >
                       <div>
                         <div className="flex items-center justify-between">
-                          <span className="rounded bg-raised px-2 py-0 text-label font-medium text-muted">
+                          <span className="rounded-full bg-sand px-2.5 py-0.5 text-xs font-medium text-inkMuted">
                             {s.genre}
                           </span>
                           <span
-                            className={`rounded px-2 py-0 text-label font-semibold capitalize ${
-                              s.status === 'approved' ? 'bg-surface/10 text-surface' : 'bg-accent/10 text-accent'
-                            }`}
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${s.status === 'approved'
+                                ? 'bg-green-100 text-green-800'
+                                : s.status === 'pending'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-red-100 text-red-700'
+                              }`}
                           >
                             {s.status}
                           </span>
                         </div>
-                        <h3 className="mt-4 font-display text-title font-semibold text-surface">{s.title}</h3>
-                        <p className="mt-2 line-clamp-2 text-label text-muted">{s.synopsis}</p>
+                        <h3 className="mt-3 font-serif text-xl font-semibold text-ink">{s.title}</h3>
+                        <p className="mt-1 line-clamp-2 text-xs text-inkMuted">{s.synopsis}</p>
                         {s.aiToolUsed && (
-                          <p className="mt-2 inline-flex items-center gap-2 text-label font-medium text-surface">
+                          <p className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-petrol">
                             <Sparkles className="h-3 w-3" />
                             {s.aiToolUsed}
                           </p>
                         )}
                       </div>
 
-                      <div className="mt-4 flex items-center justify-between border-t border-line pt-4 text-label text-muted">
-                        <span className="flex items-center gap-2">
+                      <div className="mt-4 flex items-center justify-between border-t border-stoneBorder pt-3 text-xs text-inkMuted">
+                        <span className="flex items-center gap-1">
                           <Video className="h-3.5 w-3.5" />
                           {s.episodeCount || 0} eps
                         </span>
-                        <span className="flex items-center gap-2">
+                        <span className="flex items-center gap-1">
                           <Eye className="h-3.5 w-3.5" />
                           {(s.totalViews || 0).toLocaleString()}
                         </span>
-                        <span className="flex items-center gap-2 font-semibold text-accent">
+                        <span className="flex items-center gap-1 font-semibold text-terracotta">
                           <Film className="h-3.5 w-3.5" />
                           {s.totalAdUnlocks || 0} unlocks
                         </span>
@@ -891,7 +894,7 @@ export default function CreatorStudioPage() {
         /* Publish & Upload Tab — 3 modes */
         <div className="mt-6">
           {/* Mode Switcher */}
-          <div className="flex flex-wrap gap-2 rounded border border-line bg-panel p-2">
+          <div className="flex flex-wrap gap-2 rounded-2xl border border-stoneBorder bg-white p-2">
             {(
               [
                 { key: 'webseries', label: 'Webseries', desc: 'Multi-episode series' },
@@ -903,13 +906,13 @@ export default function CreatorStudioPage() {
                 key={key}
                 type="button"
                 onClick={() => setPublishMode(key)}
-                className={`flex flex-1 flex-col items-center rounded px-4 py-4 text-center transition-colors min-w-[100px] ${publishMode === key
-                    ? 'bg-accent text-ink'
-                    : 'text-muted hover:bg-ink'
+                className={`flex flex-1 flex-col items-center rounded-xl px-4 py-3 text-center transition-colors min-w-[100px] ${publishMode === key
+                    ? 'bg-petrol text-white'
+                    : 'text-inkMuted hover:bg-alabaster'
                   }`}
               >
-                <span className="mt-2 text-ui font-semibold">{label}</span>
-                <span className={`text-label ${publishMode === key ? 'text-ink/80' : 'text-soft'}`}>{desc}</span>
+                <span className="text-sm font-semibold">{label}</span>
+                <span className={`text-[11px] ${publishMode === key ? 'text-white/70' : 'text-inkLight'}`}>{desc}</span>
               </button>
             ))}
           </div>
@@ -919,19 +922,19 @@ export default function CreatorStudioPage() {
             <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-2">
               <form
                 onSubmit={handleCreateSeries}
-                className="rounded border border-line bg-panel p-6"
+                className="rounded-2xl border border-stoneBorder bg-white p-6"
               >
                 <div className="flex items-center gap-2">
-                  <Plus className="h-5 w-5 text-accent" />
+                  <Plus className="h-5 w-5 text-terracotta" />
                   <div>
-                    <h2 className="font-display text-title font-semibold text-surface">1. Create Webseries</h2>
-                    <p className="text-label text-muted">Set up your series, then upload episodes</p>
+                    <h2 className="font-serif text-xl font-semibold text-ink">1. Create Webseries</h2>
+                    <p className="text-xs text-inkMuted">Set up your series, then upload episodes</p>
                   </div>
                 </div>
 
-                <div className="mt-4 space-y-4">
+                <div className="mt-4 space-y-3.5">
                   <div>
-                    <label className="mb-2 block text-label font-semibold text-muted">
+                    <label className="mb-1 block text-xs font-semibold text-inkMuted">
                       Series Title
                     </label>
                     <input
@@ -939,29 +942,29 @@ export default function CreatorStudioPage() {
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                       placeholder="e.g., Echoes of Varanasi"
-                      className="w-full rounded border border-line bg-ink px-4 py-2 text-ui focus:border-accent focus:outline-none"
+                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm focus:border-terracotta focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="mb-2 block text-label font-semibold text-muted">Synopsis</label>
+                    <label className="mb-1 block text-xs font-semibold text-inkMuted">Synopsis</label>
                     <textarea
                       required
                       rows={3}
                       value={synopsis}
                       onChange={(e) => setSynopsis(e.target.value)}
                       placeholder="Short story premise..."
-                      className="w-full rounded border border-line bg-ink px-4 py-2 text-ui focus:border-accent focus:outline-none"
+                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm focus:border-terracotta focus:outline-none"
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="mb-2 block text-label font-semibold text-muted">Genre</label>
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">Genre</label>
                       <select
                         value={genre}
                         onChange={(e) => setGenre(e.target.value)}
-                        className="w-full rounded border border-line bg-ink px-4 py-2 text-ui"
+                        className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm"
                       >
                         {GENRES.map((g) => (
                           <option key={g} value={g}>
@@ -971,11 +974,11 @@ export default function CreatorStudioPage() {
                       </select>
                     </div>
                     <div>
-                      <label className="mb-2 block text-label font-semibold text-muted">Language</label>
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">Language</label>
                       <input
                         value={language}
                         onChange={(e) => setLanguage(e.target.value)}
-                        className="w-full rounded border border-line bg-ink px-4 py-2 text-ui"
+                        className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm"
                       />
                     </div>
                   </div>
@@ -987,10 +990,10 @@ export default function CreatorStudioPage() {
                   />
 
                   <div>
-                    <label className="mb-2 block text-label font-semibold text-muted">
+                    <label className="mb-1.5 block text-xs font-semibold text-inkMuted">
                       AI Stack Badges
                     </label>
-                    <div className="flex flex-wrap gap-2 mb-2">
+                    <div className="flex flex-wrap gap-1.5 mb-2">
                       {AI_TOOL_CHIPS.map((tool) => {
                         const active = aiStack.includes(tool);
                         return (
@@ -1002,9 +1005,9 @@ export default function CreatorStudioPage() {
                                 active ? prev.filter((t) => t !== tool) : [...prev, tool]
                               )
                             }
-                            className={`rounded px-2 py-2 text-label font-semibold border ${active
-                                ? 'border-surface bg-accent text-ink'
-                                : 'border-line bg-ink text-muted'
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border ${active
+                                ? 'border-petrol bg-petrol text-white'
+                                : 'border-stoneBorder bg-alabaster text-inkMuted'
                               }`}
                           >
                             {tool}
@@ -1016,12 +1019,12 @@ export default function CreatorStudioPage() {
                       value={aiToolUsed}
                       onChange={(e) => setAiToolUsed(e.target.value)}
                       placeholder="Optional custom tool..."
-                      className="w-full rounded border border-line bg-ink px-4 py-2 text-label"
+                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-xs"
                     />
                   </div>
 
                   <div>
-                    <label className="mb-2 block text-label font-semibold text-muted">
+                    <label className="mb-1 block text-xs font-semibold text-inkMuted">
                       Behind the Prompt (Optional Cinephile Note)
                     </label>
                     <textarea
@@ -1029,25 +1032,25 @@ export default function CreatorStudioPage() {
                       value={behindThePrompt}
                       onChange={(e) => setBehindThePrompt(e.target.value)}
                       placeholder="Share how you crafted consistent characters or lighting..."
-                      className="w-full rounded border border-line bg-ink px-4 py-2 text-ui"
+                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm"
                     />
                   </div>
 
                   <div>
-                    <label className="mb-2 block text-label font-semibold text-muted">
+                    <label className="mb-1 block text-xs font-semibold text-inkMuted">
                       Cover Poster Image ({aspectRatio} Preview)
                     </label>
                     <input
                       type="file"
                       accept="image/*"
                       onChange={(e) => handleCoverSelect(e.target.files?.[0] || null)}
-                      className="w-full text-label text-muted"
+                      className="w-full text-xs text-inkMuted"
                     />
                     {coverPreviewUrl && (
                       <img
                         src={coverPreviewUrl}
                         alt="Cover preview"
-                        className={`mt-2 rounded border border-line object-cover ${aspectRatio === '9:16'
+                        className={`mt-2 rounded-xl border border-stoneBorder object-cover ${aspectRatio === '9:16'
                             ? 'aspect-[9/16] w-28'
                             : aspectRatio === '1:1'
                               ? 'aspect-square w-36'
@@ -1060,7 +1063,7 @@ export default function CreatorStudioPage() {
                   <button
                     type="submit"
                     disabled={busy !== ''}
-                    className="w-full rounded bg-accent py-2 text-ui font-semibold text-ink hover:bg-accentLit disabled:opacity-60"
+                    className="w-full rounded-xl bg-terracotta py-2.5 text-sm font-semibold text-white hover:bg-terracottaHover disabled:opacity-60"
                   >
                     {busy === 'series' ? 'Publishing...' : 'Publish Webseries'}
                   </button>
@@ -1069,23 +1072,23 @@ export default function CreatorStudioPage() {
 
               <form
                 onSubmit={handleUploadEpisode}
-                className="rounded border border-line bg-panel p-6"
+                className="rounded-2xl border border-stoneBorder bg-white p-6"
               >
                 <div className="flex items-center gap-2">
-                  <Upload className="h-5 w-5 text-surface" />
-                  <h2 className="font-display text-title font-semibold text-surface">2. Upload Episode</h2>
+                  <Upload className="h-5 w-5 text-petrol" />
+                  <h2 className="font-serif text-xl font-semibold text-ink">2. Upload Episode</h2>
                 </div>
 
-                <div className="mt-4 space-y-4">
+                <div className="mt-4 space-y-3.5">
                   <div>
-                    <label className="mb-2 block text-label font-semibold text-muted">
+                    <label className="mb-1 block text-xs font-semibold text-inkMuted">
                       Select Series
                     </label>
                     <select
                       required
                       value={selectedSeriesId}
                       onChange={(e) => setSelectedSeriesId(e.target.value)}
-                      className="w-full rounded border border-line bg-ink px-4 py-2 text-ui"
+                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm"
                     >
                       {mySeries.length === 0 && <option value="">Create a series first</option>}
                       {mySeries.map((s) => (
@@ -1096,9 +1099,9 @@ export default function CreatorStudioPage() {
                     </select>
                   </div>
 
-                  <div className="grid grid-cols-4 gap-4">
+                  <div className="grid grid-cols-4 gap-3">
                     <div>
-                      <label className="mb-2 block text-label font-semibold text-muted">
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">
                         Season #
                       </label>
                       <input
@@ -1107,11 +1110,11 @@ export default function CreatorStudioPage() {
                         required
                         value={seasonNumber}
                         onChange={(e) => setSeasonNumber(e.target.value)}
-                        className="w-full rounded border border-line bg-ink px-4 py-2 text-ui"
+                        className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm"
                       />
                     </div>
                     <div>
-                      <label className="mb-2 block text-label font-semibold text-muted">
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">
                         Episode #
                       </label>
                       <input
@@ -1120,11 +1123,11 @@ export default function CreatorStudioPage() {
                         required
                         value={episodeNumber}
                         onChange={(e) => setEpisodeNumber(e.target.value)}
-                        className="w-full rounded border border-line bg-ink px-4 py-2 text-ui"
+                        className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm"
                       />
                     </div>
                     <div className="col-span-2">
-                      <label className="mb-2 block text-label font-semibold text-muted">
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">
                         Unlock Rule
                       </label>
                       <select
@@ -1132,7 +1135,7 @@ export default function CreatorStudioPage() {
                         onChange={(e) =>
                           setAccessType(e.target.value as 'free' | 'ad_locked' | 'timer_locked')
                         }
-                        className="w-full rounded border border-line bg-ink px-4 py-2 text-ui"
+                        className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm"
                       >
                         <option value="free">Free (Pilot / Open)</option>
                         <option value="ad_locked">Ad-Locked (Watch Ad to Unlock)</option>
@@ -1142,7 +1145,7 @@ export default function CreatorStudioPage() {
                   </div>
 
                   <div>
-                    <label className="mb-2 block text-label font-semibold text-muted">
+                    <label className="mb-1 block text-xs font-semibold text-inkMuted">
                       Episode Title
                     </label>
                     <input
@@ -1150,7 +1153,7 @@ export default function CreatorStudioPage() {
                       value={epTitle}
                       onChange={(e) => setEpTitle(e.target.value)}
                       placeholder="e.g., The Midnight Ferry"
-                      className="w-full rounded border border-line bg-ink px-4 py-2 text-ui"
+                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm"
                     />
                   </div>
 
@@ -1161,17 +1164,17 @@ export default function CreatorStudioPage() {
                   />
 
                   <div>
-                    <label className="mb-2 block text-label font-semibold text-muted">
+                    <label className="mb-1 block text-xs font-semibold text-inkMuted">
                       Upload MP4 Video
                     </label>
                     <input
                       type="file"
                       accept="video/mp4,video/*"
                       onChange={(e) => handleVideoSelect(e.target.files?.[0] || null)}
-                      className="w-full text-label text-muted"
+                      className="w-full text-xs text-inkMuted"
                     />
                     {detectedEpRatio && detectedEpRatio !== epAspectRatio && (
-                      <div className="mt-2 flex items-center justify-between rounded border border-accent/40 bg-accent/10 px-4 py-2 text-label text-accent">
+                      <div className="mt-2 flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
                         <span>
                           Detected {videoDims.w}×{videoDims.h} ({detectedEpRatio}), differs from{' '}
                           {epAspectRatio}.
@@ -1179,20 +1182,20 @@ export default function CreatorStudioPage() {
                         <button
                           type="button"
                           onClick={() => setEpAspectRatio(detectedEpRatio)}
-                          className="ml-2 shrink-0 rounded bg-accent px-2 py-2 font-semibold text-ink"
+                          className="ml-2 shrink-0 rounded-lg bg-amber-700 px-2.5 py-1 font-semibold text-white"
                         >
                           Use {detectedEpRatio}
                         </button>
                       </div>
                     )}
-                    <p className="mt-2 text-label text-soft">
+                    <p className="mt-1 text-[11px] text-inkLight">
                       Or paste a direct MP4 URL below for quick testing:
                     </p>
                     <input
                       value={videoUrlFallback}
                       onChange={(e) => setVideoUrlFallback(e.target.value)}
                       placeholder="https://.../episode.mp4"
-                      className="mt-2 w-full rounded border border-line bg-ink px-4 py-2 text-label"
+                      className="mt-1 w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-1.5 text-xs"
                     />
                   </div>
 
@@ -1201,7 +1204,7 @@ export default function CreatorStudioPage() {
                   <button
                     type="submit"
                     disabled={!selectedSeriesId || busy !== ''}
-                    className="w-full rounded bg-accent py-2 text-ui font-semibold text-ink hover:bg-accentLit disabled:opacity-50"
+                    className="w-full rounded-xl bg-petrol py-2.5 text-sm font-semibold text-white hover:bg-petrol/90 disabled:opacity-50"
                   >
                     {busy === 'episode' ? 'Uploading... keep this page open' : 'Upload Episode'}
                   </button>
@@ -1209,31 +1212,31 @@ export default function CreatorStudioPage() {
               </form>
 
           {/* Add or change the prompt of a video that is already uploaded */}
-          <div className="rounded border border-line bg-panel p-6 lg:col-span-2">
+          <div className="rounded-2xl border border-stoneBorder bg-white p-6 lg:col-span-2">
             <button
               type="button"
               onClick={() => setChangeOpen((open) => !open)}
               className="flex w-full items-center justify-between text-left"
             >
-              <h2 className="font-display text-title font-semibold text-surface">
+              <h2 className="font-serif text-xl font-semibold text-ink">
                 Change the prompt of an uploaded video
               </h2>
-              <span className="rounded border border-line px-4 py-2 text-label font-semibold text-surface">
+              <span className="rounded-lg border border-stoneBorder px-3 py-1 text-xs font-semibold text-ink">
                 {changeOpen ? 'Hide' : 'Open'}
               </span>
             </button>
 
             {changeOpen && (
-              <form onSubmit={handleChangePrompt} className="mt-6 space-y-4 border-t border-line pt-6">
+              <form onSubmit={handleChangePrompt} className="mt-5 space-y-4 border-t border-stoneBorder pt-5">
                 <label className="block">
-                  <span className="mb-2 block text-label font-semibold text-muted">
+                  <span className="mb-1 block text-xs font-semibold text-inkMuted">
                     Video (from the series selected above)
                   </span>
                   <select
                     required
                     value={changeEpisodeId}
                     onChange={(e) => setChangeEpisodeId(e.target.value)}
-                    className="w-full rounded border border-line bg-ink px-4 py-2 text-ui"
+                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm"
                   >
                     {videos.length === 0 && <option value="">No videos in this series yet</option>}
                     {videos.map((v) => (
@@ -1244,13 +1247,13 @@ export default function CreatorStudioPage() {
                   </select>
                 </label>
                 <PromptFields value={changePrompt} onChange={setChangePrompt} />
-                <p className="text-label text-muted">
+                <p className="text-xs text-inkMuted">
                   This replaces the current prompt. People who already bought it keep the old version.
                 </p>
                 <button
                   type="submit"
                   disabled={!changeEpisodeId}
-                  className="w-full rounded bg-accent py-2 text-ui font-semibold text-ink hover:bg-accentLit disabled:opacity-50"
+                  className="w-full rounded-xl bg-terracotta py-2.5 text-sm font-semibold text-white hover:bg-terracottaHover disabled:opacity-50"
                 >
                   Save prompt
                 </button>
@@ -1264,51 +1267,51 @@ export default function CreatorStudioPage() {
         {publishMode === 'movie' && (
           <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-2">
             {/* Left: Create Movie */}
-            <form onSubmit={handleCreateMovie} className="rounded border border-line bg-panel p-6">
-              <div className="flex items-center gap-2 mb-6">
-                <Film className="h-5 w-5 text-accent" />
+            <form onSubmit={handleCreateMovie} className="rounded-2xl border border-stoneBorder bg-white p-6">
+              <div className="flex items-center gap-2 mb-5">
+                <Film className="h-5 w-5 text-terracotta" />
                 <div>
-                  <h2 className="font-display text-title font-semibold text-surface">1. Create Movie</h2>
-                  <p className="text-label text-muted">Title &amp; poster — then upload parts</p>
+                  <h2 className="font-serif text-xl font-semibold text-ink">1. Create Movie</h2>
+                  <p className="text-xs text-inkMuted">Title &amp; poster — then upload parts</p>
                 </div>
               </div>
-              <div className="space-y-4">
+              <div className="space-y-3.5">
                 <div>
-                  <label className="mb-2 block text-label font-semibold text-muted">Movie Title</label>
+                  <label className="mb-1 block text-xs font-semibold text-inkMuted">Movie Title</label>
                   <input required value={movieTitle} onChange={(e) => setMovieTitle(e.target.value)}
                     placeholder="e.g., Raat Ki Rani"
-                    className="w-full rounded border border-line bg-ink px-4 py-2 text-ui focus:border-accent focus:outline-none" />
+                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm focus:border-terracotta focus:outline-none" />
                 </div>
                 <div>
-                  <label className="mb-2 block text-label font-semibold text-muted">Synopsis</label>
+                  <label className="mb-1 block text-xs font-semibold text-inkMuted">Synopsis</label>
                   <textarea required rows={3} value={movieSynopsis} onChange={(e) => setMovieSynopsis(e.target.value)}
                     placeholder="Short story premise..."
-                    className="w-full rounded border border-line bg-ink px-4 py-2 text-ui focus:border-accent focus:outline-none" />
+                    className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm focus:border-terracotta focus:outline-none" />
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="mb-2 block text-label font-semibold text-muted">Genre</label>
+                    <label className="mb-1 block text-xs font-semibold text-inkMuted">Genre</label>
                     <select value={movieGenre} onChange={(e) => setMovieGenre(e.target.value)}
-                      className="w-full rounded border border-line bg-ink px-4 py-2 text-ui">
+                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm">
                       {GENRES.map((g) => <option key={g} value={g}>{g}</option>)}
                     </select>
                   </div>
                   <div>
-                    <label className="mb-2 block text-label font-semibold text-muted">Language</label>
+                    <label className="mb-1 block text-xs font-semibold text-inkMuted">Language</label>
                     <input value={movieLanguage} onChange={(e) => setMovieLanguage(e.target.value)}
-                      className="w-full rounded border border-line bg-ink px-4 py-2 text-ui" />
+                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm" />
                   </div>
                 </div>
                 <AspectRatioSelector value={movieAspectRatio} onChange={setMovieAspectRatio} label="Movie Aspect Ratio" />
                 <div>
-                  <label className="mb-2 block text-label font-semibold text-muted">AI Stack Badges</label>
-                  <div className="flex flex-wrap gap-2">
+                  <label className="mb-1.5 block text-xs font-semibold text-inkMuted">AI Stack Badges</label>
+                  <div className="flex flex-wrap gap-1.5">
                     {AI_TOOL_CHIPS.map((tool) => {
                       const active = movieAiStack.includes(tool);
                       return (
                         <button key={tool} type="button"
                           onClick={() => setMovieAiStack((prev) => active ? prev.filter((t) => t !== tool) : [...prev, tool])}
-                          className={`rounded px-2 py-2 text-label font-semibold border ${active ? 'border-surface bg-accent text-ink' : 'border-line bg-ink text-muted'}`}>
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border ${active ? 'border-petrol bg-petrol text-white' : 'border-stoneBorder bg-alabaster text-inkMuted'}`}>
                           {tool}
                         </button>
                       );
@@ -1316,20 +1319,20 @@ export default function CreatorStudioPage() {
                   </div>
                 </div>
                 <div>
-                  <label className="mb-2 block text-label font-semibold text-muted">Cover Poster</label>
+                  <label className="mb-1 block text-xs font-semibold text-inkMuted">Cover Poster</label>
                   <input type="file" accept="image/*"
                     onChange={(e) => {
                       const f = e.target.files?.[0] || null;
                       setMovieCoverFile(f);
                       setMovieCoverPreviewUrl(f ? URL.createObjectURL(f) : '');
                     }}
-                    className="w-full text-label text-muted" />
+                    className="w-full text-xs text-inkMuted" />
                   {movieCoverPreviewUrl && (
-                    <img src={movieCoverPreviewUrl} alt="Cover" className="mt-2 aspect-video w-48 rounded border border-line object-cover" />
+                    <img src={movieCoverPreviewUrl} alt="Cover" className="mt-2 aspect-video w-48 rounded-xl border border-stoneBorder object-cover" />
                   )}
                 </div>
                 <button type="submit" disabled={busy !== ''}
-                  className="w-full rounded bg-accent py-2 text-ui font-semibold text-ink hover:bg-accentLit disabled:opacity-50">
+                  className="w-full rounded-xl bg-terracotta py-2.5 text-sm font-semibold text-white hover:bg-terracottaHover disabled:opacity-50">
                   {busy === 'movie' ? 'Creating...' : 'Create Movie'}
                 </button>
               </div>
@@ -1337,57 +1340,57 @@ export default function CreatorStudioPage() {
 
             {/* Right: Upload Part + Prompt Pack */}
             <div className="space-y-6">
-              <form onSubmit={handleUploadPart} className="rounded border border-line bg-panel p-6">
-                <div className="flex items-center gap-2 mb-6">
-                  <Upload className="h-5 w-5 text-surface" />
+              <form onSubmit={handleUploadPart} className="rounded-2xl border border-stoneBorder bg-white p-6">
+                <div className="flex items-center gap-2 mb-5">
+                  <Upload className="h-5 w-5 text-petrol" />
                   <div>
-                    <h2 className="font-display text-title font-semibold text-surface">2. Upload Part</h2>
-                    <p className="text-label text-muted">Add parts to an existing movie</p>
+                    <h2 className="font-serif text-xl font-semibold text-ink">2. Upload Part</h2>
+                    <p className="text-xs text-inkMuted">Add parts to an existing movie</p>
                   </div>
                 </div>
-                <div className="space-y-4">
+                <div className="space-y-3.5">
                   <div>
-                    <label className="mb-2 block text-label font-semibold text-muted">Select Movie</label>
+                    <label className="mb-1 block text-xs font-semibold text-inkMuted">Select Movie</label>
                     <select required value={selectedMovieId} onChange={(e) => setSelectedMovieId(e.target.value)}
-                      className="w-full rounded border border-line bg-ink px-4 py-2 text-ui">
+                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm">
                       {myMovies.length === 0 && <option value="">Create a movie first</option>}
                       {myMovies.map((m) => <option key={m._id} value={m._id}>{m.title} ({m.status})</option>)}
                     </select>
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="mb-2 block text-label font-semibold text-muted">Part #</label>
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">Part #</label>
                       <input type="number" min={1} required value={moviePartNumber}
                         onChange={(e) => setMoviePartNumber(e.target.value)}
-                        className="w-full rounded border border-line bg-ink px-4 py-2 text-ui" />
+                        className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm" />
                     </div>
                     <div>
-                      <label className="mb-2 block text-label font-semibold text-muted">Part Title</label>
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">Part Title</label>
                       <input required value={moviePartTitle} onChange={(e) => setMoviePartTitle(e.target.value)}
                         placeholder="e.g., Part 1 — The Beginning"
-                        className="w-full rounded border border-line bg-ink px-4 py-2 text-ui" />
+                        className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm" />
                     </div>
                   </div>
                   <div>
-                    <label className="mb-2 block text-label font-semibold text-muted">Description (optional)</label>
+                    <label className="mb-1 block text-xs font-semibold text-inkMuted">Description (optional)</label>
                     <input value={moviePartDesc} onChange={(e) => setMoviePartDesc(e.target.value)}
                       placeholder="Brief part synopsis..."
-                      className="w-full rounded border border-line bg-ink px-4 py-2 text-ui" />
+                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm" />
                   </div>
                   <AspectRatioSelector value={moviePartAspect} onChange={setMoviePartAspect} label="Part Aspect Ratio" />
                   <div>
-                    <label className="mb-2 block text-label font-semibold text-muted">Upload Video (MP4)</label>
+                    <label className="mb-1 block text-xs font-semibold text-inkMuted">Upload Video (MP4)</label>
                     <input key={uploads} type="file" accept="video/mp4,video/*"
                       onChange={(e) => setMoviePartVideoFile(e.target.files?.[0] || null)}
-                      className="w-full text-label text-muted" />
-                    <p className="mt-2 text-label text-soft">Or paste a direct MP4 URL:</p>
+                      className="w-full text-xs text-inkMuted" />
+                    <p className="mt-1 text-[11px] text-inkLight">Or paste a direct MP4 URL:</p>
                     <input value={moviePartVideoUrl} onChange={(e) => setMoviePartVideoUrl(e.target.value)}
                       placeholder="https://.../part.mp4"
-                      className="mt-2 w-full rounded border border-line bg-ink px-4 py-2 text-label" />
+                      className="mt-1 w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-1.5 text-xs" />
                   </div>
                   <PromptFields value={uploadPrompt} onChange={setUploadPrompt} />
                   <button type="submit" disabled={!selectedMovieId || busy !== ''}
-                    className="w-full rounded bg-accent py-2 text-ui font-semibold text-ink hover:bg-accentLit disabled:opacity-50">
+                    className="w-full rounded-xl bg-petrol py-2.5 text-sm font-semibold text-white hover:bg-petrol/90 disabled:opacity-50">
                     {busy === 'part' ? 'Uploading... keep this page open' : 'Upload Part'}
                   </button>
                 </div>
@@ -1403,16 +1406,16 @@ export default function CreatorStudioPage() {
         {publishMode === 'short' && (
           <div className="mt-6">
             {/* Sub-mode switcher */}
-            <div className="flex gap-2 rounded border border-line bg-panel p-2">
+            <div className="flex gap-2 rounded-xl border border-stoneBorder bg-white p-1.5">
               {([
-                { key: 'single', label: 'Single Reel', desc: 'Standalone short video' },
+                { key: 'single', label: '⚡ Single Reel', desc: 'Standalone short video' },
                 { key: 'series', label: 'Reel Series', desc: 'Chapter-wise collection' },
               ] as const).map(({ key, label, desc }) => (
                 <button key={key} type="button" onClick={() => setReelMode(key)}
-                  className={`flex flex-1 flex-col items-center rounded px-4 py-2 transition-colors ${reelMode === key ? 'bg-accent text-ink' : 'text-muted hover:bg-ink'
+                  className={`flex flex-1 flex-col items-center rounded-lg px-4 py-2.5 transition-colors ${reelMode === key ? 'bg-petrol text-white' : 'text-inkMuted hover:bg-alabaster'
                     }`}>
-                  <span className="text-ui font-semibold">{label}</span>
-                  <span className={`text-label ${reelMode === key ? 'text-ink/80' : 'text-soft'}`}>{desc}</span>
+                  <span className="text-sm font-semibold">{label}</span>
+                  <span className={`text-[11px] ${reelMode === key ? 'text-white/70' : 'text-inkLight'}`}>{desc}</span>
                 </button>
               ))}
             </div>
@@ -1420,41 +1423,41 @@ export default function CreatorStudioPage() {
             {/* Single Reel */}
             {reelMode === 'single' && (
               <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-2">
-                <form onSubmit={handleUploadShort} className="rounded border border-line bg-panel p-6">
-                  <div className="flex items-center gap-2 mb-6">
-                    <Video className="h-5 w-5 text-surface" />
+                <form onSubmit={handleUploadShort} className="rounded-2xl border border-stoneBorder bg-white p-6">
+                  <div className="flex items-center gap-2 mb-5">
+                    <Video className="h-5 w-5 text-petrol" />
                     <div>
-                      <h2 className="font-display text-title font-semibold text-surface">Upload Single Reel</h2>
-                      <p className="text-label text-muted">Goes live instantly in the Reels feed</p>
+                      <h2 className="font-serif text-xl font-semibold text-ink">Upload Single Reel</h2>
+                      <p className="text-xs text-inkMuted">Goes live instantly in the Reels feed</p>
                     </div>
                   </div>
-                  <div className="space-y-4">
+                  <div className="space-y-3.5">
                     <div>
-                      <label className="mb-2 block text-label font-semibold text-muted">Title</label>
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">Title</label>
                       <input required value={shortTitle} onChange={(e) => setShortTitle(e.target.value)}
                         placeholder="e.g., Chai at Sunrise"
-                        className="w-full rounded border border-line bg-ink px-4 py-2 text-ui focus:border-accent focus:outline-none" />
+                        className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm focus:border-terracotta focus:outline-none" />
                     </div>
                     <div>
-                      <label className="mb-2 block text-label font-semibold text-muted">Caption / Hashtags (optional)</label>
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">Caption / Hashtags (optional)</label>
                       <input value={shortCaption} onChange={(e) => setShortCaption(e.target.value)}
                         placeholder={`#AIfilm #Reels #${SITE_NAME}`}
-                        className="w-full rounded border border-line bg-ink px-4 py-2 text-ui" />
+                        className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm" />
                     </div>
                     <AspectRatioSelector value={shortAspectRatio} onChange={setShortAspectRatio} label="Aspect Ratio" />
                     <div>
-                      <label className="mb-2 block text-label font-semibold text-muted">Upload Short Video</label>
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">Upload Short Video</label>
                       <input key={uploads} type="file" accept="video/mp4,video/*"
                         onChange={(e) => setShortVideoFile(e.target.files?.[0] || null)}
-                        className="w-full text-label text-muted" />
-                      <p className="mt-2 text-label text-soft">Or paste a direct MP4 URL:</p>
+                        className="w-full text-xs text-inkMuted" />
+                      <p className="mt-1 text-[11px] text-inkLight">Or paste a direct MP4 URL:</p>
                       <input value={shortVideoUrl} onChange={(e) => setShortVideoUrl(e.target.value)}
                         placeholder="https://.../short.mp4"
-                        className="mt-2 w-full rounded border border-line bg-ink px-4 py-2 text-label" />
+                        className="mt-1 w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-1.5 text-xs" />
                     </div>
                     <PromptFields value={uploadPrompt} onChange={setUploadPrompt} />
                     <button type="submit" disabled={busy !== ''}
-                      className="w-full rounded bg-accent py-2 text-ui font-semibold text-ink hover:bg-accentLit disabled:opacity-50">
+                      className="w-full rounded-xl bg-petrol py-2.5 text-sm font-semibold text-white hover:bg-petrol/90 disabled:opacity-50">
                       {busy === 'reel' ? 'Uploading... keep this page open' : 'Publish Reel'}
                     </button>
                   </div>
@@ -1469,43 +1472,43 @@ export default function CreatorStudioPage() {
             {reelMode === 'series' && (
               <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-2">
                 {/* Left: Create Reel Collection */}
-                <form onSubmit={handleCreateReelSeries} className="rounded border border-line bg-panel p-6">
-                  <div className="flex items-center gap-2 mb-6">
-                    <Plus className="h-5 w-5 text-accent" />
+                <form onSubmit={handleCreateReelSeries} className="rounded-2xl border border-stoneBorder bg-white p-6">
+                  <div className="flex items-center gap-2 mb-5">
+                    <Plus className="h-5 w-5 text-terracotta" />
                     <div>
-                      <h2 className="font-display text-title font-semibold text-surface">1. Create Reel Collection</h2>
-                      <p className="text-label text-muted">A named chapter series for your reels</p>
+                      <h2 className="font-serif text-xl font-semibold text-ink">1. Create Reel Collection</h2>
+                      <p className="text-xs text-inkMuted">A named chapter series for your reels</p>
                     </div>
                   </div>
-                  <div className="space-y-4">
+                  <div className="space-y-3.5">
                     <div>
-                      <label className="mb-2 block text-label font-semibold text-muted">Collection Title</label>
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">Collection Title</label>
                       <input required value={reelSeriesTitle} onChange={(e) => setReelSeriesTitle(e.target.value)}
                         placeholder="e.g., Midnight Stories — Chapter Reels"
-                        className="w-full rounded border border-line bg-ink px-4 py-2 text-ui focus:border-accent focus:outline-none" />
+                        className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm focus:border-terracotta focus:outline-none" />
                     </div>
                     <div>
-                      <label className="mb-2 block text-label font-semibold text-muted">Description (optional)</label>
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">Description (optional)</label>
                       <input value={reelSeriesDesc} onChange={(e) => setReelSeriesDesc(e.target.value)}
                         placeholder="Short description of this reel series..."
-                        className="w-full rounded border border-line bg-ink px-4 py-2 text-ui" />
+                        className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm" />
                     </div>
                     <AspectRatioSelector value={reelSeriesAspect} onChange={setReelSeriesAspect} label="Format" />
                     <div>
-                      <label className="mb-2 block text-label font-semibold text-muted">Cover Thumbnail (optional)</label>
+                      <label className="mb-1 block text-xs font-semibold text-inkMuted">Cover Thumbnail (optional)</label>
                       <input type="file" accept="image/*"
                         onChange={(e) => {
                           const f = e.target.files?.[0] || null;
                           setReelSeriesCoverFile(f);
                           setReelSeriesCoverPreview(f ? URL.createObjectURL(f) : '');
                         }}
-                        className="w-full text-label text-muted" />
+                        className="w-full text-xs text-inkMuted" />
                       {reelSeriesCoverPreview && (
-                        <img src={reelSeriesCoverPreview} alt="Cover" className="mt-2 aspect-square w-24 rounded border border-line object-cover" />
+                        <img src={reelSeriesCoverPreview} alt="Cover" className="mt-2 aspect-square w-24 rounded-xl border border-stoneBorder object-cover" />
                       )}
                     </div>
                     <button type="submit" disabled={busy !== ''}
-                      className="w-full rounded bg-accent py-2 text-ui font-semibold text-ink hover:bg-accentLit disabled:opacity-50">
+                      className="w-full rounded-xl bg-terracotta py-2.5 text-sm font-semibold text-white hover:bg-terracottaHover disabled:opacity-50">
                       {busy === 'collection' ? 'Creating...' : 'Create Reel Collection'}
                     </button>
                   </div>
@@ -1513,48 +1516,48 @@ export default function CreatorStudioPage() {
 
                 {/* Right: Upload Reel to Collection + Prompt Pack */}
                 <div className="space-y-6">
-                  <form onSubmit={handleUploadReelToSeries} className="rounded border border-line bg-panel p-6">
-                    <div className="flex items-center gap-2 mb-6">
-                      <Upload className="h-5 w-5 text-surface" />
+                  <form onSubmit={handleUploadReelToSeries} className="rounded-2xl border border-stoneBorder bg-white p-6">
+                    <div className="flex items-center gap-2 mb-5">
+                      <Upload className="h-5 w-5 text-petrol" />
                       <div>
-                        <h2 className="font-display text-title font-semibold text-surface">2. Upload Reel to Collection</h2>
-                        <p className="text-label text-muted">Add chapter reels to your series</p>
+                        <h2 className="font-serif text-xl font-semibold text-ink">2. Upload Reel to Collection</h2>
+                        <p className="text-xs text-inkMuted">Add chapter reels to your series</p>
                       </div>
                     </div>
-                    <div className="space-y-4">
+                    <div className="space-y-3.5">
                       <div>
-                        <label className="mb-2 block text-label font-semibold text-muted">Select Collection</label>
+                        <label className="mb-1 block text-xs font-semibold text-inkMuted">Select Collection</label>
                         <select required value={selectedReelSeriesId} onChange={(e) => setSelectedReelSeriesId(e.target.value)}
-                          className="w-full rounded border border-line bg-ink px-4 py-2 text-ui">
+                          className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-sm">
                           {myReelCollections.length === 0 && <option value="">Create a collection first</option>}
                           {myReelCollections.map((s) => <option key={s._id} value={s._id}>{s.title} ({s.status})</option>)}
                         </select>
                       </div>
                       <div>
-                        <label className="mb-2 block text-label font-semibold text-muted">Reel Title / Chapter Name</label>
+                        <label className="mb-1 block text-xs font-semibold text-inkMuted">Reel Title / Chapter Name</label>
                         <input required value={reelInSeriesTitle} onChange={(e) => setReelInSeriesTitle(e.target.value)}
                           placeholder="e.g., Chapter 1 — The Chase"
-                          className="w-full rounded border border-line bg-ink px-4 py-2 text-ui" />
+                          className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm" />
                       </div>
                       <div>
-                        <label className="mb-2 block text-label font-semibold text-muted">Caption / Hashtags</label>
+                        <label className="mb-1 block text-xs font-semibold text-inkMuted">Caption / Hashtags</label>
                         <input value={reelInSeriesCaption} onChange={(e) => setReelInSeriesCaption(e.target.value)}
                           placeholder="#Chapter1 #AIReels"
-                          className="w-full rounded border border-line bg-ink px-4 py-2 text-ui" />
+                          className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3.5 py-2 text-sm" />
                       </div>
                       <div>
-                        <label className="mb-2 block text-label font-semibold text-muted">Upload Video</label>
+                        <label className="mb-1 block text-xs font-semibold text-inkMuted">Upload Video</label>
                         <input key={uploads} type="file" accept="video/mp4,video/*"
                           onChange={(e) => setReelInSeriesVideoFile(e.target.files?.[0] || null)}
-                          className="w-full text-label text-muted" />
-                        <p className="mt-2 text-label text-soft">Or paste a direct MP4 URL:</p>
+                          className="w-full text-xs text-inkMuted" />
+                        <p className="mt-1 text-[11px] text-inkLight">Or paste a direct MP4 URL:</p>
                         <input value={reelInSeriesVideoUrl} onChange={(e) => setReelInSeriesVideoUrl(e.target.value)}
                           placeholder="https://.../reel.mp4"
-                          className="mt-2 w-full rounded border border-line bg-ink px-4 py-2 text-label" />
+                          className="mt-1 w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-1.5 text-xs" />
                       </div>
                       <PromptFields value={uploadPrompt} onChange={setUploadPrompt} />
                       <button type="submit" disabled={!selectedReelSeriesId || busy !== ''}
-                        className="w-full rounded bg-accent py-2 text-ui font-semibold text-ink hover:bg-accentLit disabled:opacity-50">
+                        className="w-full rounded-xl bg-petrol py-2.5 text-sm font-semibold text-white hover:bg-petrol/90 disabled:opacity-50">
                         {busy === 'reel' ? 'Uploading... keep this page open' : 'Upload Reel to Collection'}
                       </button>
                     </div>

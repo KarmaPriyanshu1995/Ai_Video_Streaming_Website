@@ -6,7 +6,6 @@ import { SeriesItem } from '@/lib/api';
 import { FirstPage, useDebounced, usePagedList } from '@/lib/hooks';
 import { EmptyState, LoadError, LoadMoreButton } from '@/components/EmptyState';
 import { SeriesCard } from '@/components/SeriesCard';
-import { UnlockPreviewStrip } from '@/components/UnlockPreviewStrip';
 import { CARD_GRID, CardGridSkeleton } from '@/components/Skeleton';
 
 const GENRES = [
@@ -36,16 +35,13 @@ export function BrowseScreen({ initial }: { initial: FirstPage<SeriesItem> | nul
   const list = usePagedList<SeriesItem>(path, 'series', null, initial);
 
   return (
-    <div className="wrap py-12">
-      <div className="border-b border-line pb-6">
-        <span className="text-label font-semibold uppercase tracking-wider text-accent">
-          Full Catalog
-        </span>
-        <h1 className="mt-2 font-display text-section font-semibold text-surface">
-          All AI Video Webseries
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <div className="border-b border-stoneBorder pb-6">
+        <h1 className="font-serif text-3xl font-semibold text-ink sm:text-4xl">
+          All videos
         </h1>
-        <p className="mt-2 text-ui text-muted">
-          Browse every published series across genres—pilot episodes are always free.
+        <p className="mt-2 text-sm text-inkMuted">
+          Original stories made with AI. First episodes are always free.
         </p>
       </div>
 
@@ -56,10 +52,10 @@ export function BrowseScreen({ initial }: { initial: FirstPage<SeriesItem> | nul
             <button
               key={genre}
               onClick={() => setSelectedGenre(genre)}
-              className={`rounded px-4 py-2 text-ui font-medium transition-colors ${
+              className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
                 selectedGenre === genre
-                  ? 'bg-surface text-ink'
-                  : 'border border-line bg-panel text-muted hover:bg-raised hover:text-surface'
+                  ? 'bg-ink text-white'
+                  : 'border border-stoneBorder bg-white text-inkMuted hover:bg-sand hover:text-ink'
               }`}
             >
               {genre}
@@ -67,16 +63,16 @@ export function BrowseScreen({ initial }: { initial: FirstPage<SeriesItem> | nul
           ))}
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
           <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-soft" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-inkLight" />
             <input
               type="search"
               aria-label="Search webseries"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search title or story..."
-              className="w-full rounded border border-line bg-panel py-2 pl-8 pr-4 text-ui text-surface placeholder:text-soft focus:border-accent focus:outline-none"
+              className="w-full rounded-xl border border-stoneBorder bg-white py-2 pl-9 pr-3 text-sm text-ink placeholder:text-inkLight focus:border-terracotta focus:outline-none"
             />
           </div>
 
@@ -84,7 +80,7 @@ export function BrowseScreen({ initial }: { initial: FirstPage<SeriesItem> | nul
             aria-label="Sort webseries"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as 'featured' | 'views' | 'title')}
-            className="rounded border border-line bg-panel px-4 py-2 text-ui font-medium text-surface focus:border-accent focus:outline-none"
+            className="rounded-xl border border-stoneBorder bg-white px-3 py-2 text-sm font-medium text-ink focus:border-terracotta focus:outline-none"
           >
             <option value="featured">Sort: Featured</option>
             <option value="views">Sort: Most Viewed</option>
@@ -96,7 +92,7 @@ export function BrowseScreen({ initial }: { initial: FirstPage<SeriesItem> | nul
       {/* Catalog Grid */}
       <div className="mt-8">
         <div className="mb-4 flex items-center justify-between">
-          <p className="text-label font-medium text-soft">
+          <p className="text-xs font-medium text-inkLight">
             {list.loading ? 'Loading...' : `Showing ${list.items.length} of ${list.total} webseries`}
           </p>
         </div>
@@ -129,7 +125,6 @@ export function BrowseScreen({ initial }: { initial: FirstPage<SeriesItem> | nul
           <LoadMoreButton loading={list.loadingMore} onClick={list.loadMore} />
         )}
       </div>
-      <UnlockPreviewStrip />
     </div>
   );
 }

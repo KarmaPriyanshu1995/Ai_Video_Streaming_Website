@@ -109,16 +109,16 @@ export default function RewardsScratchPage() {
   };
 
   return (
-    <div className="wrap max-w-5xl py-12">
-      <section className="rounded border border-line bg-panel p-6 sm:p-8">
-        <span className="inline-flex items-center gap-2 rounded bg-raised px-4 py-2 text-label font-semibold text-accent">
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      <section className="rounded-3xl border border-stoneBorder bg-white p-6 sm:p-8">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-sand px-3 py-1 text-xs font-semibold text-terracotta">
           <Gift className="h-3.5 w-3.5" />
           {SITE_NAME} Rewards Hub
         </span>
-        <h1 className="mt-4 font-display text-section font-semibold text-surface">
+        <h1 className="mt-3 font-serif text-3xl font-semibold text-ink">
           Redeem Points for Scratch Cards
         </h1>
-        <p className="mt-2 text-ui text-muted">
+        <p className="mt-1 text-sm text-inkMuted">
           Earn Viewer Points by liking, sharing, and commenting on {SITE_NAME} Reels—then scratch to
           win local brand coupons &amp; bonus Promo Coins!
         </p>
@@ -128,13 +128,13 @@ export default function RewardsScratchPage() {
         <LoadingRegion label="Loading your rewards" className="mt-6">
           <div className="grid gap-4 sm:grid-cols-3">
             {[1, 2, 3].map((n) => (
-              <Skeleton key={n} className="h-28 rounded" />
+              <Skeleton key={n} className="h-28 rounded-2xl" />
             ))}
           </div>
           <Skeleton className="mt-8 h-8 w-56" />
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[1, 2, 3].map((n) => (
-              <Skeleton key={n} className="h-48 rounded" />
+              <Skeleton key={n} className="h-48 rounded-2xl" />
             ))}
           </div>
         </LoadingRegion>
@@ -143,13 +143,13 @@ export default function RewardsScratchPage() {
           <LoadError message={loadError} onRetry={loadWallet} />
         </div>
       ) : !user ? (
-        <div className="mt-6 rounded border border-line bg-panel p-8 text-center">
-          <h2 className="font-display text-title font-semibold text-surface">
+        <div className="mt-6 rounded-2xl border border-stoneBorder bg-white p-8 text-center">
+          <h2 className="font-serif text-xl font-semibold text-ink">
             Sign in to view your Points &amp; Scratch Cards
           </h2>
           <Link
             href="/auth?redirect=/rewards"
-            className="mt-4 inline-flex rounded bg-accent px-6 py-2 text-ui font-semibold text-ink"
+            className="mt-4 inline-flex rounded-xl bg-terracotta px-5 py-2.5 text-sm font-semibold text-white"
           >
             Sign In / Create Account
           </Link>
@@ -157,37 +157,37 @@ export default function RewardsScratchPage() {
       ) : (
         <>
           {error && (
-            <div className="mt-6 rounded border border-accent/40 bg-accent/10 px-4 py-4 text-ui text-accent">
+            <div className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
               {error}
             </div>
           )}
           {message && (
-            <div className="mt-6 rounded border border-surface/25 bg-panel px-4 py-4 text-ui font-medium text-surface">
+            <div className="mt-5 rounded-xl border border-petrol/25 bg-white px-4 py-3 text-sm font-medium text-petrol">
               {message}
             </div>
           )}
 
           {/* Wallet Strip */}
           <section className="mt-6 grid gap-4 sm:grid-cols-3">
-            <div className="rounded border border-line bg-panel p-6">
-              <p className="text-label font-medium text-muted">Viewer Points</p>
-              <p className="mt-2 text-title font-bold text-surface">{viewerPoints} pts</p>
+            <div className="rounded-2xl border border-stoneBorder bg-white p-5">
+              <p className="text-xs font-medium text-inkMuted">Viewer Points</p>
+              <p className="mt-1 text-3xl font-bold text-ink">{viewerPoints} pts</p>
             </div>
-            <div className="rounded border border-line bg-panel p-6">
-              <p className="text-label font-medium text-muted">Promo Coins</p>
-              <p className="mt-2 flex items-center gap-2 text-title font-bold text-surface">
+            <div className="rounded-2xl border border-stoneBorder bg-white p-5">
+              <p className="text-xs font-medium text-inkMuted">Promo Coins</p>
+              <p className="mt-1 flex items-center gap-1.5 text-3xl font-bold text-petrol">
                 <Coins className="h-6 w-6" />
                 <span>{coinBalance}</span>
               </p>
             </div>
-            <div className="flex flex-col justify-between rounded border border-line bg-ink p-6">
-              <p className="text-label font-semibold text-surface">
+            <div className="flex flex-col justify-between rounded-2xl border border-stoneBorder bg-alabaster p-5">
+              <p className="text-xs font-semibold text-ink">
                 Unlock a Scratch Card ({costPts} pts)
               </p>
               <button
                 onClick={handleRedeem}
                 disabled={redeeming || viewerPoints < costPts}
-                className="mt-4 rounded bg-accent px-4 py-2 text-label font-semibold text-ink hover:bg-accentLit disabled:opacity-50"
+                className="mt-3 rounded-xl bg-terracotta px-4 py-2.5 text-xs font-semibold text-white hover:bg-terracottaHover disabled:opacity-50"
               >
                 {viewerPoints >= costPts
                   ? `Get Scratch Card (${costPts} pts)`
@@ -198,7 +198,7 @@ export default function RewardsScratchPage() {
 
           {/* Scratch Cards Grid */}
           <section className="mt-8">
-            <h2 className="font-display text-title font-semibold text-surface">My Scratch Cards</h2>
+            <h2 className="font-serif text-2xl font-semibold text-ink">My Scratch Cards</h2>
             {cards.length === 0 ? (
               <div className="mt-4">
                 <EmptyState
@@ -215,31 +215,31 @@ export default function RewardsScratchPage() {
                     <button
                       key={c._id}
                       onClick={() => handleReveal(c._id)}
-                      className="flex h-48 flex-col items-center justify-center rounded border-2 border-dashed border-accent bg-gradient-to-br from-accent to-surface p-6 text-center text-ink transition-transform hover:scale-[1.02]"
+                      className="flex h-48 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-terracotta bg-gradient-to-br from-terracotta to-petrol p-6 text-center text-white shadow-sm transition-transform hover:scale-[1.02]"
                     >
                       <Sparkles className="h-8 w-8" />
-                      <p className="mt-2 font-display text-title font-semibold">{c.brandName}</p>
-                      <span className="mt-2 rounded bg-ink/20 px-4 py-2 text-label font-bold">
+                      <p className="mt-2 font-serif text-lg font-semibold">{c.brandName}</p>
+                      <span className="mt-2 rounded-full bg-white/20 px-3 py-1 text-xs font-bold">
                         Tap to Scratch &amp; Reveal
                       </span>
                     </button>
                   ) : (
                     <div
                       key={c._id}
-                      className="flex h-48 flex-col justify-between rounded border border-line bg-panel p-6"
+                      className="flex h-48 flex-col justify-between rounded-2xl border border-stoneBorder bg-white p-5"
                     >
                       <div>
-                        <div className="flex items-center justify-between text-label font-semibold uppercase text-surface">
+                        <div className="flex items-center justify-between text-[11px] font-semibold uppercase text-petrol">
                           <span>{c.brandName}</span>
                           <Ticket className="h-4 w-4" />
                         </div>
-                        <p className="mt-2 font-display text-title font-semibold text-surface">
+                        <p className="mt-2 font-serif text-xl font-semibold text-ink">
                           {c.rewardTitle}
                         </p>
                       </div>
                       {c.couponCode ? (
-                        <div className="flex items-center justify-between rounded border border-line bg-ink px-4 py-2">
-                          <span className="tabular-nums text-label font-bold text-surface">
+                        <div className="flex items-center justify-between rounded-xl border border-stoneBorder bg-alabaster px-3 py-2">
+                          <span className="font-mono text-xs font-bold text-ink">
                             {c.couponCode}
                           </span>
                           {c.redemptionUrl && (
@@ -247,14 +247,14 @@ export default function RewardsScratchPage() {
                               href={c.redemptionUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-2 text-label font-semibold text-accent"
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-terracotta"
                             >
                               Use <ExternalLink className="h-3 w-3" />
                             </a>
                           )}
                         </div>
                       ) : (
-                        <span className="text-label font-semibold text-surface">
+                        <span className="text-xs font-semibold text-petrol">
                           Credited to your Promo Coins!
                         </span>
                       )}

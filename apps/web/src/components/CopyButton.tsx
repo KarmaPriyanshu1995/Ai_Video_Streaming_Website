@@ -7,13 +7,13 @@ export function CopyButton({
   text,
   label,
   done,
-  className = 'btn btn-accent',
+  className,
 }: {
   text: string;
   label: string;
   /** Said on the button for a moment after it worked. */
   done: string;
-  className?: string;
+  className: string;
 }) {
   const [state, setState] = useState<'idle' | 'done' | 'failed'>('idle');
 

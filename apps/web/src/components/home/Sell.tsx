@@ -1,68 +1,77 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowRight } from 'lucide-react';
-import { MagneticLink } from './Magnetic';
+import Link from 'next/link';
 
-// The same limits and split as the API: see apps/api/src/promptPacks.js and routes/payments.js.
-const LOWEST = 29;
-const HIGHEST = 999;
-const CREATOR_SHARE = 0.8;
+const rupees = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 
-const rupees = (value: number) => `₹${Math.round(value).toLocaleString('en-IN')}`;
+const STEPS = [
+  ['Upload your video', 'Landscape or vertical. People watch it here first.'],
+  ['Add its prompt and a price', 'Anything from ₹29 to ₹999, or give it away free.'],
+  ['Get paid by UPI', 'You keep 80% of every sale. One prompt can sell many times.'],
+];
 
-/** The closing offer: a price the visitor can move, and what reaches them from it. */
-export function Sell({ startHref }: { startHref: string }) {
+export function Sell({ href }: { href: string }) {
   const [price, setPrice] = useState(199);
-  const filled = ((price - LOWEST) / (HIGHEST - LOWEST)) * 100;
+  const earn = price * 0.8;
 
   return (
-    <section lang="hi-Latn" className="relative overflow-hidden py-24 lg:py-32">
-      <div aria-hidden className="absolute inset-0 bg-[radial-gradient(ellipse_at_0%_100%,rgb(var(--accent)/0.2),transparent_60%)]" />
-      <div className="wrap relative grid gap-16 lg:grid-cols-2 lg:gap-24">
+    <section className="mt-16 bg-ink text-white sm:mt-24">
+      <div className="mx-auto grid max-w-6xl gap-12 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:gap-20 lg:py-20">
         <div>
-          <h2 data-rise className="font-display text-hero">Daam aap rakho.</h2>
-          <p className="mt-8 max-w-[36ch] text-lead text-muted">
-            Video daalo, uska prompt daalo, daam likho. Har sale ka 80% aapka. Prompt ke maalik aap hi rehte ho, isliye ek prompt baar baar bik sakta hai.
-          </p>
-          <div className="mt-12">
-            <MagneticLink href={startHref}>
-              Apna prompt becho
-              <ArrowRight data-arrow className="h-4 w-4" aria-hidden />
-            </MagneticLink>
-          </div>
+          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Sell the prompts you already have</h2>
+          <ol className="mt-8 space-y-6">
+            {STEPS.map(([title, text], i) => (
+              <li key={title} className="flex gap-4">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm font-bold">
+                  {i + 1}
+                </span>
+                <div>
+                  <h3 className="text-lg font-semibold">{title}</h3>
+                  <p className="mt-0.5 text-base text-white/70">{text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
         </div>
 
-        <div className="self-end">
+        <div className="self-center rounded-2xl bg-white p-6 text-ink sm:p-8">
           <div className="flex items-baseline justify-between gap-4">
-            <label htmlFor="price" className="text-body">Aapke prompt ka daam</label>
-            <output htmlFor="price" className="font-display text-title tabular-nums">{rupees(price)}</output>
+            <label htmlFor="price" className="text-base font-medium">
+              Your prompt’s price
+            </label>
+            <output htmlFor="price" className="text-2xl font-bold tabular-nums">
+              {rupees(price)}
+            </output>
           </div>
           <input
             id="price"
             type="range"
-            min={LOWEST}
-            max={HIGHEST}
+            min={29}
+            max={999}
             step={10}
             value={price}
             onChange={(e) => setPrice(Number(e.target.value))}
-            aria-valuetext={`${rupees(price)}, aapko ${rupees(price * CREATOR_SHARE)}`}
-            className="slider mt-4 w-full"
-            style={{ '--filled': `${filled}%` } as React.CSSProperties}
+            className="mt-4 h-6 w-full cursor-pointer accent-terracotta"
           />
-          <dl className="mt-12 border-t border-line">
-            <div className="flex items-end justify-between gap-4 border-b border-line py-6">
-              <dt className="text-body">Ek sale par aapke</dt>
-              <dd className="font-display text-section tabular-nums text-accent">{rupees(price * CREATOR_SHARE)}</dd>
-            </div>
-            <div className="flex items-end justify-between gap-4 border-b border-line py-6">
-              <dt className="text-body">100 sale par aapke</dt>
-              <dd className="font-display text-section tabular-nums">{rupees(price * CREATOR_SHARE * 100)}</dd>
-            </div>
+          <dl className="mt-6 divide-y divide-stoneBorder border-y border-stoneBorder">
+            {[
+              ['You get per sale', earn],
+              ['You get from 100 sales', earn * 100],
+            ].map(([label, value]) => (
+              <div key={label} className="flex items-baseline justify-between gap-4 py-4">
+                <dt className="text-base text-inkMuted">{label}</dt>
+                <dd className="text-xl font-bold tabular-nums">{rupees(Number(value))}</dd>
+              </div>
+            ))}
           </dl>
-          <p className="mt-4 text-ui text-muted">
-            Ye sirf hisaab hai, kamai ka vaada nahi. Kitne prompt bikenge, ye aapke video par hai.
-          </p>
+          <p className="mt-4 text-sm text-inkLight">An example, not a promise. Sales depend on your video.</p>
+          <Link
+            href={href}
+            className="mt-6 block rounded-lg bg-terracotta px-6 py-3.5 text-center text-base font-semibold text-white transition-colors hover:bg-terracottaHover"
+          >
+            Start selling
+          </Link>
         </div>
       </div>
     </section>

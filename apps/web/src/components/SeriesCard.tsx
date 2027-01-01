@@ -8,45 +8,45 @@ export function SeriesCard({ item }: { item: SeriesItem }) {
   return (
     <Link
       href={`/series/${item.slug}`}
-      className="group flex flex-col overflow-hidden rounded border border-line bg-panel transition-all duration-200 hover:-translate-y-2 hover:border-surface/40"
+      className="group flex flex-col overflow-hidden rounded-2xl border border-stoneBorder bg-white transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
     >
-      <div className="relative aspect-[16/10] w-full overflow-hidden bg-raised">
+      <div className="relative aspect-[16/10] w-full overflow-hidden bg-sand">
         <CoverImage
           src={item.coverUrl}
           alt={item.title}
           className="group-hover:scale-105"
         />
         <LinkPending />
-        <span className="absolute left-4 top-4 rounded bg-panel/95 px-2 py-0 text-label font-semibold text-surface">
+        <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-semibold text-ink shadow-xs">
           {item.genre}
         </span>
         {item.aiToolUsed && (
-          <span className="absolute bottom-4 right-4 rounded bg-ink/80 px-2 py-0 text-label font-medium text-surface">
+          <span className="absolute bottom-3 right-3 rounded-full bg-ink/85 px-2.5 py-0.5 text-[10px] font-medium text-white">
             {item.aiToolUsed}
           </span>
         )}
       </div>
 
-      <div className="flex flex-1 flex-col justify-between p-6">
+      <div className="flex flex-1 flex-col justify-between p-5">
         <div>
-          <h3 className="font-display text-title font-semibold text-surface transition-colors group-hover:text-accent">
+          <h3 className="font-serif text-xl font-semibold text-ink transition-colors group-hover:text-terracotta">
             {item.title}
           </h3>
-          <p className="mt-2 line-clamp-2 text-ui leading-relaxed text-muted">
+          <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-inkMuted">
             {item.synopsis}
           </p>
         </div>
 
-        <div className="mt-4 flex items-center justify-between border-t border-line pt-4 text-label text-soft">
-          <span className="font-medium text-muted">
+        <div className="mt-4 flex items-center justify-between border-t border-stoneBorder pt-3 text-xs text-inkLight">
+          <span className="font-medium text-inkMuted">
             {item.creatorId?.creatorChannelName || item.creatorId?.name}
           </span>
-          <div className="flex items-center gap-4">
-            <span className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
+            <span className="flex items-center gap-1">
               <Eye className="h-3.5 w-3.5" />
               {item.totalViews.toLocaleString()}
             </span>
-            <span className="font-semibold text-surface">
+            <span className="font-semibold text-petrol">
               {item.episodeCount || 0} eps
             </span>
           </div>

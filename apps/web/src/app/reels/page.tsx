@@ -136,26 +136,26 @@ export default function ReelsPage() {
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6">
       {/* Top Rewards Bar */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded border border-line bg-panel px-4 py-4">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stoneBorder bg-white px-4 py-3">
         <div>
-          <h1 className="font-display text-title font-semibold text-surface">{SITE_NAME} Reels</h1>
-          <p className="text-label text-muted">
+          <h1 className="font-serif text-xl font-semibold text-ink">{SITE_NAME} Reels</h1>
+          <p className="text-xs text-inkMuted">
             Watch trailers, earn points on likes/shares/comments, unlock Scratch Cards!
           </p>
         </div>
         <Link
           href="/rewards"
-          className="inline-flex items-center gap-2 rounded bg-raised px-4 py-2 text-label font-semibold text-surface hover:border-accent border border-line"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-sand px-3.5 py-2 text-xs font-semibold text-ink hover:border-terracotta border border-stoneBorder"
         >
-          <Gift className="h-3.5 w-3.5 text-accent" />
+          <Gift className="h-3.5 w-3.5 text-terracotta" />
           <span>{user ? `${viewerPoints} pts • Scratch Cards` : 'Rewards & Scratch Cards'}</span>
         </Link>
       </div>
 
       {toast && (
-        <div className="mb-4 flex items-center justify-between rounded border border-surface/25 bg-panel px-4 py-2 text-label font-semibold text-surface">
+        <div className="mb-4 flex items-center justify-between rounded-xl border border-petrol/25 bg-white px-4 py-2.5 text-xs font-semibold text-petrol">
           <span>{toast}</span>
-          <button onClick={() => setToast('')} className="text-muted">
+          <button onClick={() => setToast('')} className="text-inkMuted">
             Dismiss
           </button>
         </div>
@@ -166,12 +166,12 @@ export default function ReelsPage() {
       ) : authLoading || feed.loading ? (
         <LoadingRegion label="Loading reels" className="space-y-6">
           {[1, 2].map((n) => (
-            <div key={n} className="overflow-hidden rounded border border-line bg-panel">
+            <div key={n} className="overflow-hidden rounded-3xl border border-stoneBorder bg-white">
               <Skeleton className="h-[540px] rounded-none" />
-              <div className="p-6">
+              <div className="p-5">
                 <Skeleton className="h-6 w-2/3" />
-                <Skeleton className="mt-4 h-4 w-full" />
-                <Skeleton className="mt-6 h-8 w-3/4" />
+                <Skeleton className="mt-3 h-4 w-full" />
+                <Skeleton className="mt-5 h-8 w-3/4" />
               </div>
             </div>
           ))}
@@ -188,7 +188,7 @@ export default function ReelsPage() {
           {reels.map((reel, index) => (
             <article
               key={reel._id}
-              className="overflow-hidden rounded border border-line bg-panel"
+              className="overflow-hidden rounded-3xl border border-stoneBorder bg-white shadow-xs"
             >
               <div className="relative h-[540px] w-full bg-black">
                 <video
@@ -202,9 +202,9 @@ export default function ReelsPage() {
                 />
               </div>
 
-              <div className="p-6">
+              <div className="p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-2 rounded bg-raised px-2 py-0 text-label font-semibold text-accent">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-sand px-2.5 py-0.5 text-[11px] font-semibold text-terracotta">
                     <Sparkles className="h-3 w-3" />
                     {reel.seriesId?.genre || 'AI Original'} •{' '}
                     {reel.creatorId?.creatorChannelName || reel.creatorId?.name}
@@ -213,7 +213,7 @@ export default function ReelsPage() {
                   {reel.seriesId?.slug && (
                     <Link
                       href={`/series/${reel.seriesId.slug}`}
-                      className="inline-flex items-center gap-2 rounded bg-accent px-4 py-2 text-label font-semibold text-ink hover:bg-accentLit"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-terracotta px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-terracottaHover"
                     >
                       <Play className="h-3.5 w-3.5" />
                       <span>Watch Full Ep 1 Free</span>
@@ -221,17 +221,17 @@ export default function ReelsPage() {
                   )}
                 </div>
 
-                <h2 className="mt-2 font-display text-title font-semibold text-surface">{reel.title}</h2>
-                <p className="mt-2 text-ui text-muted">{reel.caption}</p>
+                <h2 className="mt-2.5 font-serif text-xl font-semibold text-ink">{reel.title}</h2>
+                <p className="mt-1 text-sm text-inkMuted">{reel.caption}</p>
 
                 {/* Engagement Actions (+Viewer Points) */}
-                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4">
+                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-stoneBorder pt-3.5">
                   <button
                     onClick={() => handleEngage(reel, 'like')}
-                    className={`inline-flex items-center gap-2 rounded border px-4 py-2 text-label font-semibold ${
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
                       reel.likedByMe
-                        ? 'border-accent bg-accent/10 text-accent'
-                        : 'border-line bg-ink text-surface hover:bg-raised'
+                        ? 'border-terracotta bg-terracotta/10 text-terracotta'
+                        : 'border-stoneBorder bg-alabaster text-ink hover:bg-sand'
                     }`}
                   >
                     <Heart className="h-3.5 w-3.5" />
@@ -242,17 +242,17 @@ export default function ReelsPage() {
                     onClick={() =>
                       setCommentReelId((prev) => (prev === reel._id ? null : reel._id))
                     }
-                    className="inline-flex items-center gap-2 rounded border border-line bg-ink px-4 py-2 text-label font-semibold text-surface hover:bg-raised"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-stoneBorder bg-alabaster px-3 py-1.5 text-xs font-semibold text-ink hover:bg-sand"
                   >
-                    <MessageCircle className="h-3.5 w-3.5 text-surface" />
+                    <MessageCircle className="h-3.5 w-3.5 text-petrol" />
                     <span>{reel.commentsCount} • Comment (+10 pts)</span>
                   </button>
 
                   <button
                     onClick={() => handleEngage(reel, 'share')}
-                    className="inline-flex items-center gap-2 rounded border border-line bg-ink px-4 py-2 text-label font-semibold text-surface hover:bg-raised"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-stoneBorder bg-alabaster px-3 py-1.5 text-xs font-semibold text-ink hover:bg-sand"
                   >
-                    <Share2 className="h-3.5 w-3.5 text-accent" />
+                    <Share2 className="h-3.5 w-3.5 text-terracotta" />
                     <span>{reel.sharesCount} • Share (+5 pts)</span>
                   </button>
 
@@ -261,7 +261,7 @@ export default function ReelsPage() {
                       onClick={() =>
                         setOpenPromptReelId((prev) => (prev === reel._id ? null : reel._id))
                       }
-                      className="ml-auto inline-flex items-center gap-2 rounded border border-surface/30 bg-surface/5 px-4 py-2 text-label font-semibold text-surface hover:bg-surface/10"
+                      className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-petrol/30 bg-petrol/5 px-3 py-1.5 text-xs font-semibold text-petrol hover:bg-petrol/10"
                     >
                       <Sparkles className="h-3.5 w-3.5" />
                       <span>
@@ -276,13 +276,13 @@ export default function ReelsPage() {
                 </div>
 
                 {openPromptReelId === reel._id && reel.promptPack && (
-                  <div className="mt-4 rounded border border-line bg-ink p-4 text-label">
+                  <div className="mt-3 rounded-2xl border border-stoneBorder bg-alabaster p-4 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <span className="text-label font-bold uppercase tracking-wider text-surface">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-petrol">
                           Director’s Prompt Notes
                         </span>
-                        <h3 className="font-display text-body font-semibold text-surface">
+                        <h3 className="font-serif text-base font-semibold text-ink">
                           {reel.promptPack.title}
                         </h3>
                       </div>
@@ -325,7 +325,7 @@ export default function ReelsPage() {
                               setBuyingPromptId(null);
                             }
                           }}
-                          className="rounded bg-accent px-4 py-2 text-label font-semibold text-ink hover:bg-accentLit disabled:opacity-60"
+                          className="rounded-xl bg-petrol px-3.5 py-2 text-xs font-semibold text-white hover:bg-petrol/90 disabled:opacity-60"
                         >
                           {buyingPromptId === reel.promptPack._id
                             ? 'Unlocking...'
@@ -335,12 +335,12 @@ export default function ReelsPage() {
                         </button>
                       )}
                     </div>
-                    <p className="mt-2 text-muted">{reel.promptPack.previewText}</p>
+                    <p className="mt-1.5 text-inkMuted">{reel.promptPack.previewText}</p>
                     {reel.promptPack.unlocked && reel.promptPack.fullPromptText && (
-                      <div className="mt-4 rounded border border-line bg-panel p-4 tabular-nums text-label text-surface">
+                      <div className="mt-3 rounded-xl border border-stoneBorder bg-white p-3 font-mono text-[11px] text-ink">
                         {reel.promptPack.fullPromptText}
                         {reel.promptPack.characterSeed ? (
-                          <p className="mt-2 font-sans text-muted">
+                          <p className="mt-2 font-sans text-inkMuted">
                             <strong>Seed:</strong> {reel.promptPack.characterSeed}
                           </p>
                         ) : null}
@@ -350,17 +350,17 @@ export default function ReelsPage() {
                 )}
 
                 {commentReelId === reel._id && (
-                  <div className="mt-4 flex gap-2">
+                  <div className="mt-3 flex gap-2">
                     <input
                       value={commentText}
                       onChange={(e) => setCommentText(e.target.value)}
                       aria-label="Comment"
                       placeholder="Write a genuine comment (min 15 chars) for +10 pts..."
-                      className="w-full rounded border border-line bg-ink px-4 py-2 text-label text-surface"
+                      className="w-full rounded-xl border border-stoneBorder bg-alabaster px-3 py-2 text-xs text-ink"
                     />
                     <button
                       onClick={() => handleEngage(reel, 'comment', commentText)}
-                      className="shrink-0 rounded bg-accent px-4 py-2 text-label font-semibold text-ink"
+                      className="shrink-0 rounded-xl bg-petrol px-4 py-2 text-xs font-semibold text-white"
                     >
                       Post
                     </button>

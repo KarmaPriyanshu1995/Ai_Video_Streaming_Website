@@ -1,9 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LogOut, X } from 'lucide-react';
+import { Clapperboard, Film, LogOut } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { Skeleton } from './Skeleton';
 import { adManagerOpen } from '@/lib/features';
@@ -23,122 +22,126 @@ export function Navbar({
 }) {
   const pathname = usePathname();
   const { user, loading, logout } = useAuth();
-  const menu = useRef<HTMLDialogElement>(null);
-  const [scrolled, setScrolled] = useState(false);
   const isCreator = Boolean(user && (user.role === 'creator' || user.role === 'admin'));
-  const home = pathname === '/';
-
-  const links = [
-    ...LINKS,
-    ...(isCreator ? [{ href: '/creator', label: 'Creator Studio' }] : []),
-    ...(adManagerOpen && user?.isAdvertiserEnrolled ? [{ href: '/ads', label: 'Ad Manager' }] : []),
-  ];
-
-  useEffect(() => menu.current?.close(), [pathname]);
-
-  useEffect(() => {
-    const check = () => setScrolled(window.scrollY > 8);
-    check();
-    window.addEventListener('scroll', check, { passive: true });
-    return () => window.removeEventListener('scroll', check);
-  }, []);
 
   return (
-    // On the home page it lies over the picture; elsewhere it takes its own space.
-    <header
-      className={`inset-x-0 top-0 z-40 transition-colors duration-300 ${home ? 'fixed' : 'sticky'} ${
-        scrolled || !home ? 'bg-ink/90 backdrop-blur-sm' : 'bg-gradient-to-b from-ink/80 to-transparent'
-      }`}
-    >
-      {announcement && !(home && scrolled) && (
-        <p className="truncate bg-raised px-4 py-2 text-center text-label font-semibold">
-          <Link href={announcement.link} className="link">
+    <header className="sticky top-0 z-40 border-b border-stoneBorder bg-white/95 backdrop-blur-sm">
+      {announcement && (
+        <div className="bg-petrol px-4 py-1.5 text-center text-xs font-medium text-white">
+          <Link href={announcement.link} className="hover:underline">
             {announcement.text}
           </Link>
-        </p>
+        </div>
       )}
-      <div className="wrap flex h-16 items-center justify-between gap-6">
-        <Link href="/" className="font-display text-title">
-          {SITE_NAME}
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+        <Link href="/" className="flex items-center gap-2.5 group">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-terracotta text-white transition-colors group-hover:bg-terracottaHover">
+            <Film className="h-5 w-5" />
+          </div>
+          <span className="text-xl font-bold tracking-tight text-ink">{SITE_NAME}</span>
         </Link>
 
-        <div className="flex items-center gap-4 lg:gap-8">
-          <nav aria-label="Main" className="hidden items-center gap-6 md:flex lg:gap-8">
-            {links.map(({ href, label }) => (
-              <Link
-                key={href}
-                href={href}
-                aria-current={pathname.startsWith(href) ? 'page' : undefined}
-                className="link py-2 text-ui font-semibold"
-              >
-                {label}
-              </Link>
-            ))}
+        <div className="flex items-center gap-2 lg:gap-4">
+          <nav aria-label="Main" className="hidden items-center gap-1 md:flex lg:gap-3">
+            <NavLinks pathname={pathname} isCreator={isCreator} />
           </nav>
           {loading ? (
-            <Skeleton className="h-8 w-16" />
+            <Skeleton className="h-9 w-24" />
           ) : user ? (
-            <div className="flex items-center gap-4">
-              <span className="hidden max-w-32 truncate text-ui text-muted lg:block" title={user.name}>
-                {user.name}
-              </span>
+            <div className="flex items-center gap-2 border-l border-stoneBorder pl-3">
+              <div className="hidden text-right lg:block">
+                <p className="text-xs font-semibold text-ink">{user.name}</p>
+                <p className="text-[11px] capitalize text-inkLight">
+                  {[
+                    user.role === 'admin'
+                      ? 'Admin'
+                      : isCreator
+                        ? 'Creator'
+                        : 'Viewer',
+                    adManagerOpen && user.isAdvertiserEnrolled ? 'Advertiser' : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' • ')}
+                </p>
+              </div>
+              {adManagerOpen && user.isAdvertiserEnrolled && (
+                <Link
+                  href="/ads"
+                  className="hidden rounded-md border border-stoneBorder bg-white px-2.5 py-1 text-xs font-semibold text-terracotta hover:bg-sand sm:inline-block"
+                >
+                  Ad Manager
+                </Link>
+              )}
               <button
-                type="button"
                 onClick={logout}
                 title="Sign out"
                 aria-label="Sign out"
-                className="flex h-12 w-12 items-center justify-center rounded text-muted hover:bg-surface/10 hover:text-surface"
+                className="flex h-8 w-8 items-center justify-center rounded-md border border-stoneBorder bg-white text-inkMuted transition-colors hover:bg-sand hover:text-ink"
               >
                 <LogOut className="h-4 w-4" />
               </button>
             </div>
           ) : (
-            <Link href="/auth" className="link py-2 text-ui font-semibold text-accent">
-              Sign in
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/auth?redirect=/creator"
+                className="hidden rounded-lg px-3.5 py-2 text-sm font-semibold text-ink transition-colors hover:bg-sand sm:block"
+              >
+                Sell a prompt
+              </Link>
+              <Link
+                href="/auth"
+                className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-ink/90"
+              >
+                Sign in
+              </Link>
+            </div>
           )}
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            onClick={() => menu.current?.showModal()}
-            className="py-2 text-ui font-semibold md:hidden"
-          >
-            Menu
-          </button>
         </div>
       </div>
-
-      <dialog
-        ref={menu}
-        aria-label="Menu"
-        className="m-0 h-[100dvh] max-h-none w-screen max-w-none bg-ink text-surface backdrop:bg-ink md:hidden"
+      {/* On phones the links get their own row, so none of them is hidden. */}
+      <nav
+        aria-label="Main"
+        className="flex gap-1 overflow-x-auto border-t border-stoneBorder px-3 py-1.5 md:hidden"
       >
-        <div className="wrap flex h-16 items-center justify-between">
-          <span className="font-display text-title">{SITE_NAME}</span>
-          <button
-            type="button"
-            onClick={() => menu.current?.close()}
-            aria-label="Close menu"
-            className="-mr-4 flex h-12 w-12 items-center justify-center"
-          >
-            <X className="h-6 w-6" />
-          </button>
-        </div>
-        <nav aria-label="Menu" className="wrap mt-8">
-          {links.map(({ href, label }) => (
-            <Link
-              key={href}
-              href={href}
-              // Also closes it when the link leads to the page already open.
-              onClick={() => menu.current?.close()}
-              aria-current={pathname.startsWith(href) ? 'page' : undefined}
-              className="block border-b border-line py-4 font-display text-section aria-[current=page]:text-accent"
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
-      </dialog>
+        <NavLinks pathname={pathname} isCreator={isCreator} />
+      </nav>
     </header>
+  );
+}
+
+function NavLinks({ pathname, isCreator }: { pathname: string; isCreator: boolean }) {
+  return (
+    <>
+      {LINKS.map(({ href, label }) => {
+        const active = pathname.startsWith(href);
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={active ? 'page' : undefined}
+            className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+              active ? 'bg-sand text-ink' : 'text-inkMuted hover:bg-sand/60 hover:text-ink'
+            }`}
+          >
+            {label}
+          </Link>
+        );
+      })}
+      {isCreator && (
+        <Link
+          href="/creator"
+          aria-current={pathname.startsWith('/creator') ? 'page' : undefined}
+          className={`flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+            pathname.startsWith('/creator')
+              ? 'bg-petrol text-white'
+              : 'text-petrol hover:bg-petrol/10'
+          }`}
+        >
+          <Clapperboard className="h-4 w-4" />
+          <span>Creator Studio</span>
+        </Link>
+      )}
+    </>
   );
 }

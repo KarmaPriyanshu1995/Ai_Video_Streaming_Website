@@ -13,13 +13,16 @@ interface SiteConfig {
   settings?: { announcementEnabled?: boolean; announcementText?: string; announcementLink?: string };
 }
 
-const FOOTER_LINKS = [
-  ['/prompts', 'Prompt Store'],
-  ['/legal/creator-guidelines', 'Creator Guidelines'],
-  ['/legal/terms', 'Terms'],
-  ['/legal/privacy', 'Privacy'],
-  ['/legal/cookies-refund', 'Cookies and Refunds'],
-  ['/auth', 'Account'],
+const FOOTER = [
+  { title: 'Watch', links: [['Videos', '/browse'], ['Reels', '/reels'], ['Rewards', '/rewards']] },
+  {
+    title: 'Prompts',
+    links: [['Buy prompts', '/prompts'], ['Sell your prompts', '/creator'], ['Creator guidelines', '/legal/creator-guidelines']],
+  },
+  {
+    title: 'Help',
+    links: [['Your account', '/auth'], ['Terms', '/legal/terms'], ['Privacy', '/legal/privacy'], ['Cookies and refunds', '/legal/cookies-refund']],
+  },
 ];
 
 export const metadata: Metadata = {
@@ -36,7 +39,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
       <html lang="en" suppressHydrationWarning className={fontVariables}>
-        <body suppressHydrationWarning className="min-h-screen bg-ink font-sans text-surface flex flex-col">
+        <body suppressHydrationWarning className="min-h-screen bg-alabaster font-sans text-ink flex flex-col">
               {adsenseClient ? (
                 <Script
                   async
@@ -56,21 +59,30 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 {/* A full screen tall, so the footer never jumps while a page is loading. */}
                 <main className="min-h-screen flex-1">{children}</main>
                 <ConsentBanner />
-                <footer className="border-t border-line py-16">
-                  <div className="wrap flex flex-col gap-12 md:flex-row md:items-end md:justify-between">
+                <footer className="mt-16 border-t border-stoneBorder bg-white py-12">
+                  <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 md:grid-cols-[2fr_1fr_1fr_1fr]">
                     <div>
-                      <p className="font-display text-section">{SITE_NAME}</p>
-                      <p className="mt-2 text-body text-muted">AI videos, and the prompts behind them.</p>
+                      <p className="text-lg font-bold text-ink">{SITE_NAME}</p>
+                      <p className="mt-1 max-w-xs text-sm text-inkMuted">
+                        Watch AI videos. Buy and sell the prompts behind them.
+                      </p>
                     </div>
-                    <nav aria-label="Footer" className="flex flex-wrap gap-x-8 gap-y-2 text-ui">
-                      {FOOTER_LINKS.map(([href, label]) => (
-                        <Link key={href} href={href} className="link py-2">
-                          {label}
-                        </Link>
-                      ))}
-                    </nav>
+                    {FOOTER.map(({ title, links }) => (
+                      <nav key={title} aria-label={title}>
+                        <p className="text-sm font-semibold text-ink">{title}</p>
+                        <ul className="mt-2">
+                          {links.map(([label, href]) => (
+                            <li key={href}>
+                              <Link href={href} className="inline-block py-1.5 text-sm text-inkMuted hover:text-ink">
+                                {label}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      </nav>
+                    ))}
                   </div>
-                  <p className="wrap mt-12 text-label text-soft">
+                  <p className="mx-auto mt-10 max-w-6xl px-4 text-sm text-inkLight sm:px-6">
                     © {new Date().getFullYear()} {SITE_NAME}
                   </p>
                 </footer>

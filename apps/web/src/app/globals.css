@@ -2,128 +2,53 @@
 @tailwind components;
 @tailwind utilities;
 
-/*
- * The whole palette. Three colours: change these three lines to recolour the site.
- * Ink is the dark room (about 60%), Surface the lit screen and the text (30%), and Accent the
- * lamp (10%): buttons, active states and highlights only.
- */
 :root {
-  --ink: 11 26 31; /* #0B1A1F */
-  --surface: 241 231 211; /* #F1E7D3 */
-  --accent: 244 178 62; /* #F4B23E */
-
-  /* Not new colours: Ink with 6% and 12% Surface, and Surface with 24% and 38% Ink. */
-  --panel: 25 38 42;
-  --raised: 39 51 53;
-  --muted: 186 182 168;
-  --soft: 154 153 143;
-  /* Accent with 30% Surface, for hover. */
-  --accent-lit: 243 194 107;
+  --bg-canvas: #FAFAFA;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F1F1F3;
+  --bg-dark-ink: #111215;
+  --text-primary: #111215;
+  --text-secondary: #52525B;
+  --text-tertiary: #71717A;
+  --border-subtle: rgba(17, 18, 21, 0.08);
+  --border-strong: rgba(17, 18, 21, 0.16);
 }
 
 @layer base {
   html {
-    background-color: rgb(var(--ink));
-    color: rgb(var(--surface));
-    color-scheme: dark;
-    accent-color: rgb(var(--accent));
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
     -webkit-font-smoothing: antialiased;
-    /* Rozha One has one weight. This stops browsers from faking a bold one. */
-    font-synthesis: none;
   }
 
-  ::selection {
-    background: rgb(var(--accent));
-    color: rgb(var(--ink));
-  }
-
-  :focus-visible {
-    outline: 2px solid rgb(var(--accent));
-    outline-offset: 4px;
-  }
-
-  input:focus-visible,
-  select:focus-visible,
-  textarea:focus-visible {
-    outline-offset: 0;
-  }
-
-  /* Every button answers a hover and a press. */
-  button,
-  summary,
-  [role='button'] {
-    transition:
-      transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-      background-color 200ms,
-      border-color 200ms,
-      color 200ms,
-      opacity 200ms;
-  }
-
-  button:not(:disabled):active {
-    transform: scale(0.97);
-  }
-
-  button:disabled {
-    cursor: not-allowed;
-  }
-
-  h1,
-  h2,
-  h3 {
-    text-wrap: balance;
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 }
 
-@layer components {
-  .wrap {
-    @apply mx-auto w-full max-w-[1440px] px-4 md:px-8 lg:px-12;
+@keyframes editorialReveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
   }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 
-  .label {
-    @apply font-sans text-label font-semibold uppercase;
-    letter-spacing: 0.1em;
-  }
+.animate-editorial-1 {
+  animation: editorialReveal 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
 
-  .btn {
-    @apply relative inline-flex select-none items-center justify-center gap-2 rounded px-6 py-4 text-ui font-semibold;
-    transition:
-      transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
-      background-color 200ms,
-      border-color 200ms;
-  }
+.animate-editorial-2 {
+  animation: editorialReveal 320ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
+}
 
-  .btn:active {
-    transform: scale(0.97);
-  }
-
-  .btn svg {
-    transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .btn:hover svg[data-arrow] {
-    transform: translateX(4px);
-  }
-
-  .btn-accent {
-    @apply bg-accent text-ink hover:bg-accentLit;
-  }
-
-  .btn-quiet {
-    @apply border border-surface/40 text-surface hover:border-surface hover:bg-surface/10;
-  }
-
-  /* The line under a link draws itself from the left. */
-  .link {
-    background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
-    transition: background-size 400ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .link:hover,
-  .link:focus-visible,
-  .link[aria-current='page'] {
-    background-size: 100% 1px;
-  }
+.animate-editorial-3 {
+  animation: editorialReveal 320ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
 }
 
 /* Opacity only: a transform here would trap the pop-ups inside the page. */
@@ -131,25 +56,13 @@
   from {
     opacity: 0;
   }
-}
-
-.page-enter {
-  animation: pageEnter 200ms ease-out;
-}
-
-@keyframes drift {
-  from {
-    transform: translateY(6%) scaleX(0.94);
-    opacity: 0.6;
-  }
   to {
-    transform: translateY(-6%) scaleX(1.06);
     opacity: 1;
   }
 }
 
-.steam {
-  animation: drift 4s ease-in-out infinite alternate;
+.page-enter {
+  animation: pageEnter 200ms ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -162,42 +75,9 @@
 
   .page-enter,
   .animate-pulse,
-  .steam {
+  .animate-editorial-1,
+  .animate-editorial-2,
+  .animate-editorial-3 {
     animation: none !important;
   }
-}
-
-/* The price slider on the home page. */
-.slider {
-  appearance: none;
-  height: 48px;
-  cursor: grab;
-  background: linear-gradient(to right, rgb(var(--accent)) var(--filled), rgb(var(--surface) / 0.24) var(--filled)) center / 100% 2px no-repeat;
-}
-
-.slider:active {
-  cursor: grabbing;
-}
-
-.slider::-webkit-slider-thumb {
-  appearance: none;
-  height: 32px;
-  width: 32px;
-  border-radius: 50%;
-  background: rgb(var(--accent));
-  box-shadow: 0 0 0 0 rgb(var(--accent) / 0.24);
-  transition: box-shadow 200ms;
-}
-
-.slider::-moz-range-thumb {
-  height: 32px;
-  width: 32px;
-  border: 0;
-  border-radius: 50%;
-  background: rgb(var(--accent));
-}
-
-.slider:hover::-webkit-slider-thumb,
-.slider:active::-webkit-slider-thumb {
-  box-shadow: 0 0 0 8px rgb(var(--accent) / 0.24);
 }

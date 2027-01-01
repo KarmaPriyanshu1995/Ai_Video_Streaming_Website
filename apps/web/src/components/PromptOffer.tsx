@@ -63,13 +63,13 @@ export function PromptOffer({
           type="button"
           disabled={buying}
           onClick={buy}
-          className="rounded bg-accent px-6 py-4 text-ui font-semibold text-ink hover:bg-accentLit disabled:opacity-60"
+          className="rounded-xl bg-petrol px-6 py-3 text-sm font-semibold text-white hover:bg-petrol/90 disabled:opacity-60"
         >
           {buying ? 'Please wait...' : `Buy this prompt • ₹${(pack.priceMinor / 100).toFixed(0)}`}
         </button>
       )}
       {notice && (
-        <p role="status" className="mt-4 rounded bg-raised px-4 py-4 text-ui text-surface">
+        <p role="status" className="mt-4 rounded-xl bg-sand px-4 py-3 text-sm text-ink">
           {notice}
         </p>
       )}

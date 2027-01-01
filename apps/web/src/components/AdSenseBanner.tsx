@@ -1,18 +1,15 @@
 'use client';
 
 import { useEffect } from 'react';
-import { SITE_NAME } from '@/lib/site';
 
 interface AdSenseBannerProps {
   publisherId?: string;
   slotId?: string;
-  label?: string;
 }
 
 export function AdSenseBanner({
   publisherId,
   slotId,
-  label = 'Sponsored Placement',
 }: AdSenseBannerProps) {
   const client = publisherId || process.env.NEXT_PUBLIC_ADSENSE_CLIENT || '';
 
@@ -29,8 +26,8 @@ export function AdSenseBanner({
 
   if (client && slotId) {
     return (
-      <div className="my-6 min-h-[152px] overflow-hidden rounded sm:min-h-[122px] border border-line bg-panel p-4 text-center">
-        <p className="mb-2 text-label font-medium uppercase tracking-wider text-soft">
+      <div className="my-6 min-h-[152px] overflow-hidden rounded-xl sm:min-h-[122px] border border-stoneBorder bg-white p-3 text-center">
+        <p className="mb-1 text-[10px] font-medium uppercase tracking-wider text-inkLight">
           Advertisement
         </p>
         <ins
@@ -45,22 +42,6 @@ export function AdSenseBanner({
     );
   }
 
-  return (
-    <div className="my-6 flex min-h-[152px] flex-col items-center justify-between gap-4 rounded border border-line bg-raised/70 px-6 py-4 sm:min-h-[122px] sm:flex-row">
-      <div>
-        <span className="inline-block rounded bg-panel px-2 py-0 text-label font-semibold uppercase tracking-wider text-muted border border-line">
-          {label}
-        </span>
-        <p className="mt-2 text-ui font-medium text-surface">
-          Ad-Supported Free Streaming
-        </p>
-        <p className="text-label text-muted">
-          Short creator-supporting sponsorships keep pilot episodes free for everyone.
-        </p>
-      </div>
-      <div className="shrink-0 rounded border border-line bg-panel px-4 py-2 text-label font-semibold text-surface">
-        {SITE_NAME} Partner Slot
-      </div>
-    </div>
-  );
+  // No ad account yet: show nothing rather than an empty box.
+  return null;
 }

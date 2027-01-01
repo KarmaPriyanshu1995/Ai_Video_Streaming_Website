@@ -59,14 +59,14 @@ export default async function PromptPage(props: Props) {
       />
       <Link
         href="/prompts"
-        className="inline-flex items-center gap-2 text-ui font-medium text-muted hover:text-surface"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-inkMuted hover:text-ink"
       >
         <ArrowLeft className="h-4 w-4" />
         All prompts
       </Link>
-      <article className="mt-6 overflow-hidden rounded border border-line bg-panel">
+      <article className="mt-5 overflow-hidden rounded-2xl border border-stoneBorder bg-white">
         {picture && (
-          <div className="aspect-video overflow-hidden bg-raised">
+          <div className="aspect-video overflow-hidden bg-sand">
             <CoverImage
               src={picture}
               alt={`${series.title}: ${ep.title}`}
@@ -76,14 +76,14 @@ export default async function PromptPage(props: Props) {
           </div>
         )}
         <div className="p-6 sm:p-8">
-          <p className="text-label font-semibold uppercase tracking-wider text-surface">AI video prompt</p>
-          <h1 className="mt-2 font-display text-section font-semibold text-surface">{pack.title}</h1>
-          <p className="mt-2 text-ui text-muted">
+          <p className="text-xs font-semibold uppercase tracking-wider text-petrol">AI video prompt</p>
+          <h1 className="mt-1 font-serif text-3xl font-semibold text-ink">{pack.title}</h1>
+          <p className="mt-2 text-sm text-inkMuted">
             The prompt that made “{ep.title}”, episode {ep.episodeNumber} of {series.title}
             {creator ? ` by ${creator}` : ''}.
           </p>
-          <p className="mt-4 text-body leading-relaxed text-surface">{pack.previewText}</p>
-          <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-2 text-ui">
+          <p className="mt-4 text-base leading-relaxed text-ink">{pack.previewText}</p>
+          <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-2 text-sm">
             {[
               ['Made with', tools],
               ['Genre', series.genre],
@@ -91,15 +91,15 @@ export default async function PromptPage(props: Props) {
               ['Price', pack.priceMinor === 0 ? 'Free' : `₹${(pack.priceMinor / 100).toFixed(0)}`],
             ].map(([label, value]) => (
               <div key={label}>
-                <dt className="text-label text-muted">{label}</dt>
-                <dd className="font-semibold text-surface">{value}</dd>
+                <dt className="text-xs text-inkMuted">{label}</dt>
+                <dd className="font-semibold text-ink">{value}</dd>
               </div>
             ))}
           </dl>
           <PromptOffer seriesId={series._id} path={path} initial={pack} />
           <Link
             href={videoPath(series.slug, ep)}
-            className="mt-6 inline-flex items-center gap-2 text-ui font-semibold text-accent hover:underline"
+            className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-terracotta hover:underline"
           >
             <Play className="h-4 w-4 fill-current" />
             Watch the video this prompt made
