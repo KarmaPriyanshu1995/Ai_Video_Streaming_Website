@@ -118,3 +118,11 @@ Episode videos, series covers and ad creatives go to a private Cloudflare R2 buc
 4. In the API's environment (Railway → API service → Variables) set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET`, then restart.
 
 Until all four are set, production refuses uploads, because the server's own disk is wiped on every deploy. In local development they can stay empty: files are saved in `apps/api/uploads`.
+
+## Testing every scenario
+
+- `npm --prefix apps/api test` checks the API on a temporary database.
+- `node scripts/browser-check.mjs` uses the website and the admin panel like a visitor, a creator and an admin, at phone and computer size.
+- `node scripts/quiet-site-check.mjs empty` and `down` check a live-like site with no data, and a site whose API is off.
+
+The two browser checks need Playwright and a local copy of the site; the top of each file says how to start it. Never run them against the live site: they make accounts, purchases and refunds.

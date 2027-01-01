@@ -138,6 +138,7 @@ export const COOKIE_SESSION = 'cookie';
 
 const REQUEST_TIMEOUT_MS = 15_000;
 const UPLOAD_TIMEOUT_MS = 15 * 60_000;
+const MAX_UPLOAD_MB = 250; // the API's own limit
 
 export class ApiError extends Error {
   constructor(
@@ -157,6 +158,14 @@ type ApiOptions = RequestInit & {
 export async function apiFetch<T = any>(endpoint: string, options: ApiOptions = {}): Promise<T> {
   const { token, idempotencyKey, headers, ...rest } = options;
   const isUpload = rest.body instanceof FormData;
+  if (rest.body instanceof FormData) {
+    // Said before the upload, not after minutes of it.
+    for (const value of rest.body.values()) {
+      if (value instanceof File && value.size > MAX_UPLOAD_MB * 1024 * 1024) {
+        throw new ApiError(`This file is too big. The limit is ${MAX_UPLOAD_MB} MB.`, 413);
+      }
+    }
+  }
   const finalHeaders: Record<string, string> = { ...(headers as Record<string, string>) };
   let base = API_BASE;
   let credentials: RequestCredentials = 'omit';
