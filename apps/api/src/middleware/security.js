@@ -14,8 +14,9 @@ function hasOperator(value, depth = 0) {
 
 // The database has no SQL. Its version of SQL injection is sending {"$ne": null} where a
 // plain value belongs, so no request may contain a key that starts with "$".
+// It also can't search for text with an empty (null) character in it.
 export function blockQueryOperators(req, res, next) {
-  if (hasOperator(req.body) || hasOperator(req.query)) {
+  if (hasOperator(req.body) || hasOperator(req.query) || /%00/.test(req.url)) {
     return res.status(400).json({ error: 'Invalid characters in the request' });
   }
   next();

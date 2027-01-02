@@ -10,6 +10,7 @@ node_modules/
 dist/
 build/
 /tmp/
+/test-report/
 
 # Environment & secrets
 .env

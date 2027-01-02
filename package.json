@@ -11,6 +11,7 @@
     "build:web": "npm --prefix apps/web run build",
     "build:admin": "npm --prefix apps/admin run build",
     "test:api": "npm --prefix apps/api test",
+    "test:all": "node scripts/test-all.mjs",
     "typecheck": "npm run typecheck:web && npm run typecheck:admin && npm run typecheck:mobile",
     "typecheck:web": "apps/web/node_modules/.bin/tsc -p apps/web/tsconfig.json --noEmit",
     "typecheck:admin": "apps/admin/node_modules/.bin/tsc -p apps/admin/tsconfig.json --noEmit",
