@@ -167,6 +167,7 @@ async function prepare(state) {
 }
 
 const results = [];
+// A retest repeats the whole step: some browser scenarios use what an earlier one made.
 async function runStep(step, again = false) {
   const begun = Date.now();
   const log = again ? `${step.id}-retest` : step.id;
@@ -175,11 +176,6 @@ async function runStep(step, again = false) {
   try {
     if (step.needs) await prepare(step.needs);
     const env = { LOG_LEVEL: 'silent', ...step.env, ...(step.needs ? { MONGODB_URI: uri } : {}) };
-    // Of a long browser run, only the scenarios that failed.
-    if (again && step.id === 'browser') {
-      const names = [...fs.readFileSync(path.join(OUT, 'browser.log'), 'utf8').matchAll(/^FAIL (?:phone|computer) (.+) \([\d.]+s\)$/gm)].map((m) => m[1]);
-      if (names.length) env.ONLY = [...new Set(names)].map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
-    }
     code = await finish(launch(step.run, { cwd: step.cwd, env, log }));
   } catch (err) {
     note = err.message;
