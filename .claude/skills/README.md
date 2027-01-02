@@ -16,6 +16,22 @@ Changed from the original: references to tools, agents and skills that are not
 in this project were removed. ECC's hooks, scripts, agents and installer were
 not copied. These files are text only and do not update by themselves.
 
+## Testing method skills
+
+Copied on 2027-01-02 and reviewed before they were added. Text only, no hooks or scripts. Stars
+are GitHub's count on that day.
+
+| Skill | Source and commit | Stars | License |
+| --- | --- | --- | --- |
+| `test-driven-development`, `systematic-debugging`, `verification-before-completion` | https://github.com/obra/superpowers `522986dabe61efd8bee711a6ffe30df679cf6195` | 347,001 | MIT |
+| `black-box-test-design` (there: `istqb-test-design-techniques`) | https://github.com/PramodDutta/qaskills `880116f8d846643248643dd2828b4bc26ceaeb7b` | 263 | MIT |
+| `test-everything` | written for this project: plan, test, fix, retest, report with `npm run test:all` | | |
+
+Changed from the originals: the rule to delete code written before its test became "undo it, watch
+the test fail, put it back"; commands are this project's; the helper scripts, the plugin's
+session hook and a third-party command line tool were left out. Few well-starred projects teach
+black box test design, so that one was chosen for its text, not its stars.
+
 ## Design skills
 
 Copied on 2027-01-01 and reviewed before they were added. No hooks or
@@ -49,3 +65,5 @@ Licenses are in `licenses/`.
 - Hairline (`@lucasmarkes/hairline`, MIT): animated line figures for React. Add it to `apps/web`, pinned (0.5.1 was current on 2027-01-01), when a page really uses a figure.
 - Astryx (`@astryxdesign/core`, MIT): a beta component system built on StyleX. The site uses Tailwind, so it would be a second styling system.
 - 21st.dev: a hosted connector, not a skill. It needs the owner's own sign-in.
+- `webapp-testing` (https://github.com/anthropics/skills, 214,300 stars): Playwright from Python. The same is done here by `playwright-cli`, `browser-qa` and `scripts/browser-check.mjs`.
+- https://github.com/addyosmani/agent-skills (127,898 stars): its testing, accessibility and security skills repeat what the ones above and `production-audit` say.

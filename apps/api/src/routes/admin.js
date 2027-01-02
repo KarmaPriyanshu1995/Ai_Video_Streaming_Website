@@ -303,9 +303,12 @@ router.get('/users', async (req, res) => {
 router.patch('/users/:id/status', async (req, res) => {
   try {
     const { isActive } = req.body;
+    if (typeof isActive !== 'boolean') {
+      return res.status(400).json({ error: 'Say whether the account is active: true or false' });
+    }
     const user = await User.findByIdAndUpdate(
       req.params.id,
-      { isActive: Boolean(isActive) },
+      { isActive },
       { returnDocument: 'after' }
     ).select(PRIVATE_USER_FIELDS);
     if (!user) return res.status(404).json({ error: 'User not found' });
