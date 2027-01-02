@@ -152,12 +152,13 @@ test.after(async () => {
 });
 
 test('a new creator and their series are public at once, unless an admin turned them down', async () => {
-  const { user, token } = await call('POST', '/api/auth/register', '', {
+  const { signupId, devOtp } = await call('POST', '/api/auth/register', '', {
     name: 'New Creator',
     email: 'new@example.com',
     password: 'Password@123',
     role: 'creator',
   });
+  const { user, token } = await call('POST', '/api/auth/register/verify', '', { signupId, otp: devOtp });
   assert.equal(user.creatorStatus, 'approved');
   const make = () =>
     call('POST', '/api/series', token, { title: 'First', synopsis: 'A story', genre: 'Drama' });

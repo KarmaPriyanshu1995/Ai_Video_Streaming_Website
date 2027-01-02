@@ -40,6 +40,23 @@ Collection: `users`
 
 ---
 
+## SignupRequest
+
+Collection: `signuprequests`. A sign-up waiting for its email code; deleted an hour after it starts.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `_id` | String | random, given to the person signing up |
+| `email` | String | lowercase, indexed |
+| `account` | Object | name, password hash and role for the account to be made |
+| `codeHash` | String | hash of the 6-digit code |
+| `codeExpiresAt` | Date | 10 minutes after sending |
+| `attempts` | Number | 5 tries per code |
+| `sentCount` / `lastSentAt` | Number / Date | at most 5 codes an hour per email, one a minute |
+| `createdAt` | Date | TTL index, 1 hour |
+
+---
+
 ## Series
 
 Collection: `series`

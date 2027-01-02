@@ -98,7 +98,15 @@ if (mode === 'empty') {
     await seen(page.getByText(/invalid|incorrect|wrong|disabled|suspended/i));
   });
   await check('the first creator signs up, and an upload says what is wrong', async () => {
-    await signUp('Creator', `first-${Date.now()}@example.com`);
+    // Like the live site before its email login is set: strangers can't sign up yet, and an
+    // address in SIGNUP_TEST_EMAILS uses the fixed code.
+    await signUp('Creator', 'stranger@example.com');
+    await seen(page.getByText('New sign-ups are not open yet'));
+    await signUp('Creator', 'first@example.com');
+    await seen(page.getByText('Check your email'));
+    ok(!/\(Dev\)/.test(await page.locator('main').innerText()), 'the sign-up code is shown to everybody');
+    await page.getByPlaceholder('123456').fill('123456');
+    await page.locator('form button[type=submit]').click();
     await seen(page.getByText('Approved Creator'));
     await seen(page.getByText('No webseries yet'));
     await page.getByRole('button', { name: 'Publish & Upload' }).click();

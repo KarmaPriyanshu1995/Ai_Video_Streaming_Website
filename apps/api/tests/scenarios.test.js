@@ -36,14 +36,17 @@ function form(fields) {
   return data;
 }
 
-const signUp = (fields = {}) => {
+// Signing up takes two steps; a refusal at the first one is returned as it is.
+const signUp = async (fields = {}) => {
   people += 1;
-  return call('POST', '/api/auth/register', '', {
+  const asked = await call('POST', '/api/auth/register', '', {
     name: 'Scenario Person',
     email: `scenario${people}@example.com`,
     password: 'Password@123',
     ...fields,
   });
+  if (!asked.signupId) return asked;
+  return call('POST', '/api/auth/register/verify', '', { signupId: asked.signupId, otp: asked.devOtp });
 };
 const newSeries = (token, fields = {}) =>
   call('POST', '/api/series', token, form({ title: 'Kite', synopsis: 'A story', genre: 'Drama', ...fields }));
@@ -95,7 +98,9 @@ test('sign-up says what is wrong, also when the button is tapped twice', async (
   assert.match(blank.error, /name/i);
 
   const taps = await Promise.all([1, 2, 3].map(() => signUp({ email: 'twice@example.com' })));
-  assert.deepEqual(taps.map((t) => t.status).sort(), [201, 409, 409]);
+  // One account. A late tap finds the email taken (409) or its code already used up (400).
+  assert.equal(taps.filter((t) => t.status === 201).length, 1);
+  assert.ok(taps.every((t) => [201, 400, 409].includes(t.status)));
   assert.equal((await signUp({ email: 'TWICE@example.com' })).status, 409);
 });
 

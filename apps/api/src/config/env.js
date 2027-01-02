@@ -29,7 +29,15 @@ export const env = {
   r2Endpoint: (process.env.R2_ENDPOINT || '').trim(),
   // Optional: a Redis shared by all instances for the cache and the rate limits.
   redisUrl: (process.env.REDIS_URL || '').trim(),
-  // Optional: sends the password reset code and alerts. Both are needed.
+  // The website sends sign-up codes, password reset codes and alerts over SMTP (see lib/email.js).
+  // Left empty, it is the first address in CLIENT_ORIGIN.
+  websiteUrl: (process.env.WEBSITE_URL || (process.env.CLIENT_ORIGIN || '').split(',')[0]).trim(),
+  // For testing: these exact addresses sign up with the code 123456 and get no email.
+  signupTestEmails: (process.env.SIGNUP_TEST_EMAILS || '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean),
+  // Optional: resend.com instead, which needs its key, EMAIL_FROM and your own domain.
   resendApiKey: (process.env.RESEND_API_KEY || '').trim(),
   emailFrom: (process.env.EMAIL_FROM || '').trim(),
   // "off" when a separate worker service (npm run worker) does the background jobs.

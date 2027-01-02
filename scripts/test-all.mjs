@@ -157,7 +157,7 @@ async function prepare(state) {
   }
   round += 1;
   uri = `mongodb://127.0.0.1:${new URL(database.getUri()).port}/test-all-${round}`;
-  const live = { NODE_ENV: 'production', JWT_SECRET: 'only-for-this-test-run-0123456789abcdef', CLIENT_ORIGIN: 'http://localhost:3000,http://localhost:3001', ...ADMIN_LOGIN };
+  const live = { NODE_ENV: 'production', JWT_SECRET: 'only-for-this-test-run-0123456789abcdef', CLIENT_ORIGIN: 'http://localhost:3000,http://localhost:3001', SIGNUP_TEST_EMAILS: 'first@example.com', ...ADMIN_LOGIN };
   await serve('api', [NODE, ['src/server.js']], { cwd: 'apps/api', env: { PORT: '5001', LOG_LEVEL: 'warn', MONGODB_URI: uri, ...(state === 'empty' ? live : {}) } }, 'http://localhost:5001/api/health');
   // The website is built while the API runs, so its pages show this database.
   await Promise.all([build('web'), ...(site.adminBuilt ? [] : [build('admin')])]);

@@ -125,13 +125,14 @@ async function person(role = 'viewer') {
   people += 1;
   const email = `p${people}-${size}-${stamp}@example.com`;
   const name = `${role === 'creator' ? 'Creator' : 'Viewer'} ${size} ${people}`;
-  const { token, user } = await call('POST', '/api/auth/register', '', {
+  const { signupId, devOtp } = await call('POST', '/api/auth/register', '', {
     name,
     email,
     password: PASSWORD,
     role,
     ...(role === 'creator' ? { creatorChannelName: `${name} Films` } : {}),
   });
+  const { token, user } = await call('POST', '/api/auth/register/verify', '', { signupId, otp: devOtp });
   return { email, name, token, id: user.id };
 }
 
@@ -141,6 +142,13 @@ async function signIn(page, who, redirect = '') {
   await page.getByPlaceholder('••••••••').fill(who.password || PASSWORD);
   await page.locator('form').getByRole('button', { name: 'Sign In' }).click();
   await page.waitForURL((url) => !url.pathname.startsWith('/auth'));
+}
+
+/** The code step of signing up: outside production the page shows the code itself. */
+async function enterCode(page) {
+  const code = (await page.getByText(/Verification Code \(Dev\)/).textContent()).match(/\d{6}/)[0];
+  await page.getByPlaceholder('123456').fill(code);
+  await page.locator('form button[type=submit]').click();
 }
 
 async function signedIn(who) {
@@ -328,6 +336,16 @@ const stock = stockMaker && [await video(stockMaker), await video(stockMaker, { 
     await seen(page.getByText('Please accept the Terms'));
     await page.getByRole('switch').check();
     await submit.click();
+    await seen(page.getByText('Check your email'));
+    ok(await page.getByPlaceholder('123456').evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return box.top >= 0 && box.bottom <= window.innerHeight;
+    }), 'the code box is off the screen');
+    await page.getByPlaceholder('123456').fill('000000');
+    await submit.click();
+    await seen(page.getByText('Invalid or expired verification code'));
+    await fits(page, 'the code step');
+    await enterCode(page);
     await page.waitForURL(`${WEB}/`);
     await page.getByRole('button', { name: 'Sign out' }).click();
     await seen(page.getByRole('link', { name: 'Sign in' }));
@@ -372,6 +390,7 @@ const stock = stockMaker && [await video(stockMaker), await video(stockMaker, { 
     for (const i of [0, 1]) await page.getByPlaceholder('••••••••').nth(i).fill(PASSWORD);
     await page.getByRole('switch').check();
     await page.locator('form button[type=submit]').click();
+    await enterCode(page);
     await seen(page.getByText('Approved Creator'), 'a new creator is not approved by itself');
     await seen(page.getByText('No webseries yet'));
     await fits(page, 'the empty Creator Studio');
@@ -416,7 +435,7 @@ const stock = stockMaker && [await video(stockMaker), await video(stockMaker, { 
     const page = await signedIn(maker);
     await go(page, '/creator');
     await page.getByRole('button', { name: 'Publish & Upload' }).click();
-    const wrong = path.join(SHOTS, 'big.txt');
+    const wrong = path.join(SHOTS, `big-${size}.txt`);
     fs.writeFileSync(wrong, Buffer.alloc(20 * 1024 * 1024, 'x'));
     await page.getByPlaceholder('e.g., The Midnight Ferry').fill('Galat file');
     await page.locator('input[type=number]').nth(1).fill('7');

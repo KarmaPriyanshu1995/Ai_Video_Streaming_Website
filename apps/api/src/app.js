@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { env } from './config/env.js';
 import { logger } from './lib/logger.js';
+import { mailPublicKey } from './lib/mailKey.js';
 import { measureRequests } from './lib/metrics.js';
 import { blockQueryOperators, createLimiters } from './middleware/security.js';
 import { requestTimeout } from './middleware/timeout.js';
@@ -113,6 +114,9 @@ export function createApp() {
       timestamp: new Date().toISOString(),
     });
   });
+
+  // The website checks with this that a request to send an email came from here.
+  app.get('/api/mail-key', (_req, res) => res.json({ publicKey: mailPublicKey() }));
 
   const limiters = createLimiters();
   app.use('/api', limiters.general, blockQueryOperators);

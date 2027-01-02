@@ -45,7 +45,13 @@ const person = (fields = {}) => ({
   password: PASSWORD,
   ...fields,
 });
-const signUp = async (fields) => (await call('POST', '/api/auth/register', '', person(fields))).data;
+// Signing up takes two steps; a refusal at the first one is returned as it is.
+const register = async (fields) => {
+  const asked = await call('POST', '/api/auth/register', '', person(fields));
+  if (!asked.data.signupId) return asked;
+  return call('POST', '/api/auth/register/verify', '', { signupId: asked.data.signupId, otp: asked.data.devOtp });
+};
+const signUp = async (fields) => (await register(fields)).data;
 const logIn = async (email, password = PASSWORD) =>
   (await call('POST', '/api/auth/login', '', { email, password })).data.token;
 const logInAdmin = () => logIn('admin@storyloom.in', 'Demo@1234');
@@ -113,7 +119,7 @@ test('boundary values: sign-up name and password lengths', async () => {
       ['password of 100', { password: 'a'.repeat(100) }, 201],
       ['password of 101', { password: 'a'.repeat(101) }, 400],
     ],
-    (fields) => call('POST', '/api/auth/register', '', person(fields))
+    register
   );
 });
 
@@ -130,14 +136,14 @@ test('equivalence classes: sign-up email and role', async () => {
       ['a viewer', { role: 'viewer' }, 201],
       ['a creator', { role: 'creator' }, 201],
     ],
-    (fields) => call('POST', '/api/auth/register', '', person(fields))
+    register
   );
 });
 
 test('one person, one account: capitals in the email change nothing', async () => {
   const email = 'Mixed.Case@Example.com';
-  assert.equal((await call('POST', '/api/auth/register', '', person({ email }))).status, 201);
-  assert.equal((await call('POST', '/api/auth/register', '', person({ email: email.toLowerCase() }))).status, 409);
+  assert.equal((await register({ email })).status, 201);
+  assert.equal((await register({ email: email.toLowerCase() })).status, 409);
   for (const typed of [email, email.toLowerCase(), email.toUpperCase()]) {
     assert.ok(await logIn(typed), `cannot sign in as ${typed}`);
   }
@@ -267,7 +273,7 @@ test('state transitions: a deleted account is really closed', async () => {
   assert.equal((await call('DELETE', '/api/auth/me', token)).status, 200);
   assert.equal((await call('GET', '/api/auth/me', token)).status, 401);
   assert.equal(await logIn(user.email), undefined);
-  assert.equal((await call('POST', '/api/auth/register', '', person({ email: user.email }))).status, 201);
+  assert.equal((await register({ email: user.email })).status, 201);
 });
 
 test('equivalence classes: an unclear order from the admin panel suspends nobody', async () => {

@@ -10,7 +10,7 @@ let timer = null;
 
 export async function everyMinute() {
   const slow = await flushMetrics();
-  if (slow && isEmailConfigured() && env.adminEmail) {
+  if (slow && env.adminEmail && (await isEmailConfigured())) {
     await enqueue(
       'email.send',
       {

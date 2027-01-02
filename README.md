@@ -71,6 +71,8 @@ Set these on the API service, in Railway only and never in the repository:
 - `CLIENT_ORIGIN`: the exact website and admin addresses, comma-separated, with no trailing slash.
 - `MONGOMS_DISABLE_POSTINSTALL=1`, which skips downloading a test database during the build.
 - `ADMIN_EMAIL` and `ADMIN_PASSWORD` (see First Admin), the `R2_` values and the `RAZORPAY_` values.
+- On the website (Vercel), not on Railway: `SMTP_USER` and `SMTP_PASS`, the email login that sends sign-up codes. Production takes no new sign-ups without them.
+- `SIGNUP_TEST_EMAILS` (optional, for testing): your own addresses, comma-separated, that sign up with the code `123456` instead of an emailed one. Empty it to switch this off.
 - `PUBLISH_KEY` and `PUBLISH_CREATOR_EMAIL`, only to publish videos automatically with `tools/publish-video.mjs`.
 
 Optional settings (email, Redis, tracing, a separate worker), backups and automatic rollback are in [docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md).
