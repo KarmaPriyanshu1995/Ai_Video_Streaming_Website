@@ -123,8 +123,12 @@ Until all four are set, production refuses uploads, because the server's own dis
 
 ## Testing every scenario
 
-- `npm --prefix apps/api test` checks the API on a temporary database.
-- `node scripts/browser-check.mjs` uses the website and the admin panel like a visitor, a creator and an admin, at phone and computer size.
-- `node scripts/quiet-site-check.mjs empty` and `down` check a live-like site with no data, and a site whose API is off.
+```bash
+npm run test:all               # everything: plan, test, retest what failed, report
+npm run test:all -- --failed   # after a fix, only what failed last time
+npm run test:all -- --quick    # without a browser
+```
 
-The two browser checks need Playwright and a local copy of the site; the top of each file says how to start it. Never run them against the live site: they make accounts, purchases and refunds.
+It starts a temporary database and its own copy of the API, website and admin panel, so ports 3000, 3001 and 5001 must be free. The report is in `test-report/report.md`. The first time, install what it uses: `npm --prefix apps/api ci`, the same for `web`, `admin` and `mobile`, then `npm install --no-save playwright && npx playwright install chromium`.
+
+It runs the type checks, `apps/api/tests` (with the black box checks in `blackbox.test.js`), and from `scripts/`: `check-secrets`, `browser-check` (visitor, creator and admin, phone and computer), `quality-check` (accessibility, dead links, speed, 50 visitors at once) and `quiet-site-check` (no data, API off). Never run these against the live site: they make accounts, purchases and refunds.

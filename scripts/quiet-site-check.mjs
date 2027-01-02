@@ -58,7 +58,7 @@ async function signUp(kind, email) {
   await page.getByPlaceholder('Aarav Mehta').fill('Pehla Insaan');
   await page.getByPlaceholder('you@example.com').fill(email);
   for (const i of [0, 1]) await page.getByPlaceholder('••••••••').nth(i).fill(PASSWORD);
-  await page.getByRole('checkbox').check();
+  await page.getByRole('switch').check();
   await page.locator('form button[type=submit]').click();
 }
 
@@ -103,7 +103,7 @@ if (mode === 'empty') {
     await seen(page.getByText('No webseries yet'));
     await page.getByRole('button', { name: 'Publish & Upload' }).click();
     await page.getByPlaceholder('e.g., Echoes of Varanasi').fill('Pehli Kahani');
-    await page.getByPlaceholder('Short story premise...').fill('Shuruaat');
+    await page.getByPlaceholder('Short story premise…').fill('Shuruaat');
     await page.getByRole('button', { name: 'Publish Webseries' }).click();
     await seen(page.getByRole('status').filter({ hasText: /./ }));
     await page.getByPlaceholder('e.g., The Midnight Ferry').fill('Ek');
@@ -134,7 +134,9 @@ if (mode === 'empty') {
     await page.getByLabel('Password').waitFor({ state: 'detached' });
     for (const id of ['home', 'videos', 'videos/reports', 'people', 'people/pending', 'money', 'money/refunds', 'offers', 'ads', 'settings', 'health']) {
       await go(`${ADMIN}/#${id}`);
-      ok((await page.locator('main').innerText()).length > 20, `admin ${id} is blank`);
+      await page
+        .waitForFunction(() => document.querySelector('main')?.innerText.length > 20 && !document.querySelector('main [aria-label^="Loading"]'))
+        .catch(() => ok(false, `admin ${id} is blank or keeps loading`));
       ok(!(await page.getByText(/could not|went wrong/i).first().isVisible().catch(() => false)), `admin ${id} shows an error`);
       ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= 391, `admin ${id} is too wide`);
     }
