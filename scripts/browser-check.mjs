@@ -435,7 +435,7 @@ const stock = stockMaker && [await video(stockMaker), await video(stockMaker, { 
     const page = await signedIn(maker);
     await go(page, '/creator');
     await page.getByRole('button', { name: 'Publish & Upload' }).click();
-    const wrong = path.join(SHOTS, 'big.txt');
+    const wrong = path.join(SHOTS, `big-${size}.txt`);
     fs.writeFileSync(wrong, Buffer.alloc(20 * 1024 * 1024, 'x'));
     await page.getByPlaceholder('e.g., The Midnight Ferry').fill('Galat file');
     await page.locator('input[type=number]').nth(1).fill('7');
