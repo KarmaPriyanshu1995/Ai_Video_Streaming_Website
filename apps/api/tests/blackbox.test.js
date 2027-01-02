@@ -286,6 +286,15 @@ test('equivalence classes: an unclear order from the admin panel suspends nobody
   assert.equal((await call('GET', '/api/auth/me', token)).status, 401);
 });
 
+test('a public legal page does not show its old versions, or who changed it', async () => {
+  const admin = await logInAdmin();
+  const contentMarkdown = '# Terms\n\nThe newest terms of this site.';
+  assert.equal((await call('PUT', '/api/admin/policies/terms', admin, { title: 'Terms', contentMarkdown })).status, 200);
+  const { policy } = (await call('GET', '/api/public/policies/terms')).data;
+  assert.equal(policy.contentMarkdown, contentMarkdown);
+  assert.deepEqual([policy.history, policy.updatedBy], [undefined, undefined]);
+});
+
 // Error guessing. The addresses are read from the routes, so a new one is covered by itself.
 test('junk sent to every address is refused, never a crash', async () => {
   const src = (file) => fs.readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');

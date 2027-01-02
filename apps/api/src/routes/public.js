@@ -27,7 +27,7 @@ router.get('/site-config', async (_req, res) => {
 router.get('/policies/:slug', async (req, res) => {
   try {
     const policy = await cached('config', `policy:${req.params.slug}`, 300, () =>
-      PolicyDocument.findOne({ slug: req.params.slug }).lean()
+      PolicyDocument.findOne({ slug: req.params.slug }).select('-history -updatedBy').lean()
     );
     if (!policy) {
       return res.status(404).json({ error: 'Policy document not found' });

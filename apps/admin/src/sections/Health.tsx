@@ -119,7 +119,8 @@ function Health() {
         {perf.routes.length === 0 ? (
           <p className="mt-3 text-sm text-inkMuted">Numbers appear once people use the site.</p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
+          // Focusable, so that the arrow keys can scroll it on a narrow screen.
+          <div className="mt-3 overflow-x-auto" role="region" aria-label="Slowest requests" tabIndex={0}>
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-stoneBorder text-inkMuted">

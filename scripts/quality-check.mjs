@@ -40,6 +40,10 @@ const kind = (address) => address.split('?')[0].replace(/^\/(series|prompts|stud
 const kinds = new Map([['/auth', '/auth'], ['/creator', '/creator'], ['/rewards', '/rewards'], ['/nothing-here', '/nothing-here']]);
 for (const address of pages.keys()) if (!kinds.has(kind(address))) kinds.set(kind(address), address);
 
+// The admin's health page lists requests by address; a long one makes its table scroll on phones.
+await fetch(`${API}/api/referrals/status/${'0'.repeat(20)}`);
+await fetch(`${API}/api/series/creator/${'0'.repeat(24)}/public`);
+
 const browser = await chromium.launch({
   args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1'],
 });
